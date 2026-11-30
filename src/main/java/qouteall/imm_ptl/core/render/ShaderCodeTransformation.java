@@ -101,7 +101,8 @@ public class ShaderCodeTransformation {
     /**
      * Core shader ids look like "minecraft:core/rendertype_solid".
      * The config lists them by file name only, such as "rendertype_solid".
-     * Other ids, such as "sodium:blocks/block_layer_opaque.vsh" or "iris_xxx", are returned unchanged.
+     * Iris program ids are prefixed, such as "iris_entities_solid", and the config lists some of them without the prefix.
+     * Other ids, such as "sodium:blocks/block_layer_opaque.vsh", are returned unchanged.
      */
     private static String getShortShaderId(String shaderId) {
         int colonIndex = shaderId.indexOf(':');
@@ -110,6 +111,9 @@ public class ShaderCodeTransformation {
             if (path.startsWith("core/")) {
                 return path.substring("core/".length());
             }
+        }
+        if (shaderId.startsWith("iris_")) {
+            return shaderId.substring("iris_".length());
         }
         return shaderId;
     }

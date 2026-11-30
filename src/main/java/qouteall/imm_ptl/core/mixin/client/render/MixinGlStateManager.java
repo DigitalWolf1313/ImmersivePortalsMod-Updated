@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.render.GlProgramTracker;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.optimization.GLResourceCache;
 
@@ -29,6 +30,14 @@ public abstract class MixinGlStateManager {
             _disableCull();
             ci.cancel();
         }
+    }
+    
+    @Inject(
+        method = "Lcom/mojang/blaze3d/opengl/GlStateManager;_glUseProgram(I)V",
+        at = @At("HEAD")
+    )
+    private static void onUseProgram(int program, CallbackInfo ci) {
+        GlProgramTracker.boundProgramId = program;
     }
     
     @Inject(

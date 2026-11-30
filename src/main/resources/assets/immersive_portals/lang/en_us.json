@@ -327,7 +327,7 @@
   "imm_ptl.wand.animate.side_other": "Exit",
   "imm_ptl.wand.animate.selected": "Keyframe %1$s: %2$s s, easing %3$s",
   "imm_ptl.wand.animate.controls": "%1$s + %2$s: add keyframe. %4$s and %5$s: change time by 1 s. Scroll: change time by 0.05 s. %6$s: easing. %7$s: loop. %8$s and %9$s: select keyframe. %10$s: update keyframe. %11$s: preview. %1$s + %3$s or %12$s: remove. %13$s: link or unlink the aimed portal so that it gets the same animation.",
-  "key.categories.imm_ptl": "Immersive Portals",
+  "key.category.imm_ptl.main": "Immersive Portals",
   "key.imm_ptl.animate_wand.preview": "Animate Wand: Preview",
   "key.imm_ptl.animate_wand.duration_up": "Animate Wand: Lengthen Keyframe",
   "key.imm_ptl.animate_wand.duration_up_alt": "Animate Wand: Lengthen Keyframe (Alt)",

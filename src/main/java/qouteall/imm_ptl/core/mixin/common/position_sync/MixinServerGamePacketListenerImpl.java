@@ -134,7 +134,7 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
             // this actually never happens, because the vanilla client will disconnect immediately
             // when receiving the position sync packet that has the extra dimension field
             LOGGER.error("Player move packet is missing dimension info. Maybe the player client doesn't install iPortal");
-            ServerTaskList.of(player.getServer()).addTask(() -> {
+            ServerTaskList.of(player.level().getServer()).addTask(() -> {
                 player.connection.disconnect(Component.literal(
                     "The client does not have Immersive Portals mod"
                 ));
@@ -147,7 +147,7 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
             if (LOG_LIMIT.tryDecrement()) {
                 LOGGER.info(
                     "[ImmPtl] Ignoring player move packet. Player: {} Packet: {} {} {} {}",
-                    player, packetDimension.location(),
+                    player, packetDimension.identifier(),
                     packet.getX(player.getX()),
                     packet.getY(player.getY()),
                     packet.getZ(player.getZ())
@@ -159,9 +159,9 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
             if (ip_wrongMovePacketCount > 10) {
                 LOGGER.info(
                     "[ImmPtl] Force move player {} {} {}",
-                    player, player.level().dimension().location(), player.position()
+                    player, player.level().dimension().identifier(), player.position()
                 );
-                ServerTeleportationManager.of(player.getServer()).forceTeleportPlayer(
+                ServerTeleportationManager.of(player.level().getServer()).forceTeleportPlayer(
                     player, player.level().dimension(), player.position()
                 );
                 ip_wrongMovePacketCount = 0;
@@ -227,7 +227,7 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
             LOGGER.info(
                 "Teleporting player {} to {} {} {} {}",
                 player,
-                player.level().dimension().location(),
+                player.level().dimension().identifier(),
                 posMoveRotation.position().x(),
                 posMoveRotation.position().y(),
                 posMoveRotation.position().z()
@@ -331,17 +331,17 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
                 ip_dimOfAwaitingPosition, awaitingPositionFromClient
             );
             
-            ServerLevel destWorld = player.getServer().getLevel(ip_dimOfAwaitingPosition);
+            ServerLevel destWorld = player.level().getServer().getLevel(ip_dimOfAwaitingPosition);
             
             if (destWorld == null) {
                 LOGGER.error(
                     "[ImmPtl] Cannot find destination world {}",
-                    ip_dimOfAwaitingPosition.location()
+                    ip_dimOfAwaitingPosition.identifier()
                 );
                 return;
             }
             
-            ServerTeleportationManager.of(player.getServer())
+            ServerTeleportationManager.of(player.level().getServer())
                 .forceTeleportPlayer(
                     player, ip_dimOfAwaitingPosition,
                     awaitingPositionFromClient, false

@@ -11,8 +11,10 @@ import qouteall.imm_ptl.core.ClientWorldLoader;
 @Pseudo
 @Mixin(value = InvalidateRenderStateCallback.class, remap = false)
 public interface MixinFabricInvalidateRenderStateCallback {
+    // This targets the lambda that loops over the callbacks.
+    // Its index depends on the compiler and may change in other Fabric API versions.
     @Inject(
-        method = "lambda$static$0",
+        method = "lambda$static$1",
         at = @At("HEAD"),
         cancellable = true
     )

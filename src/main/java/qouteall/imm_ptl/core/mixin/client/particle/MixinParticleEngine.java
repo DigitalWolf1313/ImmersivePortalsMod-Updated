@@ -2,14 +2,12 @@ package qouteall.imm_ptl.core.mixin.client.particle;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.level.ParticlesRenderState;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -19,8 +17,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.ducks.IEParticleManager;
-import qouteall.imm_ptl.core.ducks.IEParticleTickStamp;
-import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.CrossPortalParticleRenderer;
 import qouteall.imm_ptl.core.render.TransformationManager;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
@@ -39,19 +35,20 @@ public class MixinParticleEngine implements IEParticleManager {
      * rendering applies its rotation to the world model-view matrix. Give them the
      * corresponding transformed camera orientation for the duration of this render.
      */
-    @WrapMethod(method = "render")
-    private void renderWithTransformedCamera(
-        Camera camera, float partialTick, MultiBufferSource.BufferSource bufferSource, Operation<Void> original
+    @WrapMethod(method = "extract")
+    private void extractWithTransformedCamera(
+        ParticlesRenderState renderState, Frustum frustum, Camera camera, float partialTick,
+        Operation<Void> original
     ) {
         if (!WorldRenderInfo.isRendering() && !TransformationManager.isAnimationRunning()) {
-            original.call(camera, partialTick, bufferSource);
+            original.call(renderState, frustum, camera, partialTick);
             return;
         }
         
         Quaternionf oldRotation = new Quaternionf(camera.rotation());
-        Vector3f oldLook = new Vector3f(camera.getLookVector());
-        Vector3f oldUp = new Vector3f(camera.getUpVector());
-        Vector3f oldLeft = new Vector3f(camera.getLeftVector());
+        Vector3f oldLook = new Vector3f(camera.forwardVector());
+        Vector3f oldUp = new Vector3f(camera.upVector());
+        Vector3f oldLeft = new Vector3f(camera.leftVector());
         
         Matrix4f transformedView = TransformationManager.processTransformation(
             camera, new Matrix4f().rotation(new Quaternionf(oldRotation).conjugate())
@@ -62,27 +59,27 @@ public class MixinParticleEngine implements IEParticleManager {
             camera.rotation().setFromUnnormalized(transformedView.invert()).normalize();
             
             // Sodium uses these vectors directly instead of camera.rotation().
-            camera.getLookVector().set(0, 0, -1).rotate(camera.rotation());
-            camera.getUpVector().set(0, 1, 0).rotate(camera.rotation());
-            camera.getLeftVector().set(-1, 0, 0).rotate(camera.rotation());
-            original.call(camera, partialTick, bufferSource);
+            ((Vector3f) camera.forwardVector()).set(0, 0, -1).rotate(camera.rotation());
+            ((Vector3f) camera.upVector()).set(0, 1, 0).rotate(camera.rotation());
+            ((Vector3f) camera.leftVector()).set(-1, 0, 0).rotate(camera.rotation());
+            original.call(renderState, frustum, camera, partialTick);
         }
         finally {
             camera.rotation().set(oldRotation);
-            camera.getLookVector().set(oldLook);
-            camera.getUpVector().set(oldUp);
-            camera.getLeftVector().set(oldLeft);
+            ((Vector3f) camera.forwardVector()).set(oldLook);
+            ((Vector3f) camera.upVector()).set(oldUp);
+            ((Vector3f) camera.leftVector()).set(oldLeft);
         }
     }
     
     // skip particle rendering for far portals
     @Inject(
-        method = "render",
+        method = "extract",
         at = @At("HEAD"),
         cancellable = true
     )
     private void onBeginRenderParticles(
-        Camera camera, float f, MultiBufferSource.BufferSource bufferSource, CallbackInfo ci
+        ParticlesRenderState renderState, Frustum frustum, Camera camera, float partialTick, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {
             if (RenderStates.getRenderedPortalNum() > 4) {
@@ -92,51 +89,6 @@ public class MixinParticleEngine implements IEParticleManager {
         }
         
         CrossPortalParticleRenderer.beginPass(camera);
-    }
-    
-    // maybe incompatible with sodium and iris
-    // Since 1.21.4 the per-particle render call lives in the static renderParticleType.
-    @WrapOperation(
-        method = "renderParticleType",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/particle/Particle;render(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/Camera;F)V"
-        )
-    )
-    private static void redirectBuildGeometry(
-        Particle instance, VertexConsumer vertexConsumer, Camera camera, float v,
-        Operation<Void> original
-    ) {
-        if (RenderStates.shouldRenderParticle(instance, v)) {
-            original.call(instance, vertexConsumer, camera, v);
-        }
-        
-        Portal ghostPortal = CrossPortalParticleRenderer.findGhostPortal(instance, v);
-        if (ghostPortal != null) {
-            CrossPortalParticleRenderer.renderGhost(
-                instance, ghostPortal, vertexConsumer, camera, v, original
-            );
-        }
-    }
-    
-    // a lava ember particle can generate a smoke particle during ticking
-    // avoid generating the particle into the wrong dimension
-    @Inject(method = "Lnet/minecraft/client/particle/ParticleEngine;tickParticle(Lnet/minecraft/client/particle/Particle;)V", at = @At("HEAD"), cancellable = true)
-    private void onTickParticle(Particle particle, CallbackInfo ci) {
-        // A particle that crossed a portal during this tick would tick again in the world it entered.
-        int guiTick = Minecraft.getInstance().gui.getGuiTicks();
-        IEParticleTickStamp stamp = (IEParticleTickStamp) particle;
-        if (stamp.portal_getLastTickStamp() == guiTick) {
-            ci.cancel();
-            return;
-        }
-        if (((IEParticle) particle).portal_getWorld() == Minecraft.getInstance().level) {
-            stamp.portal_setLastTickStamp(guiTick);
-        }
-        
-        if (((IEParticle) particle).portal_getWorld() != Minecraft.getInstance().level) {
-            ci.cancel();
-        }
     }
     
     // Particles that move through portals look up the portals of the world that is being ticked.

@@ -4,8 +4,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,49 +16,32 @@ import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.PortalFogOverlay;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 
-import java.nio.ByteBuffer;
-
 @Mixin(FogRenderer.class)
 public class MixinLevelRenderer_Fog {
     @Shadow
     private static boolean fogEnabled;
     
-    @WrapOperation(
-        method = "setupFog",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V"
-        )
+    @Inject(
+        method = "updateBuffer(Lnet/minecraft/client/renderer/fog/FogData;)V",
+        at = @At("HEAD")
     )
-    private void ip_transformPortalFogDistance(
-        FogRenderer instance, ByteBuffer buffer, int position, Vector4f fogColor,
-        float environmentalStart, float environmentalEnd,
-        float renderDistanceStart, float renderDistanceEnd,
-        float skyEnd, float cloudEnd, Operation<Void> original
-    ) {
-        float newEnvironmentalStart = MyRenderHelper.transformFogDistance(environmentalStart);
-        float newEnvironmentalEnd = MyRenderHelper.transformFogDistance(environmentalEnd);
-        float newRenderDistanceStart = MyRenderHelper.transformFogDistance(renderDistanceStart);
-        float newRenderDistanceEnd = MyRenderHelper.transformFogDistance(renderDistanceEnd);
+    private void ip_transformPortalFogDistance(FogData fog, CallbackInfo ci) {
+        fog.environmentalStart = MyRenderHelper.transformFogDistance(fog.environmentalStart);
+        fog.environmentalEnd = MyRenderHelper.transformFogDistance(fog.environmentalEnd);
+        fog.renderDistanceStart = MyRenderHelper.transformFogDistance(fog.renderDistanceStart);
+        fog.renderDistanceEnd = MyRenderHelper.transformFogDistance(fog.renderDistanceEnd);
         
         PortalFogOverlay.recordWorldFog(
-            fogEnabled, fogColor,
-            newEnvironmentalStart, newEnvironmentalEnd,
-            newRenderDistanceStart, newRenderDistanceEnd,
-            skyEnd, cloudEnd
-        );
-        
-        original.call(
-            instance, buffer, position, fogColor,
-            newEnvironmentalStart, newEnvironmentalEnd,
-            newRenderDistanceStart, newRenderDistanceEnd,
-            skyEnd, cloudEnd
+            fogEnabled, fog.color,
+            fog.environmentalStart, fog.environmentalEnd,
+            fog.renderDistanceStart, fog.renderDistanceEnd,
+            fog.skyEnd, fog.cloudEnd
         );
     }
     
     // A portal view writes its fog into its own buffer, see IPFogBuffers.
     @WrapOperation(
-        method = "setupFog",
+        method = "updateBuffer(Lnet/minecraft/client/renderer/fog/FogData;)V",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/MappableRingBuffer;currentBuffer()Lcom/mojang/blaze3d/buffers/GpuBuffer;"

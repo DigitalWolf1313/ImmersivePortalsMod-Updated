@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.render;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -14,6 +15,7 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.ScaleUtils;
 import qouteall.imm_ptl.core.commands.PortalCommand;
 import qouteall.imm_ptl.core.ducks.IECamera;
+import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
@@ -31,21 +33,18 @@ public class CrossPortalViewRendering {
             return false;
         }
         
-        Entity cameraEntity = client.cameraEntity;
+        Entity cameraEntity = client.getCameraEntity();
         
         Camera camera1 = new Camera();
         float cameraY = ((IECamera) RenderStates.originalCamera).ip_getCameraY();
         float lastCameraY = ((IECamera) RenderStates.originalCamera).ip_getLastCameraY();
         ((IECamera) camera1).ip_setCameraY(cameraY, lastCameraY);
         Camera camera = camera1;
-        camera.setup(
-            client.level, cameraEntity,
-            isThirdPerson(),
-            isFrontView(),
-            RenderStates.getPartialTick()
-        );
+        camera.setLevel((net.minecraft.client.multiplayer.ClientLevel) client.level);
+        camera.setEntity(cameraEntity);
+        camera.update(net.minecraft.client.Minecraft.getInstance().getDeltaTracker());
         
-        Vec3 realCameraPos = camera.getPosition();
+        Vec3 realCameraPos = camera.position();
         Vec3 isometricAdjustedOriginalCameraPos =
             TransformationManager.getIsometricAdjustedCameraPos(camera);
         
@@ -96,7 +95,21 @@ public class CrossPortalViewRendering {
         
         IPCGlobal.renderer.invokeWorldRendering(worldRenderInfo);
         
+        discardSkippedMainViewState();
+        
         return true;
+    }
+    
+    /**
+     * The main view is not rendered while the camera is in the destination view.
+     * Its extracted entities, block entities and particles are never consumed or reset by vanilla.
+     * They would pile up every frame and all be drawn in one frame once the camera comes back.
+     */
+    private static void discardSkippedMainViewState() {
+        LevelRenderState mainState = ((IEWorldRenderer) client.levelRenderer).ip_getLevelRenderState();
+        
+        mainState.reset();
+        mainState.particlesRenderState.reset();
     }
     
     private static boolean isFrontView() {
@@ -120,7 +133,7 @@ public class CrossPortalViewRendering {
             return rtStart;
         }
         
-        assert client.cameraEntity != null;
+        assert client.getCameraEntity() != null;
         double allowedDistance = length;
         
         // Mirrors vanilla's camera clipping by testing eight offset rays and keeping the shortest hit.
@@ -133,7 +146,7 @@ public class CrossPortalViewRendering {
             Vec3 from = rtStart.add(offset);
             Vec3 to = rtEnd.add(offset);
             BlockHitResult hit = portal.getDestinationWorld().clip(
-                new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, client.cameraEntity)
+                new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, client.getCameraEntity())
             );
             if (hit.getType() == HitResult.Type.MISS) {
                 continue;

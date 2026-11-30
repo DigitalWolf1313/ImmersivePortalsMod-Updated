@@ -36,12 +36,12 @@ public record FastBlockAccess(
         ChunkPos centerChunkPos,
         int radiusChunks
     ) {
-        int lowerCX = centerChunkPos.x - radiusChunks;
+        int lowerCX = centerChunkPos.x() - radiusChunks;
         int lowerCY = world.getMinSectionY();
-        int lowerCZ = centerChunkPos.z - radiusChunks;
-        int upperCX = centerChunkPos.x + radiusChunks;
+        int lowerCZ = centerChunkPos.z() - radiusChunks;
+        int upperCX = centerChunkPos.x() + radiusChunks;
         int upperCY = world.getMaxSectionY() + 1;
-        int upperCZ = centerChunkPos.z + radiusChunks;
+        int upperCZ = centerChunkPos.z() + radiusChunks;
         
         return from(world, lowerCX, upperCX, lowerCY, upperCY, lowerCZ, upperCZ);
     }

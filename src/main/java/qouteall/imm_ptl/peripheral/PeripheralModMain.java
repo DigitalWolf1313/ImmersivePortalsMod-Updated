@@ -3,10 +3,10 @@ package qouteall.imm_ptl.peripheral;
 import com.mojang.serialization.MapCodec;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -56,7 +56,7 @@ public class PeripheralModMain {
         );
     
     public static final CreativeModeTab TAB =
-        FabricItemGroup.builder()
+        FabricCreativeModeTab.builder()
             .icon(() -> new ItemStack(PortalWandItem.instance))
             .title(Component.translatable("imm_ptl.item_group"))
             .displayItems((enabledFeatures, entries) -> {
@@ -98,7 +98,7 @@ public class PeripheralModMain {
         
     }
     
-    public static void registerItems(BiConsumer<ResourceLocation, Item> regFunc) {
+    public static void registerItems(BiConsumer<Identifier, Item> regFunc) {
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals", "portal_helper"),
             portalHelperBlockItem
@@ -115,7 +115,7 @@ public class PeripheralModMain {
         );
     }
     
-    public static void registerBlocks(BiConsumer<ResourceLocation, Block> regFunc) {
+    public static void registerBlocks(BiConsumer<Identifier, Block> regFunc) {
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals", "portal_helper"),
             portalHelperBlock
@@ -123,7 +123,7 @@ public class PeripheralModMain {
     }
     
     public static void registerChunkGenerators(
-        BiConsumer<ResourceLocation, MapCodec<? extends ChunkGenerator>> regFunc
+        BiConsumer<Identifier, MapCodec<? extends ChunkGenerator>> regFunc
     ) {
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals:error_terrain_generator"),
@@ -136,7 +136,7 @@ public class PeripheralModMain {
     }
     
     public static void registerBiomeSources(
-        BiConsumer<ResourceLocation, MapCodec<? extends BiomeSource>> regFunc
+        BiConsumer<Identifier, MapCodec<? extends BiomeSource>> regFunc
     ) {
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals:chaos_biome_source"),
@@ -145,7 +145,7 @@ public class PeripheralModMain {
     }
     
     public static void registerCreativeTabs(
-        BiConsumer<ResourceLocation, CreativeModeTab> regFunc
+        BiConsumer<Identifier, CreativeModeTab> regFunc
     ) {
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals", "general"),

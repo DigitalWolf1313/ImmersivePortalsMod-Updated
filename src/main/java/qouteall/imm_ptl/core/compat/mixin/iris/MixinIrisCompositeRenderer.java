@@ -2,7 +2,6 @@ package qouteall.imm_ptl.core.compat.mixin.iris;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.systems.RenderPass;
 import net.irisshaders.iris.pipeline.CompositeRenderer;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11C;
@@ -21,11 +20,11 @@ public class MixinIrisCompositeRenderer {
         method = "renderAll",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/systems/RenderPass;drawIndexed(IIII)V"
+            target = "Lcom/mojang/blaze3d/opengl/GlStateManager;_drawElements(IIIJ)V"
         )
     )
     private void iPortals$skipScaledPortalCompositePass(
-        RenderPass renderPass, int firstIndex, int index, int indexCount, int primCount,
+        int mode, int count, int type, long indices,
         Operation<Void> original
     ) {
         if (IPCGlobal.renderer instanceof ExperimentalIrisPortalRenderer
@@ -39,6 +38,6 @@ public class MixinIrisCompositeRenderer {
                 }
             }
         }
-        original.call(renderPass, firstIndex, index, indexCount, primCount);
+        original.call(mode, count, type, indices);
     }
 }

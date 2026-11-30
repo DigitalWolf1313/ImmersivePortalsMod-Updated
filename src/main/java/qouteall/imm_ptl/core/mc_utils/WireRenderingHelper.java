@@ -78,10 +78,12 @@ public class WireRenderingHelper {
             normalMatrix.transform(normal);
             vertexConsumer.addVertex(matrix, a[0], a[1], a[2])
                 .setColor(red, green, blue, alpha)
-                .setNormal(normal.x, normal.y, normal.z);
+                .setNormal(normal.x, normal.y, normal.z)
+            .setLineWidth(lineWidth());
             vertexConsumer.addVertex(matrix, b[0], b[1], b[2])
                 .setColor(red, green, blue, alpha)
-                .setNormal(normal.x, normal.y, normal.z);
+                .setNormal(normal.x, normal.y, normal.z)
+            .setLineWidth(lineWidth());
         }
         matrixStack.popPose();
     }
@@ -117,6 +119,10 @@ public class WireRenderingHelper {
     }
     
     @NotNull
+    private static float lineWidth() {
+        return Minecraft.getInstance().getWindow().getAppropriateLineWidth();
+    }
+    
     public static Vec3 randomVec(Random random) {
         return new Vec3(random.nextDouble() - 0.5, random.nextDouble() - 0.5, random.nextDouble() - 0.5);
     }
@@ -249,30 +255,19 @@ public class WireRenderingHelper {
             Vec3 lineEnd = planeX.scale(Math.cos(nextAngle) * circleRadius)
                 .add(planeY.scale(Math.sin(nextAngle) * circleRadius));
             
-            if (isBegin) {
-                vertexConsumer
-                    .addVertex(matrix, (float) (lineStart.x), (float) (lineStart.y), (float) (lineStart.z))
-                    .setColor(0)
-                    .setNormal((float) normal.x, (float) normal.y, (float) normal.z);
-                
-                vertexConsumer
-                    .addVertex(matrix, (float) (lineStart.x), (float) (lineStart.y), (float) (lineStart.z))
-                    .setColor(color)
-                    .setNormal((float) normal.x, (float) normal.y, (float) normal.z);
-            }
+            vertexConsumer
+                .addVertex(matrix, (float) (lineStart.x), (float) (lineStart.y), (float) (lineStart.z))
+                .setColor(color)
+                .setNormal((float) normal.x, (float) normal.y, (float) normal.z)
+            .setLineWidth(lineWidth());
             
             vertexConsumer
                 .addVertex(matrix, (float) (lineEnd.x), (float) (lineEnd.y), (float) (lineEnd.z))
                 .setColor(color)
-                .setNormal((float) normal.x, (float) normal.y, (float) normal.z);
+                .setNormal((float) normal.x, (float) normal.y, (float) normal.z)
+            .setLineWidth(lineWidth());
             
-            if (isEnd) {
-                vertexConsumer
-                    .addVertex(matrix, (float) (lineEnd.x), (float) (lineEnd.y), (float) (lineEnd.z))
-                    .setColor(0)
-                    .setNormal((float) normal.x, (float) normal.y, (float) normal.z);
-            }
-        }
+                    }
         
         matrixStack.popPose();
     }
@@ -374,12 +369,14 @@ public class WireRenderingHelper {
             .addVertex(matrix, (float) (lineStart.x), (float) (lineStart.y), (float) (lineStart.z))
             .setColor(color)
             .setNormal(normalTemp.x(), normalTemp.y(), normalTemp.z())
+            .setLineWidth(lineWidth())
             ;
         
         vertexConsumer
             .addVertex(matrix, (float) (lineEnd.x), (float) (lineEnd.y), (float) (lineEnd.z))
             .setColor(color)
             .setNormal(normalTemp.x(), normalTemp.y(), normalTemp.z())
+            .setLineWidth(lineWidth())
             ;
     }
     
@@ -387,30 +384,18 @@ public class WireRenderingHelper {
         VertexConsumer vertexConsumer, int color, Vec3 normal,
         Matrix4f matrix, Vec3 lineStart, Vec3 lineEnd
     ) {
-        // use alpha 0 vertices to "jump" without leaving visible line
-        vertexConsumer
-            .addVertex(matrix, (float) (lineStart.x), (float) (lineStart.y), (float) (lineStart.z))
-            .setColor(0)
-            .setNormal((float) normal.x, (float) normal.y, (float) normal.z)
-            ;
-        
+        // Line strips no longer exist, so each segment is an independent line.
         vertexConsumer
             .addVertex(matrix, (float) (lineStart.x), (float) (lineStart.y), (float) (lineStart.z))
             .setColor(color)
             .setNormal((float) normal.x, (float) normal.y, (float) normal.z)
-            ;
+            .setLineWidth(lineWidth());
         
         vertexConsumer
             .addVertex(matrix, (float) (lineEnd.x), (float) (lineEnd.y), (float) (lineEnd.z))
             .setColor(color)
             .setNormal((float) normal.x, (float) normal.y, (float) normal.z)
-            ;
-        
-        vertexConsumer
-            .addVertex(matrix, (float) (lineEnd.x), (float) (lineEnd.y), (float) (lineEnd.z))
-            .setColor(0)
-            .setNormal((float) normal.x, (float) normal.y, (float) normal.z)
-            ;
+            .setLineWidth(lineWidth());
     }
     
     public static void renderRectLine(
@@ -583,6 +568,7 @@ public class WireRenderingHelper {
                         .addVertex(matrix, (float) (x), (float) (y), (float) (z))
                         .setColor(transparentColor)
                         .setNormal(0, 1, 0)
+            .setLineWidth(lineWidth())
                         ;
                 }
                 
@@ -590,6 +576,7 @@ public class WireRenderingHelper {
                     .addVertex(matrix, (float) (x), (float) (y), (float) (z))
                     .setColor(color)
                     .setNormal(0, 1, 0)
+            .setLineWidth(lineWidth())
                     ;
                 
                 boolean isLast = j == vertexNum - 1;
@@ -599,6 +586,7 @@ public class WireRenderingHelper {
                         .addVertex(matrix, (float) (x), (float) (y), (float) (z))
                         .setColor(transparentColor)
                         .setNormal(0, 1, 0)
+            .setLineWidth(lineWidth())
                         ;
                 }
             }
@@ -628,6 +616,7 @@ public class WireRenderingHelper {
                         .addVertex(matrix, (float) (x), (float) (y), (float) (z))
                         .setColor(transparentColor)
                         .setNormal(0, 1, 0)
+            .setLineWidth(lineWidth())
                         ;
                 }
                 
@@ -635,6 +624,7 @@ public class WireRenderingHelper {
                     .addVertex(matrix, (float) (x), (float) (y), (float) (z))
                     .setColor(color)
                     .setNormal(0, 1, 0)
+            .setLineWidth(lineWidth())
                     ;
                 
                 boolean isLast = j == vertexNum;
@@ -644,6 +634,7 @@ public class WireRenderingHelper {
                         .addVertex(matrix, (float) (x), (float) (y), (float) (z))
                         .setColor(transparentColor)
                         .setNormal(0, 1, 0)
+            .setLineWidth(lineWidth())
                         ;
                 }
             }

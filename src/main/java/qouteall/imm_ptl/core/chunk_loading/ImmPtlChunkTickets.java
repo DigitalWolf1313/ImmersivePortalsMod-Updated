@@ -7,7 +7,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongPredicate;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
@@ -62,8 +62,8 @@ public class ImmPtlChunkTickets {
     
     public static final TicketType TICKET_TYPE = Registry.register(
         BuiltInRegistries.TICKET_TYPE,
-        ResourceLocation.fromNamespaceAndPath("imm_ptl", "imm_ptl"),
-        new TicketType(TicketType.NO_TIMEOUT, false, TicketType.TicketUse.LOADING_AND_SIMULATION)
+        Identifier.fromNamespaceAndPath("imm_ptl", "imm_ptl"),
+        new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION)
     );
     
     // for debugging
@@ -207,7 +207,7 @@ public class ImmPtlChunkTickets {
             if (!resultNow.isSuccess()) {
                 LOGGER.error(
                     "Chunk loading failure {} {}",
-                    world, new ChunkPos(chunkPos)
+                    world, ChunkPos.unpack(chunkPos)
                 );
             }
             
@@ -229,7 +229,7 @@ public class ImmPtlChunkTickets {
                         waitingForLoading.add(chunkPos);
                     }
                     else {
-                        LOGGER.warn("Chunk {} is not in the queue", new ChunkPos(chunkPos));
+                        LOGGER.warn("Chunk {} is not in the queue", ChunkPos.unpack(chunkPos));
                     }
                 }
             }
@@ -241,7 +241,7 @@ public class ImmPtlChunkTickets {
             return;
         }
         
-        ChunkPos chunkPosObj = new ChunkPos(chunkPos);
+        ChunkPos chunkPosObj = ChunkPos.unpack(chunkPos);
         ((qouteall.imm_ptl.core.mixin.common.chunk_sync.IEDistanceManager) distanceManager).ip_getTicketStorage().addTicketWithRadius(TICKET_TYPE, chunkPosObj, getLoadingRadius());
         
         if (enableDebugRateStat) {
@@ -268,7 +268,7 @@ public class ImmPtlChunkTickets {
                     .remove(chunkPos);
                 
                 if (!pendingTicketAdding) {
-                    ChunkPos chunkPosObj = new ChunkPos(chunkPos);
+                    ChunkPos chunkPosObj = ChunkPos.unpack(chunkPos);
                     ((qouteall.imm_ptl.core.mixin.common.chunk_sync.IEDistanceManager) distanceManager).ip_getTicketStorage().removeTicketWithRadius(TICKET_TYPE, chunkPosObj, getLoadingRadius());
                 }
                 return true;
@@ -304,7 +304,7 @@ public class ImmPtlChunkTickets {
             List<Ticket> toRemove = tickets.stream()
                 .filter(t -> t.getType() == TICKET_TYPE).toList();
             
-            ChunkPos chunkPos = new ChunkPos(pos);
+            ChunkPos chunkPos = ChunkPos.unpack(pos);
             for (Ticket ticket : toRemove) {
                 ((qouteall.imm_ptl.core.mixin.common.chunk_sync.IEDistanceManager) ticketManager).ip_getTicketStorage().removeTicket(ticket, chunkPos);
             }

@@ -6,9 +6,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.ViewArea;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.world.entity.Entity;
 
 public interface IEWorldRenderer {
@@ -25,6 +27,14 @@ public interface IEWorldRenderer {
         PoseStack matrixStack,
         MultiBufferSource vertexConsumerProvider
     );
+    
+    LevelRenderState ip_getLevelRenderState();
+    
+    void ip_setLevelRenderState(LevelRenderState state);
+    
+    SimpleGizmoCollector ip_getCollectedGizmos();
+    
+    void ip_setCollectedGizmos(SimpleGizmoCollector collector);
     
     RenderBuffers ip_getRenderBuffers();
     

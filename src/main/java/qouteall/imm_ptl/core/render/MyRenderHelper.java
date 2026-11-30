@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.render;
 
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.opengl.Uniform;
@@ -15,7 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceProvider;
 import net.minecraft.util.Mth;
@@ -29,7 +31,6 @@ import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
-import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.q_misc_util.my_util.SignalBiArged;
 
@@ -116,8 +117,8 @@ public class MyRenderHelper {
 //    private static ResourceProvider getResourceFactory(ResourceProvider resourceManager) {
 //        ResourceProvider resourceFactory = new ResourceProvider() {
 //            @Override
-//            public Optional<Resource> getResource(ResourceLocation resourceLocation) {
-//                ResourceLocation corrected = McHelper.newResourceLocation(
+//            public Optional<Resource> getResource(Identifier resourceLocation) {
+//                Identifier corrected = McHelper.newResourceLocation(
 //                    "immersive_portals", resourceLocation.getPath());
 //                return resourceManager.getResource(corrected);
 //            }
@@ -160,6 +161,23 @@ public class MyRenderHelper {
         Matrix4f modelViewMatrix,
         Matrix4f projectionMatrix
     ) {
+        drawPortalAreaWithFramebuffer(
+            portal, textureProvider, client.getMainRenderTarget(),
+            modelViewMatrix, projectionMatrix
+        );
+    }
+    
+    /**
+     * Draws the framebuffer's color into the region of the destination covered by the portal view area.
+     * The framebuffer and the destination must have the same size.
+     */
+    public static void drawPortalAreaWithFramebuffer(
+        Portal portal,
+        RenderTarget textureProvider,
+        RenderTarget destination,
+        Matrix4f modelViewMatrix,
+        Matrix4f projectionMatrix
+    ) {
         MeshData mesh = ViewAreaRenderer.buildViewAreaMesh(Vec3.ZERO, portal, CHelper.getCurrentCameraPos());
         if (mesh == null) {
             return;
@@ -168,9 +186,12 @@ public class MyRenderHelper {
         PortalDraw.drawMesh(
             "framebuffer in portal area",
             PortalPipelines.drawFbInArea(false),
-            mesh, client.getMainRenderTarget(),
+            mesh, destination,
             modelViewMatrix, IPRenderSystem.uploadProjectionMatrix(projectionMatrix),
-            pass -> pass.bindSampler("DiffuseSampler", textureProvider.getColorTextureView()),
+            pass -> pass.bindTexture(
+                "DiffuseSampler", textureProvider.getColorTextureView(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+            ),
             false, false
         );
     }
@@ -233,8 +254,8 @@ public class MyRenderHelper {
         int x = 0;
         int y = 0;
         
-        int viewportWidth = textureProvider.viewWidth;
-        int viewportHeight = textureProvider.viewHeight;
+        int viewportWidth = textureProvider.width;
+        int viewportHeight = textureProvider.height;
         
         drawFramebufferWithCoordinatesAndDimensions(
             textureProvider, doUseAlphaBlend, doEnableModifyAlpha,
@@ -307,7 +328,7 @@ public class MyRenderHelper {
     ) {
         drawFramebufferWithCoordinatesAndDimensions(
             source, destination, doUseAlphaBlend, doEnableModifyAlpha,
-            0, 0, source.viewWidth, source.viewHeight
+            0, 0, source.width, source.height
         );
     }
     
@@ -326,7 +347,7 @@ public class MyRenderHelper {
         bufferBuilder.addVertex(1.0f, 1.0f, 0.0f);
         bufferBuilder.addVertex(0.0f, 1.0f, 0.0f);
         
-        int viewportY = textureProvider.viewHeight - viewportHeight - y;
+        int viewportY = textureProvider.height - viewportHeight - y;
         
         // When alpha blending is on, the framebuffer is treated as premultiplied.
         // The framebuffer should be initialized with zero color and zero alpha.
@@ -338,14 +359,17 @@ public class MyRenderHelper {
             bufferBuilder.buildOrThrow(), destination,
             new Matrix4f(), null,
             pass -> {
-                pass.bindSampler("InSampler", textureProvider.getColorTextureView());
+                pass.bindTexture(
+                    "InSampler", textureProvider.getColorTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                );
                 GlStateManager._viewport(x, viewportY, viewportWidth, viewportHeight);
             },
             false, false
         );
         
         GlStateManager._depthMask(true);
-        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         
         GlStateManager._enableBlend();
         GlStateManager._blendFuncSeparate(770, 771, 1, 0);
@@ -362,8 +386,11 @@ public class MyRenderHelper {
             return;
         }
         
+        // Vanilla only runs the light updates of the player's level before the frame.
+        // A level that a portal view renders must also apply its queued light data every frame.
+        // Otherwise the sections compiled for that view have no light until the view stops rendering.
         ClientWorldLoader.getClientWorlds().forEach(world -> {
-            if (!RenderStates.isDimensionRendered(world.dimension())) {
+            if (world != client.level) {
                 world.getChunkSource().getLightEngine().runLightUpdates();
             }
         });
@@ -382,7 +409,17 @@ public class MyRenderHelper {
         ClientWorldLoader.WORLD_RENDERER_MAP.forEach((dim, worldRenderer) -> {
             Validate.notNull(client.level, "client.level is null");
             if (client.level.dimension() != dim) {
-                worldRenderer.getSectionRenderDispatcher().uploadAllPendingUploads();
+                SectionRenderDispatcher dispatcher = worldRenderer.getSectionRenderDispatcher();
+                if (dispatcher != null) {
+                    // Chunk compile threads add staged allocations under this lock.
+                    dispatcher.lock();
+                    try {
+                        dispatcher.uploadGlobalGeomBuffersToGPU();
+                    }
+                    finally {
+                        dispatcher.unlock();
+                    }
+                }
             }
         });
     }
@@ -397,10 +434,10 @@ public class MyRenderHelper {
     
     public static void clearAlphaTo1(RenderTarget mcFrameBuffer) {
         IPGlHelper.bindWrite(mcFrameBuffer, true);
-        GlStateManager._colorMask(false, false, false, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALPHA);
         GL11.glClearColor(0, 0, 0, 1.0f);
         GlStateManager._clear(GL_COLOR_BUFFER_BIT);
-        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
     }
     
     public static void restoreViewPort() {
@@ -408,8 +445,8 @@ public class MyRenderHelper {
         GlStateManager._viewport(
             0,
             0,
-            client.getMainRenderTarget().viewWidth,
-            client.getMainRenderTarget().viewHeight
+            client.getMainRenderTarget().width,
+            client.getMainRenderTarget().height
         );
     }
     

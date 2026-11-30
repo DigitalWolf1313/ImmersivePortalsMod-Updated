@@ -10,9 +10,16 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.client.renderer.LightmapRenderStateExtractor;
+import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -32,6 +39,8 @@ import qouteall.imm_ptl.core.block_manipulation.BlockManipulationClient;
 import qouteall.imm_ptl.core.compat.IPDistantHorizonsCompat;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
+import qouteall.imm_ptl.core.ducks.IECamera;
+import qouteall.imm_ptl.core.ducks.IEFeatureRenderDispatcher;
 import qouteall.imm_ptl.core.ducks.IEGameRenderer;
 import qouteall.imm_ptl.core.ducks.IEMinecraftClient;
 import qouteall.imm_ptl.core.ducks.IEParticleManager;
@@ -71,6 +80,7 @@ public class MyGameRenderer {
     public static void init() {
         IPCGlobal.CLIENT_CLEANUP_EVENT.register(() -> {
             secondaryRenderBuffers.clear();
+            IPSubmitNodePool.clearPool();
         });
     }
     
@@ -87,6 +97,16 @@ public class MyGameRenderer {
         else {
             return secondaryRenderBuffers.pop();
         }
+    }
+    
+    private static final Stack<GameRenderState> gameRenderStatePool = new Stack<>();
+    
+    private static GameRenderState acquireGameRenderState() {
+        return gameRenderStatePool.isEmpty() ? new GameRenderState() : gameRenderStatePool.pop();
+    }
+    
+    private static void returnGameRenderState(GameRenderState state) {
+        gameRenderStatePool.push(state);
     }
     
     private static void returnRenderBuffersObject(RenderBuffers renderBuffers) {
@@ -150,11 +170,23 @@ public class MyGameRenderer {
         DimensionRenderHelper helper =
             ClientWorldLoader.getDimensionRenderHelper(newDimension);
         Camera newCamera = new Camera();
+        newCamera.setLevel(newWorld);
+        newCamera.setEntity(client.getCameraEntity());
+        ((IECamera) newCamera).ip_copyFovModifiers(client.gameRenderer.getMainCamera());
+        ((IECamera) newCamera).ip_setCameraY(
+            ((IECamera) client.gameRenderer.getMainCamera()).ip_getCameraY(),
+            ((IECamera) client.gameRenderer.getMainCamera()).ip_getLastCameraY()
+        );
         
         // store old state
         ClientLevel oldWorld = client.level;
         LevelRenderer oldWorldRenderer = client.levelRenderer;
-        LightTexture oldLightmap = client.gameRenderer.lightTexture();
+        Lightmap oldLightmap = ieGameRenderer.ip_getLightmap();
+        LightmapRenderStateExtractor oldLightmapExtractor = ieGameRenderer.ip_getLightmapExtractor();
+        GameRenderState oldGameRenderState = ieGameRenderer.ip_getGameRenderState();
+        LevelRenderState oldLevelRenderState = ((IEWorldRenderer) worldRenderer).ip_getLevelRenderState();
+        SimpleGizmoCollector oldGizmoCollector = ((IEWorldRenderer) worldRenderer).ip_getCollectedGizmos();
+        GameRenderState newGameRenderState = acquireGameRenderState();
         boolean oldNoClip = client.player.noPhysics;
         boolean oldDoRenderHand = ieGameRenderer.ip_getDoRenderHand();
         ObjectArrayList<SectionRenderDispatcher.RenderSection> oldChunkInfoList =
@@ -177,6 +209,7 @@ public class MyGameRenderer {
         ObjectArrayList<SectionRenderDispatcher.RenderSection> newChunkInfoList =
             VisibleSectionDiscovery.takeList();
         ((IEWorldRenderer) oldWorldRenderer).portal_setChunkInfoList(newChunkInfoList);
+        boolean ip_markedOuterRenderer = SectionUploadGuard.enter(oldWorldRenderer, worldRenderer);
         
         Object irisPipeline = IrisInterface.invoker.getPipeline(worldRenderer);
         // the nested render switches Iris's current pipeline to the destination dimension
@@ -185,9 +218,14 @@ public class MyGameRenderer {
         // switch (note: it will no longer switch the world that client player is in )
         ((IEMinecraftClient) client).ip_setWorldRenderer(worldRenderer);
         client.level = newWorld;
-        ieGameRenderer.ip_setLightmapTextureManager(helper.lightmapTexture);
+        ieGameRenderer.ip_setLightmapOf(helper);
+        ieGameRenderer.ip_setGameRenderState(newGameRenderState);
+        ((IEWorldRenderer) worldRenderer).ip_setLevelRenderState(newGameRenderState.levelRenderState);
         
-        client.getBlockEntityRenderDispatcher().level = newWorld;
+        // A portal view of the same dimension shares the level renderer with the outer view.
+        // Without a separate collector, the portal view would take the gizmos of the outer view.
+        ((IEWorldRenderer) worldRenderer).ip_setCollectedGizmos(new SimpleGizmoCollector());
+        
         client.player.noPhysics = true;
         ieGameRenderer.ip_setDoRenderHand(doRenderHand);
         
@@ -230,18 +268,30 @@ public class MyGameRenderer {
         
         IERenderSystem.ip_setModelViewStack(new Matrix4fStack(16));
         
-        IrisInterface.invoker.setPipeline(worldRenderer, null);
-        
-        //update lightmap
-        if (!RenderStates.isDimensionRendered(newDimension)) {
-            helper.lightmapTexture.updateLightTexture(0);
+        // The submit storage and the feature dispatcher are shared by every level renderer.
+        // The portal view gets its own submitted nodes and the buffer sources of its own render buffers.
+        SubmitNodeStorage submitNodeStorage = client.gameRenderer.getSubmitNodeStorage();
+        IEFeatureRenderDispatcher ieFeatureDispatcher =
+            (IEFeatureRenderDispatcher) client.gameRenderer.getFeatureRenderDispatcher();
+        MultiBufferSource.BufferSource oldFeatureBufferSource = ieFeatureDispatcher.ip_getBufferSource();
+        OutlineBufferSource oldFeatureOutlineSource = ieFeatureDispatcher.ip_getOutlineBufferSource();
+        MultiBufferSource.BufferSource oldFeatureCrumblingSource = ieFeatureDispatcher.ip_getCrumblingBufferSource();
+        IPSubmitNodePool.push(submitNodeStorage);
+        if (newRenderBuffers != null) {
+            ieFeatureDispatcher.ip_setBufferSources(
+                newRenderBuffers.bufferSource(),
+                newRenderBuffers.outlineBufferSource(),
+                newRenderBuffers.crumblingBufferSource()
+            );
         }
+        
+        IrisInterface.invoker.setPipeline(worldRenderer, null);
         
         try {
             //invoke rendering
             Profiler.get().push("render_portal_content");
             invokeWrapper.accept(() -> {
-                client.gameRenderer.renderLevel(client.getDeltaTracker());
+                ieGameRenderer.ip_renderPortalView(client.getDeltaTracker());
             });
             Profiler.get().pop();
             
@@ -254,8 +304,11 @@ public class MyGameRenderer {
         
             ((IEMinecraftClient) client).ip_setWorldRenderer(oldWorldRenderer);
             client.level = oldWorld;
-            ieGameRenderer.ip_setLightmapTextureManager(oldLightmap);
-            client.getBlockEntityRenderDispatcher().level = oldWorld;
+            ieGameRenderer.ip_setLightmap(oldLightmap, oldLightmapExtractor);
+            ieGameRenderer.ip_setGameRenderState(oldGameRenderState);
+            ((IEWorldRenderer) worldRenderer).ip_setLevelRenderState(oldLevelRenderState);
+            ((IEWorldRenderer) worldRenderer).ip_setCollectedGizmos(oldGizmoCollector);
+            returnGameRenderState(newGameRenderState);
             client.player.noPhysics = oldNoClip;
             ieGameRenderer.ip_setDoRenderHand(oldDoRenderHand);
         
@@ -267,6 +320,7 @@ public class MyGameRenderer {
         
             ((IEWorldRenderer) oldWorldRenderer).portal_setChunkInfoList(oldChunkInfoList);
             VisibleSectionDiscovery.returnList(newChunkInfoList);
+            SectionUploadGuard.exit(oldWorldRenderer, worldRenderer, ip_markedOuterRenderer);
         
             ((IEWorldRenderer) worldRenderer).ip_setRenderBuffers(oldRenderBuffers);
             ((IEMinecraftClient) client).ip_setRenderBuffers(oldClientRenderBuffers);
@@ -280,7 +334,13 @@ public class MyGameRenderer {
         
             IPRenderSystem.setProjectionMatrix(oldProjectionMatrix, ProjectionType.PERSPECTIVE);
             IERenderSystem.ip_setModelViewStack(oldModelViewStack);
+            ieGameRenderer.ip_restoreGlobalSettings(client.getDeltaTracker(), oldGameRenderState);
             SodiumInterface.frustumCuller = oldFrustumCuller;
+            
+            ieFeatureDispatcher.ip_setBufferSources(
+                oldFeatureBufferSource, oldFeatureOutlineSource, oldFeatureCrumblingSource
+            );
+            IPSubmitNodePool.pop(submitNodeStorage);
         
             IrisInterface.invoker.setPipeline(worldRenderer, irisPipeline);
             // restore the outer pipeline, otherwise hand and GUI use the destination pipeline
@@ -288,11 +348,7 @@ public class MyGameRenderer {
         }
         
         client.getEntityRenderDispatcher()
-            .prepare(
-                client.level,
-                oldCamera,
-                client.crosshairPickEntity
-            );
+            .prepare(oldCamera, client.crosshairPickEntity);
         
         CHelper.checkGlError();
         
@@ -307,7 +363,7 @@ public class MyGameRenderer {
         ClientLevel world = client.level;
         assert world != null;
         Lighting lighting = client.gameRenderer.getLighting();
-        lighting.updateLevel(world.effects().constantAmbientLight());
+        lighting.updateLevel(world.dimensionType().cardinalLightType());
         lighting.setupFor(Lighting.Entry.LEVEL);
     }
     

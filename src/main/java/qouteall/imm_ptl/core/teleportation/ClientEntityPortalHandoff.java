@@ -315,7 +315,7 @@ public class ClientEntityPortalHandoff {
             ClientTeleportationManager.RemoteCallables.updateEntityPos(
                 dim, entityId, handoff.pos(), handoff.yaw(), handoff.pitch(), handoff.headYaw()
             );
-            entity.lerpMotion(newVelocity.x, newVelocity.y, newVelocity.z);
+            entity.lerpMotion(newVelocity);
             return;
         }
         
@@ -347,7 +347,7 @@ public class ClientEntityPortalHandoff {
                 remainingSteps
             );
         }
-        entity.lerpMotion(newVelocity.x, newVelocity.y, newVelocity.z);
+        entity.lerpMotion(newVelocity);
     }
     
     /**

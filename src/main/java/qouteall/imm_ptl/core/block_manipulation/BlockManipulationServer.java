@@ -7,7 +7,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -23,7 +25,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -268,8 +270,8 @@ public class BlockManipulationServer {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
             ServerboundPlayerActionPacket packet = ServerboundPlayerActionPacket.STREAM_CODEC.decode(buf);
             
-            ServerLevel world = player.getServer().getLevel(dimension);
-            Validate.notNull(world, "missing %s", dimension.location());
+            ServerLevel world = player.level().getServer().getLevel(dimension);
+            Validate.notNull(world, "missing %s", dimension.identifier());
             
             withRedirect(
                 new Context(world, null),
@@ -291,8 +293,8 @@ public class BlockManipulationServer {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
             ServerboundUseItemOnPacket packet = ServerboundUseItemOnPacket.STREAM_CODEC.decode(buf);
             
-            ServerLevel world = player.getServer().getLevel(dimension);
-            Validate.notNull(world, "missing %s", dimension.location());
+            ServerLevel world = player.level().getServer().getLevel(dimension);
+            Validate.notNull(world, "missing %s", dimension.identifier());
             
             withRedirect(
                 new Context(world, packet.getHitResult()),
@@ -314,8 +316,8 @@ public class BlockManipulationServer {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
             ServerboundUseItemPacket packet = ServerboundUseItemPacket.STREAM_CODEC.decode(buf);
             
-            ServerLevel world = player.getServer().getLevel(dimension);
-            Validate.notNull(world, "missing %s", dimension.location());
+            ServerLevel world = player.level().getServer().getLevel(dimension);
+            Validate.notNull(world, "missing %s", dimension.identifier());
             
             withRedirect(
                 new Context(world, null),
@@ -335,14 +337,34 @@ public class BlockManipulationServer {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
             ServerboundInteractPacket packet = ServerboundInteractPacket.STREAM_CODEC.decode(buf);
             
-            ServerLevel world = player.getServer().getLevel(dimension);
-            Validate.notNull(world, "missing %s", dimension.location());
+            ServerLevel world = player.level().getServer().getLevel(dimension);
+            Validate.notNull(world, "missing %s", dimension.identifier());
             
             withRedirect(
                 new Context(world, null),
                 () -> {
                     doProcessInteract(world, player, packet);
                 }
+            );
+        }
+        /**
+         * {@link qouteall.imm_ptl.core.mixin.client.interaction.MixinMultiPlayerGameMode#ip_redirectPacket}
+         */
+        @SuppressWarnings("JavadocReference")
+        public static void processAttackPacket(
+            ServerPlayer player,
+            ResourceKey<Level> dimension,
+            byte[] packetBytes
+        ) {
+            FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
+            ServerboundAttackPacket packet = ServerboundAttackPacket.STREAM_CODEC.decode(buf);
+            
+            ServerLevel world = player.level().getServer().getLevel(dimension);
+            Validate.notNull(world, "missing %s", dimension.identifier());
+            
+            withRedirect(
+                new Context(world, null),
+                () -> doProcessAttackPacket(world, player, packet)
             );
         }
     }
@@ -403,10 +425,10 @@ public class BlockManipulationServer {
     private static void doProcessInteract(
         ServerLevel world, ServerPlayer player, ServerboundInteractPacket packet
     ) {
-        Entity target = packet.getTarget(world);
+        Entity target = world.getEntityOrPart(packet.entityId());
         
         player.resetLastActionTime();
-        player.setShiftKeyDown(packet.isUsingSecondaryAction());
+        player.setShiftKeyDown(packet.usingSecondaryAction());
         
         if (target == null) {
             return;
@@ -422,38 +444,50 @@ public class BlockManipulationServer {
             return;
         }
         
-        packet.dispatch(new ServerboundInteractPacket.Handler() {
-            @Override
-            public void onInteraction(InteractionHand hand) {
-                if (!target.isAlive()) {
+        InteractionHand hand = packet.hand();
+        Vec3 location = packet.location();
+        
+        withPlayerRelocatedThroughPortals(
+            player, portalChain, world,
+            () -> {
+                if (!player.getItemInHand(hand).isItemEnabled(world.enabledFeatures())) {
                     return;
                 }
-                withPlayerRelocatedThroughPortals(
-                    player, portalChain, world,
-                    () -> player.interactOn(target, hand)
-                );
-            }
-            
-            @Override
-            public void onInteraction(InteractionHand hand, Vec3 pos) {
-                if (target.isRemoved()) {
-                    return;
-                }
-                withPlayerRelocatedThroughPortals(
-                    player, portalChain, world,
-                    () -> {
-                        if (target.interactAt(player, pos, hand).consumesAction()) {
-                            player.swing(hand, true);
-                        }
+                if (player.interactOn(target, hand, location) instanceof InteractionResult.Success success) {
+                    if (success.swingSource() == InteractionResult.SwingSource.SERVER) {
+                        player.swing(hand, true);
                     }
-                );
+                }
             }
-            
-            @Override
-            public void onAttack() {
-                doProcessAttack(world, player, target, portalChain);
-            }
-        });
+        );
+    }
+    
+    /**
+     * {@link ServerGamePacketListenerImpl#handleAttack(ServerboundAttackPacket)}
+     */
+    @IPVanillaCopy
+    private static void doProcessAttackPacket(
+        ServerLevel world, ServerPlayer player, ServerboundAttackPacket packet
+    ) {
+        Entity target = world.getEntityOrPart(packet.entityId());
+        
+        player.resetLastActionTime();
+        
+        if (target == null || player.isSpectator()) {
+            return;
+        }
+        
+        if (!world.getWorldBorder().isWithinBounds(target.blockPosition())) {
+            return;
+        }
+        
+        List<Portal> portalChain = findEntityPortalChain(world.dimension(), player, target);
+        if (portalChain == null) {
+            LOGGER.error("Reject cross-portal entity attack {} {} {}", player, world, target);
+            return;
+        }
+        
+        doProcessAttack(world, player, target, portalChain);
     }
     
     /**
@@ -537,7 +571,7 @@ public class BlockManipulationServer {
             
             if (mountedDuringInteraction) {
                 PacketRedirection.withForceRedirectDisabled(
-                    () -> ServerTeleportationManager.of(player.getServer()).forceTeleportPlayer(
+                    () -> ServerTeleportationManager.of(player.level().getServer()).forceTeleportPlayer(
                         player, world.dimension(), interactedPos
                     )
                 );

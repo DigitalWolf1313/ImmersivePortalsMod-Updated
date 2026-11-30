@@ -38,6 +38,9 @@ public class PortalFogOverlay {
     
     private static FogState lastWorldFog = NO_FOG;
     
+    // The fog of the view that was rendered through the latest portal.
+    private static FogState portalViewFog = NO_FOG;
+    
     /**
      * Called by the fog renderer mixin with the values that vanilla writes into the fog uniform buffer.
      * The buffer is overwritten by the next world that gets rendered, so the values are kept here.
@@ -79,6 +82,7 @@ public class PortalFogOverlay {
      * The slice itself stays intact because a portal view writes its fog into its own buffer.
      */
     public static void restoreWorldFog(FogState fog, GpuBufferSlice slice) {
+        portalViewFog = lastWorldFog;
         lastWorldFog = fog;
         
         if (slice != null) {
@@ -129,6 +133,7 @@ public class PortalFogOverlay {
         int dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         
         GpuBuffer fogBuffer = createFogBuffer(fog);
+        GpuBuffer destFogBuffer = createFogBuffer(portalViewFog);
         
         try {
             if (PortalRendering.isRendering()) {
@@ -146,13 +151,17 @@ public class PortalFogOverlay {
                 "portal fog", PortalPipelines.portalFog(),
                 mesh, Minecraft.getInstance().getMainRenderTarget(),
                 modelView, null,
-                pass -> pass.setUniform("Fog", fogBuffer),
+                pass -> {
+                    pass.setUniform("Fog", fogBuffer);
+                    pass.setUniform("DestFog", destFogBuffer);
+                },
                 true, false
             );
         }
         finally {
             CHelper.disableDepthClamp();
             fogBuffer.close();
+            destFogBuffer.close();
             GlStateManager._depthFunc(depthFunc);
             GlStateManager._depthMask(depthMask);
             if (depthTest) GlStateManager._enableDepthTest();

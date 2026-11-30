@@ -55,7 +55,7 @@ public class IPPortingLibCompat {
                         return null;
                     }
                 );
-                renderTarget.resize(renderTarget.viewWidth, renderTarget.viewHeight);
+                renderTarget.resize(renderTarget.width, renderTarget.height);
             }
         }
         else {

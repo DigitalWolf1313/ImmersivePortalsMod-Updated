@@ -27,13 +27,11 @@ public class PortalHelperItem extends BlockItem {
             if (context.getPlayer() != null) {
                 if (!deprecationInformed) {
                     deprecationInformed = true;
-                    context.getPlayer().displayClientMessage(
-                        Component.translatable(
+                    context.getPlayer().sendSystemMessage(Component.translatable(
                             "imm_ptl.portal_helper_deprecated",
                             Component.literal("/portal shape sculpt")
                                 .withStyle(ChatFormatting.GOLD)
-                        )
-                    , false);
+                        ));
                 }
             }
         }

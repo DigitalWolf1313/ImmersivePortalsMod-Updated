@@ -57,7 +57,7 @@ public class ImmPtlChunkTracking {
     
     // if the player object is recreated, pass in the old player object
     public static void removePlayerFromChunkTrackersAndEntityTrackers(ServerPlayer oldPlayer) {
-        for (ServerLevel world : oldPlayer.getServer().getAllLevels()) {
+        for (ServerLevel world : oldPlayer.level().getServer().getAllLevels()) {
             ServerChunkCache chunkManager = world.getChunkSource();
             IEChunkMap storage =
                 (IEChunkMap) chunkManager.chunkMap;
@@ -107,7 +107,7 @@ public class ImmPtlChunkTracking {
         public String toString() {
             return String.format(
                 "%s (%d,%d) distance:%d valid:%s loaded:%s",
-                dimension.location(),
+                dimension.identifier(),
                 ChunkPos.getX(chunkPos),
                 ChunkPos.getZ(chunkPos),
                 distanceToSource,
@@ -155,7 +155,7 @@ public class ImmPtlChunkTracking {
         // (not sending chunk packet disallows entity tracking)
         // we need to send add entity packet early,
         // otherwise player will fall when standing on cross-portal-collision when logging in
-        EntitySync.update(player.getServer());
+        EntitySync.update(player.level().getServer());
     }
     
     public static void updateForPlayer(ServerPlayer player) {
@@ -173,7 +173,7 @@ public class ImmPtlChunkTracking {
         
         chunkLoaders.addAll(playerInfo.additionalChunkLoaders);
         
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         
         for (ChunkLoader chunkLoader : chunkLoaders) {
             ResourceKey<Level> dimension = chunkLoader.dimension();
@@ -190,7 +190,7 @@ public class ImmPtlChunkTracking {
             ImmPtlChunkTickets ticketInfo = ImmPtlChunkTickets.get(world);
             
             chunkLoader.foreachChunkPos((dim, x, z, distanceToSource) -> {
-                long chunkPos = ChunkPos.asLong(x, z);
+                long chunkPos = ChunkPos.pack(x, z);
                 var records =
                     chunkRecordMap.computeIfAbsent(chunkPos, k -> new Object2ObjectOpenHashMap<>());
                 
@@ -263,10 +263,10 @@ public class ImmPtlChunkTracking {
                         if (record.isLoadedToPlayer) {
                             player.connection.send(
                                 PacketRedirection.createRedirectedMessage(
-                                    player.getServer(),
+                                    player.level().getServer(),
                                     record.dimension,
                                     new ClientboundForgetLevelChunkPacket(
-                                        new ChunkPos(record.chunkPos)
+                                        ChunkPos.unpack(record.chunkPos)
                                     )
                                 )
                             );
@@ -337,7 +337,7 @@ public class ImmPtlChunkTracking {
             ServerLevel world = server.getLevel(dimension);
             
             if (world == null) {
-                LOGGER.error("Missing dimension in chunk loader {}", dimension.location());
+                LOGGER.error("Missing dimension in chunk loader {}", dimension.identifier());
                 return true;
             }
             
@@ -348,7 +348,7 @@ public class ImmPtlChunkTracking {
             chunkLoader.foreachChunkPos(new ChunkLoader.ChunkPosConsumer() {
                 @Override
                 public void consume(ResourceKey<Level> dimension, int x, int z, int distanceToSource) {
-                    long chunkPos = ChunkPos.asLong(x, z);
+                    long chunkPos = ChunkPos.pack(x, z);
                     dimTicketManager.markForLoading(chunkPos, distanceToSource, generationCounter);
                     set.add(chunkPos);
                 }
@@ -405,7 +405,7 @@ public class ImmPtlChunkTracking {
         int x, int z,
         Predicate<PlayerWatchRecord> predicate
     ) {
-        long chunkPos = ChunkPos.asLong(x, z);
+        long chunkPos = ChunkPos.pack(x, z);
         
         var recordMap = getDimChunkWatchRecords(dimension).get(chunkPos);
         if (recordMap == null) {
@@ -495,7 +495,7 @@ public class ImmPtlChunkTracking {
     public static Object2ObjectOpenHashMap<ServerPlayer, PlayerWatchRecord> getWatchRecordForChunk(
         ResourceKey<Level> dimension, int x, int z
     ) {
-        return getDimChunkWatchRecords(dimension).get(ChunkPos.asLong(x, z));
+        return getDimChunkWatchRecords(dimension).get(ChunkPos.pack(x, z));
     }
     
     public static void forceRemovePlayer(ServerPlayer oldPlayer) {
@@ -508,7 +508,7 @@ public class ImmPtlChunkTracking {
                 PlayerWatchRecord rec = records.remove(oldPlayer);
                 if (rec != null) {
                     PacketRedirection.sendRedirectedMessage(
-                        oldPlayer, dim, new ClientboundForgetLevelChunkPacket(new ChunkPos(chunkPos))
+                        oldPlayer, dim, new ClientboundForgetLevelChunkPacket(ChunkPos.unpack(chunkPos))
                     );
                 }
                 
@@ -531,7 +531,7 @@ public class ImmPtlChunkTracking {
         map.forEach((chunkPos, records) -> {
             var unloadPacket = PacketRedirection.createRedirectedMessage(
                 server,
-                dim, new ClientboundForgetLevelChunkPacket(new ChunkPos(chunkPos))
+                dim, new ClientboundForgetLevelChunkPacket(ChunkPos.unpack(chunkPos))
             );
             for (PlayerWatchRecord record : records.values()) {
                 if (record.isValid && record.isLoadedToPlayer) {
@@ -571,14 +571,14 @@ public class ImmPtlChunkTracking {
         ServerLevel world = server.getLevel(dimension);
         
         if (world == null) {
-            LOGGER.error("Missing dimension in chunk loader {}", dimension.location());
+            LOGGER.error("Missing dimension in chunk loader {}", dimension.identifier());
             return;
         }
         
         ImmPtlChunkTickets dimTicketManager = ImmPtlChunkTickets.get(world);
         
         chunkLoader.foreachChunkPos((dim, x, z, distanceToSource) -> {
-            dimTicketManager.markForLoading(ChunkPos.asLong(x, z), distanceToSource, generationCounter);
+            dimTicketManager.markForLoading(ChunkPos.pack(x, z), distanceToSource, generationCounter);
         });
     }
     
@@ -618,14 +618,14 @@ public class ImmPtlChunkTracking {
     }
     
     public static void syncBlockUpdateToClientImmediately(ServerLevel world, IntBox box) {
-        ChunkPos lowPos = new ChunkPos(box.l);
-        ChunkPos highPos = new ChunkPos(box.h);
+        ChunkPos lowPos = ChunkPos.containing(box.l);
+        ChunkPos highPos = ChunkPos.containing(box.h);
         
         // flush pending-sending chunks
         Set<ServerPlayer> playersViewingRegion = new HashSet<>();
         ResourceKey<Level> dimension = world.dimension();
-        for (int x = lowPos.x; x <= highPos.x; x++) {
-            for (int z = lowPos.z; z <= highPos.z; z++) {
+        for (int x = lowPos.x(); x <= highPos.x(); x++) {
+            for (int z = lowPos.z(); z <= highPos.z(); z++) {
                 Object2ObjectOpenHashMap<ServerPlayer, PlayerWatchRecord> rec =
                     getWatchRecordForChunk(dimension, x, z);
                 if (rec != null) {
@@ -643,9 +643,9 @@ public class ImmPtlChunkTracking {
         
         IEChunkMap chunkMap = (IEChunkMap) world.getChunkSource().chunkMap;
         
-        for (int x = lowPos.x; x <= highPos.x; x++) {
-            for (int z = lowPos.z; z <= highPos.z; z++) {
-                long chunkPosLong = ChunkPos.asLong(x, z);
+        for (int x = lowPos.x(); x <= highPos.x(); x++) {
+            for (int z = lowPos.z(); z <= highPos.z(); z++) {
+                long chunkPosLong = ChunkPos.pack(x, z);
                 
                 ChunkHolder chunkHolder = chunkMap.ip_getChunkHolder(chunkPosLong);
                 if (chunkHolder != null) {

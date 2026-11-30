@@ -7,7 +7,7 @@ import com.google.gson.JsonParser;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import org.jetbrains.annotations.Nullable;
 import qouteall.q_misc_util.Helper;
@@ -161,12 +161,12 @@ public final class WikiLibrary {
         return titleHits;
     }
     
-    public static ResourceLocation imageLocation(String path) {
+    public static Identifier imageLocation(String path) {
         String p = path;
         while (p.startsWith("./") || p.startsWith("/")) {
             p = p.substring(p.startsWith("./") ? 2 : 1);
         }
-        return ResourceLocation.fromNamespaceAndPath(NAMESPACE, "wiki/" + p);
+        return Identifier.fromNamespaceAndPath(NAMESPACE, "wiki/" + p);
     }
     
     /**
@@ -220,7 +220,7 @@ public final class WikiLibrary {
     
     @Nullable
     private static String readText(String path) {
-        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(NAMESPACE, path);
+        Identifier location = Identifier.fromNamespaceAndPath(NAMESPACE, path);
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(location);
         if (resource.isEmpty()) {
             return null;

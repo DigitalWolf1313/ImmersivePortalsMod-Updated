@@ -233,13 +233,9 @@ public class TransformationManager {
     
     private static void updateCamera(Minecraft client) {
         Camera camera = client.gameRenderer.getMainCamera();
-        camera.setup(
-            client.level,
-            client.player,
-            !client.options.getCameraType().isFirstPerson(),
-            client.options.getCameraType().isMirrored(),
-            RenderStates.getPartialTick()
-        );
+        camera.setLevel((net.minecraft.client.multiplayer.ClientLevel) client.level);
+        camera.setEntity(client.player);
+        camera.update(net.minecraft.client.Minecraft.getInstance().getDeltaTracker());
     }
     
     public static Matrix4f getMirrorTransformation(Vec3 normal) {
@@ -311,7 +307,7 @@ public class TransformationManager {
     }
     
     public static Vec3 getIsometricAdjustedCameraPos(Camera camera) {
-        Vec3 cameraPos = camera.getPosition();
+        Vec3 cameraPos = camera.position();
         
         if (!isIsometricView) {
             return cameraPos;

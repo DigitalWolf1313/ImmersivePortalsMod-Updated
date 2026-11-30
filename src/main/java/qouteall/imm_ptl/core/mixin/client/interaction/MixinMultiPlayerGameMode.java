@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -41,7 +42,7 @@ public abstract class MixinMultiPlayerGameMode implements IEClientPlayerInteract
     
     // the player level field is not being switched now
     @Redirect(
-        method = "method_41930", // lambda in startDestroyBlock
+        method = "lambda$startDestroyBlock$1", // lambda in startDestroyBlock
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;level()Lnet/minecraft/world/level/Level;"
@@ -138,18 +139,6 @@ public abstract class MixinMultiPlayerGameMode implements IEClientPlayerInteract
         return ip_redirectPacket(packet);
     }
     
-    // redirects right-click entity interactions (interact-at) through a portal to the correct dimension
-    @ModifyArg(
-        method = "interactAt",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"
-        )
-    )
-    private Packet<?> redirectSendInInteractAt(Packet<?> packet) {
-        return ip_redirectPacket(packet);
-    }
-    
     private static Packet<?> ip_redirectPacket(Packet<?> packet) {
         if (ClientWorldLoader.getIsWorldSwitched()) {
             ResourceKey<Level> dimension = Minecraft.getInstance().level.dimension();
@@ -181,6 +170,16 @@ public abstract class MixinMultiPlayerGameMode implements IEClientPlayerInteract
                 
                 return McRemoteProcedureCall.createPacketToSendToServer(
                     "qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer.RemoteCallables.processUseItemPacket",
+                    dimension,
+                    IPMcHelper.bufToBytes(buf)
+                );
+            }
+            else if (packet instanceof ServerboundAttackPacket attackPacket) {
+                FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+                ServerboundAttackPacket.STREAM_CODEC.encode(buf, attackPacket);
+                
+                return McRemoteProcedureCall.createPacketToSendToServer(
+                    "qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer.RemoteCallables.processAttackPacket",
                     dimension,
                     IPMcHelper.bufToBytes(buf)
                 );

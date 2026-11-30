@@ -122,7 +122,7 @@ public class IPDistantHorizonsCompat {
             
             Helper.LOGGER.info(
                 "Distant Horizons quad tree of {} is now driven by portal view {}",
-                level.dimension().location(), view
+                level.dimension().identifier(), view
             );
             state.owner = view;
             
@@ -144,7 +144,7 @@ public class IPDistantHorizonsCompat {
             loggedFirstQuadTreeTick = true;
             Helper.LOGGER.debug(
                 "Ticking Distant Horizons quad tree of {} at ({}, {})",
-                level.dimension().location(), blockX, blockZ
+                level.dimension().identifier(), blockX, blockZ
             );
         }
         renderState.quadtree.tryTick(new DhBlockPos2D(blockX, blockZ));
@@ -205,8 +205,8 @@ public class IPDistantHorizonsCompat {
         }
         
         var mainTarget = Minecraft.getInstance().getMainRenderTarget();
-        int width = mainTarget.viewWidth;
-        int height = mainTarget.viewHeight;
+        int width = mainTarget.width;
+        int height = mainTarget.height;
         
         runPreservingGlState(() -> {
             ensureBackupBuffers(width, height);

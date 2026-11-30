@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -131,8 +132,8 @@ public class IrisPortalRenderer extends PortalRenderer {
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, IPGlHelper.getFbo(mcFrameBuffer));
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, IPGlHelper.getFbo(deferredFbs[portalLayer].fb));
             GL30.glBlitFramebuffer(
-                0, 0, mcFrameBuffer.viewWidth, mcFrameBuffer.viewHeight,
-                0, 0, mcFrameBuffer.viewWidth, mcFrameBuffer.viewHeight,
+                0, 0, mcFrameBuffer.width, mcFrameBuffer.height,
+                0, 0, mcFrameBuffer.width, mcFrameBuffer.height,
                 GL_DEPTH_BUFFER_BIT, GL_NEAREST
             );
             
@@ -192,8 +193,8 @@ public class IrisPortalRenderer extends PortalRenderer {
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, IPGlHelper.getFbo(deferredFbs[portalLayer].fb));
             
             GL30.glBlitFramebuffer(
-                0, 0, deferredFbs[0].fb.viewWidth, deferredFbs[0].fb.viewHeight,
-                0, 0, deferredFbs[0].fb.viewWidth, deferredFbs[0].fb.viewHeight,
+                0, 0, deferredFbs[0].fb.width, deferredFbs[0].fb.height,
+                0, 0, deferredFbs[0].fb.width, deferredFbs[0].fb.height,
                 GL_STENCIL_BUFFER_BIT, GL_NEAREST
             );
             
@@ -213,7 +214,7 @@ public class IrisPortalRenderer extends PortalRenderer {
     }
     
     private void finish() {
-        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         
         if (RenderStates.getRenderedPortalNum() == 0) {
             return;

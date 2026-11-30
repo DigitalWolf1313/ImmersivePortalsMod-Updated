@@ -1,9 +1,10 @@
 package qouteall.imm_ptl.peripheral.wand;
 
+import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
@@ -13,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
  */
 @Environment(EnvType.CLIENT)
 public class PortalWandKeys {
-    private static final String CATEGORY = "key.categories.imm_ptl";
+    public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("imm_ptl", "main"));
     
     public static final KeyMapping TOGGLE_PREVIEW = create("preview", GLFW.GLFW_KEY_Y);
     public static final KeyMapping DURATION_UP = create("duration_up", GLFW.GLFW_KEY_EQUAL);
@@ -29,7 +30,7 @@ public class PortalWandKeys {
     public static final KeyMapping LINK_PORTAL = create("link_portal", GLFW.GLFW_KEY_J);
     
     private static KeyMapping create(String name, int defaultKey) {
-        return KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        return KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.imm_ptl.animate_wand." + name, InputConstants.Type.KEYSYM, defaultKey, CATEGORY
         ));
     }

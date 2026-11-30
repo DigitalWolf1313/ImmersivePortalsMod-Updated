@@ -1,14 +1,14 @@
 package qouteall.imm_ptl.core.mixin.client.render.shader;
 
 import com.mojang.blaze3d.opengl.GlDevice;
+import com.mojang.blaze3d.shaders.ShaderSource;
 import com.mojang.blaze3d.shaders.ShaderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import qouteall.imm_ptl.core.render.ShaderCodeTransformation;
 
-import java.util.function.BiFunction;
 
 @Mixin(GlDevice.class)
 public class MixinCompiledShader {
@@ -21,11 +21,9 @@ public class MixinCompiledShader {
         at = @At("HEAD"),
         argsOnly = true
     )
-    private BiFunction<ResourceLocation, ShaderType, String> ip_transformShaderSource(
-        BiFunction<ResourceLocation, ShaderType, String> shaderSource
-    ) {
+    private ShaderSource ip_transformShaderSource(ShaderSource shaderSource) {
         return (id, type) -> {
-            String code = shaderSource.apply(id, type);
+            String code = shaderSource.get(id, type);
             if (code == null) {
                 return null;
             }

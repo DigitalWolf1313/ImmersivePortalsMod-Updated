@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.render;
 
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL33;
@@ -18,7 +19,7 @@ public class QueryManager {
         }
         
         //mac does not support GL_ANY_SAMPLES_PASSED
-        if (Minecraft.ON_OSX) {
+        if ((Util.getPlatform() == Util.OS.OSX)) {
             return renderAndGetSampleCountPassed(renderingFunc) > 0;
         }
         

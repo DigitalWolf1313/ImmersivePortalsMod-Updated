@@ -29,7 +29,7 @@ import net.minecraft.network.protocol.common.ClientCommonPacketListener;
 import net.minecraft.network.protocol.common.ServerCommonPacketListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -73,8 +73,8 @@ public class ImplRemoteProcedureCall {
     
     static {
         serializerMap = ImmutableMap.<Class, BiConsumer<RegistryFriendlyByteBuf, Object>>builder()
-            .put(ResourceLocation.class, (buf, o) -> buf.writeResourceLocation(((ResourceLocation) o)))
-            .put(ResourceKey.class, (buf, o) -> buf.writeResourceLocation(((ResourceKey) o).location()))
+            .put(Identifier.class, (buf, o) -> buf.writeIdentifier(((Identifier) o)))
+            .put(ResourceKey.class, (buf, o) -> buf.writeIdentifier(((ResourceKey) o).identifier()))
             .put(BlockPos.class, (buf, o) -> buf.writeBlockPos(((BlockPos) o)))
             .put(Vec3.class, (buf, o) -> {
                 Vec3 vec = (Vec3) o;
@@ -102,17 +102,17 @@ public class ImplRemoteProcedureCall {
             .build();
         
         deserializerMap = ImmutableMap.<Type, Function<RegistryFriendlyByteBuf, Object>>builder()
-            .put(ResourceLocation.class, FriendlyByteBuf::readResourceLocation)
+            .put(Identifier.class, FriendlyByteBuf::readIdentifier)
             .put(
                 new TypeToken<ResourceKey<Level>>() {}.getType(),
                 buf -> ResourceKey.create(
-                    Registries.DIMENSION, buf.readResourceLocation()
+                    Registries.DIMENSION, buf.readIdentifier()
                 )
             )
             .put(
                 new TypeToken<ResourceKey<Biome>>() {}.getType(),
                 buf -> ResourceKey.create(
-                    Registries.BIOME, buf.readResourceLocation()
+                    Registries.BIOME, buf.readIdentifier()
                 )
             )
             .put(BlockPos.class, buf -> buf.readBlockPos())
@@ -315,11 +315,11 @@ public class ImplRemoteProcedureCall {
     }
     
     public static void init() {
-        PayloadTypeRegistry.playC2S().register(
+        PayloadTypeRegistry.serverboundPlay().register(
             C2SRPCPayload.TYPE, C2SRPCPayload.CODEC
         );
         
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             S2CRPCPayload.TYPE, S2CRPCPayload.CODEC
         );
         
@@ -387,7 +387,7 @@ public class ImplRemoteProcedureCall {
         String methodPath,
         Object... arguments
     ) {
-        return ClientPlayNetworking.createC2SPacket(
+        return ClientPlayNetworking.createServerboundPacket(
             new C2SRPCPayload(
                 true, methodPath, null, List.of(arguments)
             )
@@ -398,7 +398,7 @@ public class ImplRemoteProcedureCall {
         String methodPath,
         Object... arguments
     ) {
-        return ServerPlayNetworking.createS2CPacket(
+        return ServerPlayNetworking.createClientboundPacket(
             new S2CRPCPayload(
                 true, methodPath, null, List.of(arguments)
             )
@@ -407,7 +407,7 @@ public class ImplRemoteProcedureCall {
     
     @Environment(EnvType.CLIENT)
     private static void clientTellFailure() {
-        Minecraft.getInstance().gui.getChat().addMessage(Component.literal(
+        Minecraft.getInstance().gui.getChat().addClientSystemMessage(Component.literal(
             "The client failed to process a packet from server. See the log for details."
         ).withStyle(ChatFormatting.RED));
     }

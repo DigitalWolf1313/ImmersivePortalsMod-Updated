@@ -18,7 +18,7 @@ public class LoadingIndicatorRenderer extends EntityRenderer<LoadingIndicatorEnt
     }
     
     @Override
-    public void render(EntityRenderState state, PoseStack poseStack, MultiBufferSource bufferSource, int light) {
+    public void submit(EntityRenderState state, PoseStack poseStack, net.minecraft.client.renderer.SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState camera) {
 //        String[] splited = entity_1.getText().getString().split("\n");
 //        for (int i = 0; i < splited.length; i++) {
 //            matrixStack_1.push();

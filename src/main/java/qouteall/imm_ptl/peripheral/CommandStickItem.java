@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.peripheral;
 
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.Permissions;
 import com.google.common.base.Splitter;
 import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
@@ -17,7 +19,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -96,7 +98,7 @@ public class CommandStickItem extends Item {
     public static final CommandStickItem instance = new CommandStickItem(
         new Item.Properties().setId(ResourceKey.create(
             Registries.ITEM,
-            ResourceLocation.fromNamespaceAndPath("immersive_portals", "command_stick")
+            Identifier.fromNamespaceAndPath("immersive_portals", "command_stick")
         ))
     );
     
@@ -129,9 +131,9 @@ public class CommandStickItem extends Item {
                 return;
             }
             
-            CommandSourceStack commandSource = ((ServerPlayer) player).createCommandSourceStack().withPermission(2);
+            CommandSourceStack commandSource = ((ServerPlayer) player).createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER);
             
-            MinecraftServer server = player.getServer();
+            MinecraftServer server = player.level().getServer();
             assert server != null;
             Commands commandManager = server.getCommands();
             
@@ -154,7 +156,7 @@ public class CommandStickItem extends Item {
             return true;// any player regardless of gamemode can use
         }
         else {
-            return player.hasPermissions(2) || player.isCreative();
+            return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) || player.isCreative();
         }
     }
     

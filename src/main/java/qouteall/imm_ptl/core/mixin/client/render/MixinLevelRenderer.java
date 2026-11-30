@@ -13,21 +13,31 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.vertex.PoseStack;
+import qouteall.imm_ptl.core.portal.Portal;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.ArrayDeque;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import qouteall.imm_ptl.core.render.SectionUploadGuard;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
@@ -40,11 +50,12 @@ import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.slf4j.Logger;
+import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -61,6 +72,7 @@ import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 import qouteall.imm_ptl.core.render.FrontClipping;
+import qouteall.imm_ptl.core.render.IPSubmitNodePool;
 import qouteall.imm_ptl.core.render.ImmPtlViewArea;
 import qouteall.imm_ptl.core.render.MyGameRenderer;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
@@ -91,15 +103,15 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     private ViewArea viewArea;
     
     @Shadow
-    protected abstract void renderEntity(
-        Entity entity_1,
-        double double_1,
-        double double_2,
-        double double_3,
-        float float_1,
-        PoseStack matrixStack_1,
-        MultiBufferSource vertexConsumerProvider_1
-    );
+    protected abstract EntityRenderState extractEntity(Entity entity, float partialTick);
+    
+    @Shadow
+    @Final
+    private SubmitNodeStorage submitNodeStorage;
+    
+    @Shadow
+    @Final
+    private FeatureRenderDispatcher featureRenderDispatcher;
     
     @Mutable
     @Shadow
@@ -107,10 +119,22 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     private RenderBuffers renderBuffers;
     
     @Shadow
-    private int lastViewDistance;
+    @Final
+    @Mutable
+    private SimpleGizmoCollector collectedGizmos;
+    
+    @Override
+    public SimpleGizmoCollector ip_getCollectedGizmos() {
+        return collectedGizmos;
+    }
+    
+    @Override
+    public void ip_setCollectedGizmos(SimpleGizmoCollector collector) {
+        collectedGizmos = collector;
+    }
     
     @Shadow
-    private Frustum cullingFrustum;
+    private int lastViewDistance;
     
     @Shadow
     private @Nullable SectionRenderDispatcher sectionRenderDispatcher;
@@ -120,31 +144,69 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     @Mutable
     private ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections;
     
-    @Shadow @Final private static Logger LOGGER;
-    
     @Shadow private @Nullable RenderTarget entityOutlineTarget;
     
-    @Inject(
-        method = "method_62214", // the lambda in addMainPass
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderEntities(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/Camera;Lnet/minecraft/client/DeltaTracker;Ljava/util/List;)V"
-        )
-    )
-    private void onAfterCutoutRendering(CallbackInfo ci, @Local(argsOnly = true) Matrix4f modelView) {
-//        IPCGlobal.renderer.onBeforeTranslucentRendering(matrices);
-        
-        CrossPortalEntityRenderer.onBeginRenderingEntitiesAndBlockEntities(modelView);
+    @Shadow
+    @Final
+    private LevelTargetBundle targets;
+    
+    private record SavedTargets(
+        ResourceHandle<RenderTarget> main,
+        ResourceHandle<RenderTarget> translucent,
+        ResourceHandle<RenderTarget> itemEntity,
+        ResourceHandle<RenderTarget> particles,
+        ResourceHandle<RenderTarget> weather,
+        ResourceHandle<RenderTarget> clouds,
+        ResourceHandle<RenderTarget> entityOutline
+    ) {}
+    
+    @Unique
+    private final ArrayDeque<SavedTargets> ip_savedTargets = new ArrayDeque<>();
+    
+    // A portal view of the same dimension uses this level renderer inside the outer frame graph.
+    // The target handles belong to the outer frame graph, so they are set aside while the inner one is built.
+    // A stale handle would make the inner graph reference passes that only exist in the outer graph.
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void ip_saveOuterTargets(CallbackInfo ci) {
+        ip_savedTargets.push(new SavedTargets(
+            targets.main, targets.translucent, targets.itemEntity,
+            targets.particles, targets.weather, targets.clouds, targets.entityOutline
+        ));
+        targets.clear();
+    }
+    
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void ip_restoreOuterTargets(CallbackInfo ci) {
+        SavedTargets saved = ip_savedTargets.pop();
+        targets.main = saved.main();
+        targets.translucent = saved.translucent();
+        targets.itemEntity = saved.itemEntity();
+        targets.particles = saved.particles();
+        targets.weather = saved.weather();
+        targets.clouds = saved.clouds();
+        targets.entityOutline = saved.entityOutline();
     }
     
     @Inject(
-        method = "method_62214", // the lambda in addMainPass
+        method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/Sheets;translucentItemSheet()Lnet/minecraft/client/renderer/RenderType;"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;submitEntities(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V"
         )
     )
-    private void onMyBeforeTranslucentRendering(CallbackInfo ci, @Local(argsOnly = true) Matrix4f modelView, @Local(argsOnly = true) GpuBufferSlice shaderFog) {
+    private void onAfterCutoutRendering(CallbackInfo ci, @Local(argsOnly = true) Matrix4fc modelView) {
+        CrossPortalEntityRenderer.onBeginRenderingEntitiesAndBlockEntities(new Matrix4f(modelView));
+    }
+    
+    @Inject(
+        method = "lambda$addMainPass$0",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderTranslucentFeatures()V"
+        )
+    )
+    private void onMyBeforeTranslucentRendering(CallbackInfo ci, @Local(argsOnly = true) Matrix4fc modelViewC, @Local(argsOnly = true) GpuBufferSlice shaderFog) {
+        Matrix4f modelView = new Matrix4f(modelViewC);
         if (IrisInterface.invoker.isIrisPresent() && !IrisInterface.invoker.isShaders()) {
             // Iris buffers every entity draw until just before the translucent layer.
             // Without flushing here the entities of this world would be drawn on top of the portal views.
@@ -167,6 +229,9 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         FrontClipping.disableClipping();
         
         OverlayRendering.flushPendingOverlays();
+        
+        // The translucent entity features are drawn with the portal clipping.
+        FrontClipping.updateInnerClipping(modelView);
     }
 
     @WrapOperation(
@@ -187,11 +252,10 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     
     @IPVanillaCopy
     @Inject(
-        method = "method_62214", // the lambda in addMainPass
+        method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V",
-            ordinal = 1, // the second occurrence
+            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderTranslucentFeatures()V",
             shift = At.Shift.AFTER
         )
     )
@@ -208,14 +272,63 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         MyGameRenderer.resetDiffuseLighting();
     }
     
-    @Inject(
-        method = "method_62214", // the lambda in addMainPass
+    @WrapOperation(
+        method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;)V"
+            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderTranslucentParticles()V"
         )
     )
-    private void onBeforeRenderingLayer(CallbackInfo ci, @Local(argsOnly = true) Matrix4f modelView) {
+    private void ip_clipTranslucentParticles(
+        FeatureRenderDispatcher instance, Operation<Void> original,
+        @Local(argsOnly = true) Matrix4fc modelViewC
+    ) {
+        FrontClipping.updateInnerClipping(new Matrix4f(modelViewC));
+        FrontClipping.isRenderingParticles = true;
+        try {
+            original.call(instance);
+        }
+        finally {
+            FrontClipping.isRenderingParticles = false;
+            FrontClipping.disableClipping();
+        }
+    }
+    
+    // Uploading staged meshes frees and reallocates uber buffer regions that the outer view's draw lists still use.
+    // A portal view sharing this renderer with an outer view leaves the upload to the outer view's next frame.
+    @WrapOperation(
+        method = "prepareChunkRenders",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;uploadGlobalGeomBuffersToGPU()V"
+        ),
+        require = 0
+    )
+    private void ip_skipUploadInSharedRendererView(SectionRenderDispatcher instance, Operation<Void> original) {
+        if (SectionUploadGuard.isUploadBlocked((LevelRenderer) (Object) this)) {
+            return;
+        }
+        original.call(instance);
+    }
+    
+    // A same-dimension portal view shares this renderer and its section meshes with the outer view.
+    // Resorting for the portal camera would change translucent index data that the outer view still draws.
+    @Inject(method = "scheduleTranslucentSectionResort", at = @At("HEAD"), cancellable = true)
+    private void ip_skipResortForSameDimensionPortalView(Vec3 cameraPos, CallbackInfo ci) {
+        if (WorldRenderInfo.isRendering() && level.dimension() == RenderStates.originalPlayerDimension) {
+            ci.cancel();
+        }
+    }
+    
+    @Inject(
+        method = "lambda$addMainPass$0",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/blaze3d/textures/GpuSampler;)V"
+        )
+    )
+    private void onBeforeRenderingLayer(CallbackInfo ci, @Local(argsOnly = true) Matrix4fc modelViewC) {
+        Matrix4f modelView = new Matrix4f(modelViewC);
         if (PortalRendering.isRendering()) {
             FrontClipping.setupInnerClipping(
                 PortalRendering.getActiveClippingPlane(),
@@ -237,10 +350,10 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     }
     
     @Inject(
-        method = "method_62214", // the lambda in addMainPass
+        method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;)V",
+            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/blaze3d/textures/GpuSampler;)V",
             shift = At.Shift.AFTER
         )
     )
@@ -258,17 +371,17 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     }
     
     @Inject(
-        method = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V",
+        method = "cullTerrain(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Z)V",
         at = @At("HEAD"),
         cancellable = true
     )
     private void onSetupTerrainBegin(
-        Camera camera, Frustum frustum, boolean hasForcedFrustum, boolean spectator,
+        Camera camera, Frustum frustum, boolean spectator,
         CallbackInfo ci
     ) {
         if (WorldRenderInfo.isRendering()) {
             if (level.dimension() != RenderStates.originalPlayerDimension) {
-                sectionRenderDispatcher.setCameraPosition(camera.getPosition());
+                sectionRenderDispatcher.setCameraPosition(camera.position());
             }
         }
         
@@ -294,12 +407,12 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     }
     
     @Inject(
-        method = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V",
+        method = "cullTerrain(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Z)V",
         at = @At("RETURN"),
         cancellable = true
     )
     private void onSetupTerrainEnd(
-        Camera camera, Frustum frustum, boolean hasForcedFrustum, boolean spectator,
+        Camera camera, Frustum frustum, boolean spectator,
         CallbackInfo ci
     ) {
         if (!WorldRenderInfo.isRendering()) {
@@ -332,7 +445,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     }
     
     @WrapOperation(
-        method = "method_62218", // lambda in renderLevel that clears the main target
+        method = "lambda$renderLevel$0",
         at = @At(
             value = "INVOKE",
             target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;ILcom/mojang/blaze3d/textures/GpuTexture;D)V"
@@ -345,6 +458,25 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         if (!IPCGlobal.renderer.replaceFrameBufferClearing()) {
             original.call(encoder, color, clearColor, depth, clearDepth);
         }
+    }
+    
+    // The always-on-top gizmos clear the depth of the main render target before drawing.
+    // A portal view draws into the same render target as the outer view, so the clear would erase the outer depth.
+    // The outer translucent rendering that follows would then draw over everything.
+    @WrapOperation(
+        method = "lambda$addLateDebugPass$0",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"
+        )
+    )
+    private void ip_skipGizmoDepthClearInPortal(
+        CommandEncoder encoder, GpuTexture depth, double clearDepth, Operation<Void> original
+    ) {
+        if (PortalRendering.isRendering()) {
+            return;
+        }
+        original.call(encoder, depth, clearDepth);
     }
     
     @Redirect(
@@ -372,29 +504,8 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         }
     }
     
-    @WrapOperation(
-        method = "renderEntities",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V"
-        )
-    )
-    private void redirectRenderEntity(
-        LevelRenderer instance, Entity entity, double camX, double camY, double camZ, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, Operation<Void> original
-    ) {
-        CrossPortalEntityRenderer.beforeRenderingEntity(entity, poseStack);
-        try {
-            original.call(
-                instance, entity, camX, camY, camZ, partialTick, poseStack, bufferSource
-            );
-        }
-        finally {
-            CrossPortalEntityRenderer.afterRenderingEntity(entity);
-        }
-    }
-    
     @Inject(
-        method = "method_62216", // lambda in addWeatherPass
+        method = "lambda$addWeatherPass$0",
         at = @At("HEAD")
     )
     private void beforeRenderingWeather(CallbackInfo ci) {
@@ -408,7 +519,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     }
     
     @Inject(
-        method = "method_62216", // lambda in addWeatherPass
+        method = "lambda$addWeatherPass$0",
         at = @At("RETURN")
     )
     private void afterRenderingWeather(CallbackInfo ci) {
@@ -422,7 +533,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     @Inject(method = "allChanged", at = @At("HEAD"), cancellable = true)
     private void onReloadStarted(CallbackInfo ci) {
         if (WorldRenderInfo.isRendering()) {
-            LOGGER.info("world renderer reloading cancelled during portal rendering");
+            Helper.log("world renderer reloading cancelled during portal rendering");
             ci.cancel();
         }
     }
@@ -489,10 +600,10 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     
     // if not in spectator mode, when the camera is in block chunk culling will cull chunks wrongly
     @ModifyVariable(
-        method = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V",
+        method = "cullTerrain(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Z)V",
         at = @At("HEAD"),
         argsOnly = true,
-        ordinal = 1
+        ordinal = 0
     )
     private boolean modifyIsSpectator(boolean value) {
         if (WorldRenderInfo.isRendering()) {
@@ -501,27 +612,12 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         return value;
     }
     
-    // the captured lambda uses the net handler's world field
-    // so switch that correctly
-    @Redirect(
-        method = "renderLevel",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/multiplayer/ClientLevel;pollLightUpdates()V"
-        )
-    )
-    private void redirectRunQueuedChunkUpdates(ClientLevel world) {
-        ClientWorldLoader.withSwitchedWorld(
-            world, world::pollLightUpdates
-        );
-    }
-    
     /**
      * when rendering portal, it won't call {@link ViewArea#repositionCamera}
      * So {@link ViewArea#getRenderSectionAt} will return incorrect result
      */
     @Inject(
-        method = "isSectionCompiled",
+        method = "isSectionCompiledAndVisible",
         at = @At("HEAD"),
         cancellable = true
     )
@@ -545,6 +641,65 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
             && renderChunk.getSectionMesh() != CompiledSectionMesh.UNCOMPILED;
     }
     
+    @WrapOperation(
+        method = "extractVisibleEntities",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;extractEntity(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"
+        )
+    )
+    private EntityRenderState ip_recordCollidedEntityState(
+        LevelRenderer instance, Entity entity, float partialTick, Operation<EntityRenderState> original
+    ) {
+        EntityRenderState state = original.call(instance, entity, partialTick);
+        CrossPortalEntityRenderer.onEntityExtracted(entity, state);
+        return state;
+    }
+    
+    // The submitted nodes are drawn later in one batch, and a batch has only one clipping plane.
+    // So an entity that intersects a portal is drawn right away in a batch of its own.
+    @WrapOperation(
+        method = "submitEntities",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lnet/minecraft/client/renderer/state/level/CameraRenderState;DDDLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V"
+        )
+    )
+    private void ip_submitEntityWithOuterClipping(
+        EntityRenderDispatcher instance, EntityRenderState state, CameraRenderState camera,
+        double x, double y, double z, PoseStack poseStack, SubmitNodeCollector output,
+        Operation<Void> original
+    ) {
+        CrossPortalEntityRenderer.beforeSubmittingEntity(state);
+        try {
+            Portal clippingPortal = CrossPortalEntityRenderer.getOuterClippingPortal(state);
+            if (clippingPortal == null) {
+                original.call(instance, state, camera, x, y, z, poseStack, output);
+                return;
+            }
+            
+            IPSubmitNodePool.push(submitNodeStorage);
+            try {
+                original.call(instance, state, camera, x, y, z, poseStack, submitNodeStorage);
+                
+                // The clipping must not apply to geometry that is already buffered.
+                renderBuffers.bufferSource().endBatch();
+                CrossPortalEntityRenderer.setupOuterClipping(clippingPortal);
+                featureRenderDispatcher.renderSolidFeatures();
+                renderBuffers.bufferSource().endBatch();
+                featureRenderDispatcher.renderTranslucentFeatures();
+                renderBuffers.bufferSource().endBatch();
+            }
+            finally {
+                FrontClipping.disableClipping();
+                IPSubmitNodePool.pop(submitNodeStorage);
+            }
+        }
+        finally {
+            CrossPortalEntityRenderer.afterSubmittingEntity();
+        }
+    }
+    
     @Override
     public EntityRenderDispatcher ip_getEntityRenderDispatcher() {
         return entityRenderDispatcher;
@@ -565,14 +720,42 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         PoseStack matrixStack,
         MultiBufferSource vertexConsumerProvider
     ) {
-        renderEntity(
-            entity, cameraX, cameraY, cameraZ, partialTick, matrixStack, vertexConsumerProvider
-        );
+        // Entities are only submitted in vanilla, so the submitted nodes are drawn right away.
+        // The nodes that the enclosing view has submitted are drawn later, so they must stay untouched.
+        IPSubmitNodePool.push(submitNodeStorage);
+        try {
+            EntityRenderState state = extractEntity(entity, partialTick);
+            entityRenderDispatcher.submit(
+                state, levelRenderState.cameraRenderState,
+                state.x - cameraX, state.y - cameraY, state.z - cameraZ,
+                matrixStack, submitNodeStorage
+            );
+            featureRenderDispatcher.renderSolidFeatures();
+            featureRenderDispatcher.renderTranslucentFeatures();
+        }
+        finally {
+            IPSubmitNodePool.pop(submitNodeStorage);
+        }
     }
     
     @Override
     public RenderBuffers ip_getRenderBuffers() {
         return renderBuffers;
+    }
+    
+    @Shadow
+    @Final
+    @Mutable
+    private LevelRenderState levelRenderState;
+    
+    @Override
+    public LevelRenderState ip_getLevelRenderState() {
+        return levelRenderState;
+    }
+    
+    @Override
+    public void ip_setLevelRenderState(LevelRenderState state) {
+        levelRenderState = state;
     }
     
     @Override
@@ -582,12 +765,12 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     
     @Override
     public Frustum portal_getFrustum() {
-        return cullingFrustum;
+        return levelRenderState.cameraRenderState.cullFrustum;
     }
     
     @Override
     public void portal_setFrustum(Frustum arg) {
-        cullingFrustum = arg;
+        levelRenderState.cameraRenderState.cullFrustum = arg;
     }
     
     @Override
@@ -603,19 +786,5 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     @Override
     public ObjectArrayList<SectionRenderDispatcher.RenderSection> portal_getChunkInfoList() {
         return visibleSections;
-    }
-    
-    // The sky color is sampled at the portal destination so that it matches the fog color.
-    @WrapOperation(
-        method = "method_62215", // the lambda in addSkyPass
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/multiplayer/ClientLevel;getSkyColor(Lnet/minecraft/world/phys/Vec3;F)I"
-        )
-    )
-    private int ip_wrapSkyColorInSkyPass(
-        ClientLevel clientLevel, Vec3 pos, float partialTick, Operation<Integer> original
-    ) {
-        return original.call(clientLevel, FogRendererContext.getBiomeSamplingPos(pos), partialTick);
     }
 }

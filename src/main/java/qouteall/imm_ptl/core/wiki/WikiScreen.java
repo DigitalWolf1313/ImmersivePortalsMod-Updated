@@ -1,20 +1,23 @@
 package qouteall.imm_ptl.core.wiki;
 
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Util;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -65,7 +68,7 @@ public class WikiScreen extends Screen {
     private final WikiLibrary library = new WikiLibrary();
     private final List<HistoryEntry> history = new ArrayList<>();
     private final Set<Integer> expanded = new HashSet<>();
-    private final Set<ResourceLocation> configuredTextures = new HashSet<>();
+    private final Set<Identifier> configuredTextures = new HashSet<>();
     private final List<SideRow> sideRows = new ArrayList<>();
     
     private int historyIndex = -1;
@@ -302,22 +305,22 @@ public class WikiScreen extends Screen {
     }
     
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         g.fill(0, HEADER_HEIGHT, sideWidth, height, 0x90000000);
         g.fill(sideWidth + 4, contentTop - CONTENT_PADDING - 2, width - 4, contentBottom + CONTENT_PADDING + 2, 0x90000000);
     }
     
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         backButton.active = historyIndex > 0;
         forwardButton.active = historyIndex < history.size() - 1;
         
-        super.render(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         
         WikiLibrary.PageInfo info = library.getPageInfo(currentSlug);
         String pageTitle = info == null ? "" : document == null ? info.title() : document.title(info.title());
-        g.drawCenteredString(font, Component.literal(pageTitle), width / 2, 11, 0xFFFFFFFF);
+        g.centeredText(font, Component.literal(pageTitle), width / 2, 11, 0xFFFFFFFF);
         
         renderSidebar(g, mouseX, mouseY);
         renderContent(g, mouseX, mouseY);
@@ -328,20 +331,20 @@ public class WikiScreen extends Screen {
         }
     }
     
-    private void renderSidebar(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderSidebar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int top = sidebarTop();
         int bottom = height - 4;
         g.enableScissor(0, top, sideWidth, bottom);
         
         int y = top - (int) sideScroll;
         if (sideRows.isEmpty()) {
-            g.drawString(font, Component.translatable("imm_ptl.wiki.no_results"), 8, y + 2, WikiLayout.DIM_COLOR);
+            g.text(font, Component.translatable("imm_ptl.wiki.no_results"), 8, y + 2, WikiLayout.DIM_COLOR);
         }
         for (SideRow row : sideRows) {
             if (y + ROW_HEIGHT >= top && y <= bottom) {
                 WikiLibrary.PageInfo page = row.page();
                 if (page == null) {
-                    g.drawString(font, Component.literal(row.label()).withStyle(ChatFormatting.BOLD), 6, y + 2, 0xFFFFD27F);
+                    g.text(font, Component.literal(row.label()).withStyle(ChatFormatting.BOLD), 6, y + 2, 0xFFFFD27F);
                 }
                 else {
                     boolean hovered = mouseX >= 0 && mouseX < sideWidth
@@ -353,7 +356,7 @@ public class WikiScreen extends Screen {
                         g.fill(2, y, sideWidth - 2, y + ROW_HEIGHT, 0x28FFFFFF);
                     }
                     int color = page.outdated() ? WikiLayout.DIM_COLOR : 0xFFFFFFFF;
-                    g.drawString(font, font.plainSubstrByWidth(row.label(), sideWidth - 18), 12, y + 2, color);
+                    g.text(font, font.plainSubstrByWidth(row.label(), sideWidth - 18), 12, y + 2, color);
                 }
             }
             y += ROW_HEIGHT;
@@ -361,10 +364,10 @@ public class WikiScreen extends Screen {
         g.disableScissor();
     }
     
-    private void renderContent(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         g.enableScissor(contentX, contentTop, contentX + contentWidth, contentBottom);
         if (layout == null) {
-            g.drawString(font, Component.translatable("imm_ptl.wiki.missing_page"), contentX + 4, contentTop + 4, 0xFFFFAAAA);
+            g.text(font, Component.translatable("imm_ptl.wiki.missing_page"), contentX + 4, contentTop + 4, 0xFFFFAAAA);
         }
         else {
             int originY = contentTop - (int) scroll;
@@ -393,47 +396,45 @@ public class WikiScreen extends Screen {
         }
     }
     
-    private void drawText(GuiGraphics g, WikiLayout.Cmd.Text t, int x, int y) {
+    private void drawText(GuiGraphicsExtractor g, WikiLayout.Cmd.Text t, int x, int y) {
         if (t.scale() == 1f) {
-            g.drawString(font, t.text(), x, y, t.color());
+            g.text(font, t.text(), x, y, t.color());
             return;
         }
         g.pose().pushMatrix();
         g.pose().translate((float) (x), (float) (y));
         g.pose().scale((float) (t.scale()), (float) (t.scale()));
-        g.drawString(font, t.text(), 0, 0, t.color());
+        g.text(font, t.text(), 0, 0, t.color());
         g.pose().popMatrix();
     }
     
-    private void drawImage(GuiGraphics g, WikiLayout.Cmd.Image im, int x, int y) {
-        ResourceLocation location = ensureTexture(im.path());
+    private void drawImage(GuiGraphicsExtractor g, WikiLayout.Cmd.Image im, int x, int y) {
+        Identifier location = ensureTexture(im.path());
         if (location == null) {
             return;
         }
         g.blit(RenderPipelines.GUI_TEXTURED, location, x, y, 0f, 0f, im.width(), im.height(), im.texWidth(), im.texHeight(), im.texWidth(), im.texHeight());
-        g.renderOutline(x - 1, y - 1, im.width() + 2, im.height() + 2, 0x60FFFFFF);
+        g.outline(x - 1, y - 1, im.width() + 2, im.height() + 2, 0x60FFFFFF);
     }
     
     /**
      * Loads the texture on first use and switches it to linear filtering so shrunk screenshots look smooth.
      */
     @Nullable
-    private ResourceLocation ensureTexture(String path) {
-        ResourceLocation remote = WikiRemoteImages.ensureTexture(path);
+    private Identifier ensureTexture(String path) {
+        Identifier remote = WikiRemoteImages.ensureTexture(path);
         if (remote != null) {
             return remote;
         }
         if (WikiRemoteImages.isRemote(path)) {
             return null;
         }
-        ResourceLocation location = WikiLibrary.imageLocation(path);
-        if (configuredTextures.add(location)) {
-            minecraft.getTextureManager().getTexture(location).setFilter(true, false);
-        }
+        Identifier location = WikiLibrary.imageLocation(path);
+        configuredTextures.add(location);
         return location;
     }
     
-    private void renderScrollbar(GuiGraphics g) {
+    private void renderScrollbar(GuiGraphicsExtractor g) {
         if (maxScroll() <= 0) {
             return;
         }
@@ -443,13 +444,13 @@ public class WikiScreen extends Screen {
         g.fill(x, top, x + SCROLLBAR_WIDTH, top + thumbHeight(), draggingScrollbar ? 0xFFCCCCCC : 0xFF888888);
     }
     
-    private void renderZoom(GuiGraphics g) {
+    private void renderZoom(GuiGraphicsExtractor g) {
         int[] size = library.getImageSize(zoomedImage);
         if (size == null) {
             zoomedImage = null;
             return;
         }
-        ResourceLocation location = ensureTexture(zoomedImage);
+        Identifier location = ensureTexture(zoomedImage);
         if (location == null) {
             zoomedImage = null;
             return;
@@ -462,7 +463,7 @@ public class WikiScreen extends Screen {
         int w = Math.max(1, (int) (size[0] * fit));
         int h = Math.max(1, (int) (size[1] * fit));
         g.blit(RenderPipelines.GUI_TEXTURED, location, (width - w) / 2, (height - h) / 2 - 6, 0f, 0f, w, h, size[0], size[1], size[0], size[1]);
-        g.drawCenteredString(font, Component.translatable("imm_ptl.wiki.close_image"), width / 2, height - 16, 0xFFAAAAAA);
+        g.centeredText(font, Component.translatable("imm_ptl.wiki.close_image"), width / 2, height - 16, 0xFFAAAAAA);
         g.pose().popMatrix();
     }
     
@@ -481,13 +482,28 @@ public class WikiScreen extends Screen {
             if (lx < 0 || ly < 0 || lx >= t.width() || ly >= t.height()) {
                 continue;
             }
-            Style style = font.getSplitter().componentStyleAtWidth(t.text(), (int) (lx / t.scale()));
+            Style style = styleAtWidth(t.text(), (int) (lx / t.scale()));
             if (style != null && style.getClickEvent() instanceof ClickEvent.OpenUrl openUrl
             ) {
                 return openUrl.uri().toString();
             }
         }
         return null;
+    }
+    
+    private Style styleAtWidth(FormattedCharSequence text, int x) {
+        float[] cursor = {0};
+        Style[] found = {null};
+        text.accept((position, style, codePoint) -> {
+            float width = font.width(FormattedCharSequence.codepoint(codePoint, style));
+            if (x >= cursor[0] && x < cursor[0] + width) {
+                found[0] = style;
+                return false;
+            }
+            cursor[0] += width;
+            return true;
+        });
+        return found[0];
     }
     
     private Component linkTooltip(String link) {
@@ -530,7 +546,10 @@ public class WikiScreen extends Screen {
     }
     
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
         if (zoomedImage != null) {
             zoomedImage = null;
             return true;
@@ -543,7 +562,7 @@ public class WikiScreen extends Screen {
             goForward();
             return true;
         }
-        if (super.mouseClicked(mx, my, button)) {
+        if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
         if (button != 0) {
@@ -569,7 +588,7 @@ public class WikiScreen extends Screen {
             boolean onThumb = my >= top && my < top + thumbHeight();
             draggingScrollbar = true;
             dragOffset = onThumb ? my - top : thumbHeight() / 2.0;
-            mouseDragged(mx, my, button, 0, 0);
+            mouseDragged(event, 0, 0);
             return true;
         }
         
@@ -602,20 +621,26 @@ public class WikiScreen extends Screen {
     }
     
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
         if (draggingScrollbar) {
             double range = Math.max(1, viewHeight() - thumbHeight());
             double t = Mth.clamp((my - contentTop - dragOffset) / range, 0, 1);
             scroll = t * maxScroll();
             return true;
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
+        return super.mouseDragged(event, dx, dy);
     }
     
     @Override
-    public boolean mouseReleased(double mx, double my, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
         draggingScrollbar = false;
-        return super.mouseReleased(mx, my, button);
+        return super.mouseReleased(event);
     }
     
     @Override
@@ -632,19 +657,22 @@ public class WikiScreen extends Screen {
     }
     
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         if (zoomedImage != null && keyCode == GLFW.GLFW_KEY_ESCAPE) {
             zoomedImage = null;
             return true;
         }
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+        if (super.keyPressed(event)) {
             return true;
         }
-        if (hasAltDown() && keyCode == GLFW.GLFW_KEY_LEFT) {
+        if (event.hasAltDown() && keyCode == GLFW.GLFW_KEY_LEFT) {
             goBack();
             return true;
         }
-        if (hasAltDown() && keyCode == GLFW.GLFW_KEY_RIGHT) {
+        if (event.hasAltDown() && keyCode == GLFW.GLFW_KEY_RIGHT) {
             goForward();
             return true;
         }
@@ -670,7 +698,7 @@ public class WikiScreen extends Screen {
     
     @Override
     public void removed() {
-        for (ResourceLocation location : configuredTextures) {
+        for (Identifier location : configuredTextures) {
             minecraft.getTextureManager().release(location);
         }
         configuredTextures.clear();

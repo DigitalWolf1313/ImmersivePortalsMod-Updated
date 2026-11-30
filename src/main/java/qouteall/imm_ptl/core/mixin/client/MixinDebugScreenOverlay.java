@@ -1,29 +1,38 @@
 package qouteall.imm_ptl.core.mixin.client;
 
-import net.minecraft.client.gui.components.DebugScreenOverlay;
+import net.minecraft.client.gui.components.debug.DebugEntryFps;
+import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 
 import java.util.List;
 
-@Mixin(DebugScreenOverlay.class)
+/**
+ * The debug screen is built from entries now. The FPS entry is in every default profile, so it carries the portal text.
+ */
+@Mixin(DebugEntryFps.class)
 public class MixinDebugScreenOverlay {
-    @Inject(method = "Lnet/minecraft/client/gui/components/DebugScreenOverlay;getSystemInformation()Ljava/util/List;", at = @At("RETURN"), cancellable = true)
-    private void onGetRightText(CallbackInfoReturnable<List<String>> cir) {
-        List<String> returnValue = cir.getReturnValue();
-        
+    @Inject(method = "display", at = @At("TAIL"))
+    private void onDisplay(
+        DebugScreenDisplayer displayer, @Nullable Level level,
+        @Nullable LevelChunk clientChunk, @Nullable LevelChunk serverChunk, CallbackInfo ci
+    ) {
         List<String> debugText = RenderStates.collectDebugText();
         
-        if (IPGlobal.moveDebugTextToTop) {
-            returnValue.addAll(0, debugText);
-        }
-        else {
-            returnValue.addAll(debugText);
+        for (String line : debugText) {
+            if (IPGlobal.moveDebugTextToTop) {
+                displayer.addPriorityLine(line);
+            }
+            else {
+                displayer.addLine(line);
+            }
         }
     }
-    
 }

@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.render.renderer;
 
 import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.profiling.Profiler;
@@ -212,7 +213,7 @@ public class RendererUsingStencil extends PortalRenderer {
         setStencilStateForWorldRendering();
         
         //do not manipulate color buffer
-        GL11.glColorMask(false, false, false, false);
+        GlStateManager._colorMask(ColorTargetState.WRITE_NONE);
         
         //save the state
         int originalDepthFunc = GL11.glGetInteger(GL_DEPTH_FUNC);
@@ -226,7 +227,7 @@ public class RendererUsingStencil extends PortalRenderer {
         MyRenderHelper.renderScreenTriangle(false, true, true);
         
         //retrieve the state
-        GL11.glColorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         GL11.glDepthFunc(originalDepthFunc);
         GL11.glDepthRange(0, 1);
     }
@@ -268,18 +269,18 @@ public class RendererUsingStencil extends PortalRenderer {
         GL11.glStencilOp(GL_KEEP, GL_REPLACE, GL_REPLACE);
         
         //do not manipulate the depth buffer
-        GL11.glDepthMask(false);
+        GlStateManager._depthMask(false);
         
         //do not manipulate the color buffer
-        GL11.glColorMask(false, false, false, false);
+        GlStateManager._colorMask(ColorTargetState.WRITE_NONE);
         
         GlStateManager._disableDepthTest();
         
         MyRenderHelper.renderScreenTriangle(false, false, false);
         
-        GL11.glDepthMask(true);
+        GlStateManager._depthMask(true);
         
-        GL11.glColorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         
         GlStateManager._enableDepthTest();
     }

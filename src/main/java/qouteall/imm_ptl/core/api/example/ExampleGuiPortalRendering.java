@@ -1,11 +1,12 @@
 package qouteall.imm_ptl.core.api.example;
 
+import net.minecraft.client.input.KeyEvent;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -81,7 +82,7 @@ public class ExampleGuiPortalRendering {
         
         ChunkLoader chunkLoader = new ChunkLoader(
             new DimensionalChunkPos(
-                world.dimension(), new ChunkPos(BlockPos.containing(pos))
+                world.dimension(), ChunkPos.containing(BlockPos.containing(pos))
             ),
             8
         );
@@ -144,8 +145,8 @@ public class ExampleGuiPortalRendering {
         }
         
         @Override
-        public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-            super.render(guiGraphics, mouseX, mouseY, delta);
+        public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+            super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
             
             double t1 = CHelper.getSmoothCycles(503);
             double t2 = CHelper.getSmoothCycles(197);
@@ -193,7 +194,7 @@ public class ExampleGuiPortalRendering {
                 (int) (h * 0.2f), (int) (h * 0.8f)
             );
             
-            guiGraphics.drawCenteredString(
+            guiGraphics.centeredText(
                 this.font, this.title, this.width / 2, 70, 16777215
             );
         }
@@ -205,12 +206,15 @@ public class ExampleGuiPortalRendering {
         
         // close when E is pressed
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (super.keyPressed(keyCode, scanCode, modifiers)) {
+        public boolean keyPressed(KeyEvent event) {
+            int keyCode = event.key();
+            int scanCode = event.scancode();
+            int modifiers = event.modifiers();
+            if (super.keyPressed(event)) {
                 return true;
             }
             
-            if (minecraft.options.keyInventory.matches(keyCode, scanCode)) {
+            if (minecraft.options.keyInventory.matches(event)) {
                 this.onClose();
                 return true;
             }

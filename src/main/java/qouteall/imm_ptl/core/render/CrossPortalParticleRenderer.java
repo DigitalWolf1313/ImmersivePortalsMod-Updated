@@ -1,8 +1,8 @@
 package qouteall.imm_ptl.core.render;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.Util;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.util.Util;
 import net.minecraft.util.Mth;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -52,13 +52,13 @@ public class CrossPortalParticleRenderer {
         }
         
         ClientLevel renderWorld = Minecraft.getInstance().level;
-        if (renderWorld == null) {
+        if (renderWorld == null || !ClientWorldLoader.getIsInitialized()) {
             return;
         }
         
         refreshAllPortals();
         
-        Vec3 cameraPos = camera.getPosition();
+        Vec3 cameraPos = camera.position();
         for (Portal portal : allPortals) {
             if (portal.isRemoved() || portal.getDestDim() != renderWorld.dimension()) {
                 continue;
@@ -139,7 +139,7 @@ public class CrossPortalParticleRenderer {
      * The particle is moved into the rendered world only while it is drawn.
      */
     public static void renderGhost(
-        Particle particle, Portal portal, VertexConsumer vertexConsumer, Camera camera,
+        SingleQuadParticle particle, Portal portal, QuadParticleRenderState renderState, Camera camera,
         float partialTick, Operation<Void> original
     ) {
         IEParticle ieParticle = (IEParticle) particle;
@@ -172,7 +172,7 @@ public class CrossPortalParticleRenderer {
             ieParticle.portal_setYo(newOldPos.y);
             ieParticle.portal_setZo(newOldPos.z);
             
-            original.call(particle, vertexConsumer, camera, partialTick);
+            original.call(particle, renderState, camera, partialTick);
         }
         finally {
             ieParticle.portal_setWorld(oldWorld);

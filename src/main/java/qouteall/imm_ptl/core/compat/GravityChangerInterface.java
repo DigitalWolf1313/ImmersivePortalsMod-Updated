@@ -1,7 +1,5 @@
 package qouteall.imm_ptl.core.compat;
 
-import gravity_changer.api.GravityChangerAPI;
-import gravity_changer.util.RotationUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -86,6 +84,8 @@ public class GravityChangerInterface {
         }
     }
     
+    // GravityChanger is not available for 26.1, so its integration is disabled.
+    /*
     public static class OnGravityChangerPresent extends Invoker {
         @Override
         public boolean isGravityChangerPresent() {
@@ -166,4 +166,5 @@ public class GravityChangerInterface {
             return RotationUtil.dirWorldToPlayer(direction, gravity);
         }
     }
+    */
 }

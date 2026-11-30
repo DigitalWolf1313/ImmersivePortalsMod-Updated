@@ -34,7 +34,7 @@ public abstract class MixinLevelRenderer_Clouds {
     
     @Shadow
     @Nullable
-    private CloudStatus prevType;
+    private CloudStatus prevCloudStatus;
     
     @Shadow
     @Nullable
@@ -105,8 +105,8 @@ public abstract class MixinLevelRenderer_Clouds {
         this.prevRelativeCameraPos = state.prevRelativeCameraPos;
         state.prevRelativeCameraPos = tmpRelativePos;
         
-        CloudStatus tmpType = this.prevType;
-        this.prevType = state.prevType;
+        CloudStatus tmpType = this.prevCloudStatus;
+        this.prevCloudStatus = state.prevType;
         state.prevType = tmpType;
         
         int tmpQuadCount = this.quadCount;

@@ -1,17 +1,18 @@
 package qouteall.imm_ptl.peripheral.dim_stack;
 
+import net.minecraft.client.input.MouseButtonEvent;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -37,7 +38,7 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
     public final DimListWidget parent;
     private final Consumer<DimEntryWidget> selectCallback;
     @Nullable
-    private final ResourceLocation dimIconPath;
+    private final Identifier dimIconPath;
     private final Component dimensionName;
     
     // if null, it's in select dimension screen
@@ -82,28 +83,23 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
     }
     
     @Override
-    public void render(
-        @NotNull GuiGraphics guiGraphics,
-        int index,
-        int y,
-        int x,
-        int rowWidth,
-        int itemHeight,
-        int mouseX,
-        int mouseY,
-        boolean bl,
-        float delta
+    public void extractContent(
+        @NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean bl, float delta
     ) {
+        int x = getContentX();
+        int y = getContentY();
+        int rowWidth = getContentWidth();
+        int itemHeight = getContentHeight();
         Minecraft client = Minecraft.getInstance();
         
-        guiGraphics.drawString(
+        guiGraphics.text(
             client.font, dimensionName.getString(),
             x + widgetHeight + 3, (int) (y),
             0xFFFFFFFF
         );
         
-        guiGraphics.drawString(
-            client.font, dimension.location().toString(),
+        guiGraphics.text(
+            client.font, dimension.identifier().toString(),
             x + widgetHeight + 3, (int) (y + 10),
             0xFF999999
         );
@@ -130,12 +126,12 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
         }
         
         if (entry != null) {
-            guiGraphics.drawString(
+            guiGraphics.text(
                 client.font, getText1(),
                 x + widgetHeight + 3, (int) (y + 20),
                 0xFF999999
             );
-            guiGraphics.drawString(
+            guiGraphics.text(
                 client.font, getText2(),
                 x + widgetHeight + 3, (int) (y + 30),
                 0xFF999999
@@ -145,7 +141,7 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
                 guiGraphics.pose().pushMatrix();
                 guiGraphics.pose().translate((float) (x + rowWidth - 13), (float) (y));
                 guiGraphics.pose().scale((float) (1.5f), (float) (1.5f));
-                guiGraphics.drawString(
+                guiGraphics.text(
                     client.font, Component.literal("↑"),
                     0, 0,
                     arrowToPrevious == ArrowType.enabled ? 0xFF999999 : 0xFFFF0000
@@ -157,7 +153,7 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
                 guiGraphics.pose().pushMatrix();
                 guiGraphics.pose().translate((float) (x + rowWidth - 13), (float) (y + widgetHeight - 14.5f));
                 guiGraphics.pose().scale((float) (1.5f), (float) (1.5f));
-                guiGraphics.drawString(
+                guiGraphics.text(
                     client.font, Component.literal("↓"),
                     0, 0,
                     arrowToNext == ArrowType.enabled ? 0xFF999999 : 0xFFFF0000
@@ -187,9 +183,12 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
     }
     
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         selectCallback.accept(this);
-        super.mouseClicked(mouseX, mouseY, button);
+        super.mouseClicked(event, doubleClick);
         return true;//allow outer dragging
     }
     

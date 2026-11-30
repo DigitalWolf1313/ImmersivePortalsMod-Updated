@@ -16,7 +16,7 @@ configs:
         replacement: |-
           uniform vec4 iportal_ClippingEquation;
           void main() {
-              gl_ClipDistance[0] = dot(Position.xyz + ModelOffset, iportal_ClippingEquation.xyz) +
+              gl_ClipDistance[0] = dot(Position.xyz + (ChunkPosition - CameraBlockPos) + CameraOffset, iportal_ClippingEquation.xyz) +
                   iportal_ClippingEquation.w;
     debugOutput: false
   - comment: For portal area rendering and entity rendering and particle
@@ -36,6 +36,7 @@ configs:
       - rendertype_entity_shadow
       - portal_area
       - entity
+      - item
       - portal_fog
       - particle
     transformations:
@@ -60,8 +61,20 @@ configs:
       - entities_solid_bright
       - entities_solid_diffuse
       - entities_translucent
+      - block_entity
+      - block_entity_bright
+      - block_entity_diffuse
+      - be_translucent
+      - beacon
+      - glint
+      - text
+      - text_intensity
+      - text_be
+      - text_intensity_be
+      - text_bg
+      - leash
     transformations:
-      # Iris fallback entity shaders use Position, while shaderpack entity shaders use iris_Position.
+      # Shaders that do not declare iris_Position use Position.
       - pattern: '(?s)\A(#version[^\n]*\n)(?![\s\S]*\biris_Position\b)'
         replacement: |
           $1#define iris_Position Position
@@ -72,6 +85,20 @@ configs:
           uniform vec4 iportal_ClippingEquation;
           void main() {
               gl_ClipDistance[0] = dot(iris_Position, iportal_ClippingEquation.xyz) +
+                iportal_ClippingEquation.w;
+    debugOutput: false
+  - comment: For iris fallback shaders, which are synthesized and never go through the iris transform patcher
+    type: vs
+    affectedShaders:
+      - iris_fallback
+    transformations:
+      - pattern: |-
+          void ( )*main( )*\(( )*( )*\)( )*(
+          )*\{
+        replacement: |-
+          uniform vec4 iportal_ClippingEquation;
+          void main() {
+              gl_ClipDistance[0] = dot(Position + ModelOffset, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
     debugOutput: false
   - comment: For iris+sodium
@@ -90,7 +117,7 @@ configs:
         # match the last } ([\S\s] matches any character). use the modelview-transformed coordinate
         replacement: |-
           gl_ClipDistance[0] = dot(
-              (iris_ModelViewMatrix * getVertexPosition()).xyz, iportal_ClippingEquation.xyz
+              (u_ModelViewMatrix * getVertexPosition()).xyz, iportal_ClippingEquation.xyz
           ) + iportal_ClippingEquation.w;
           }
     debugOutput: false

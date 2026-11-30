@@ -90,7 +90,7 @@ public class ParticleTeleportation {
         
         // The camera is moved next to the destination portal while a remote world ticks.
         Vec3 center = isPlayerWorld ?
-            player.position() : client.gameRenderer.getMainCamera().getPosition();
+            player.position() : client.gameRenderer.getMainCamera().position();
         
         List<Portal> portals = IPMcHelper.getNearbyPortalList(
             level, center, CACHE_RANGE, Portal::getTeleportable

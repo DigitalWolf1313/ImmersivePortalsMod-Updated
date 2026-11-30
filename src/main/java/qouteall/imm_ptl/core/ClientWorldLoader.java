@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core;
 
+import qouteall.imm_ptl.core.ducks.IEGameRenderer;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -15,7 +16,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -134,22 +135,24 @@ public class ClientWorldLoader {
             });
             WORLD_RENDERER_MAP.values().forEach(worldRenderer -> {
                 if (worldRenderer != CLIENT.levelRenderer) {
-                    worldRenderer.tick();
+                    worldRenderer.tick(CLIENT.gameRenderer.getMainCamera());
                 }
             });
             isClientRemoteTicking = false;
         }
         
+        refreshStaleWorldRenderers();
+        
         boolean lightmapTextureConflict = false;
         for (DimensionRenderHelper helper : RENDER_HELPER_MAP.values()) {
             helper.tick();
             if (helper.world != CLIENT.level) {
-                if (helper.lightmapTexture == CLIENT.gameRenderer.lightTexture()) {
+                if (helper.lightmapTexture == ((IEGameRenderer) CLIENT.gameRenderer).ip_getLightmap()) {
                     assert CLIENT.level != null;
                     LOGGER.info(
                         "Lightmap Texture Conflict {} {}",
-                        helper.world.dimension().location(),
-                        CLIENT.level.dimension().location()
+                        helper.world.dimension().identifier(),
+                        CLIENT.level.dimension().identifier()
                     );
                     lightmapTextureConflict = true;
                 }
@@ -202,7 +205,7 @@ public class ClientWorldLoader {
             Vec3 center = portal.transformPoint(playerPos);
             
             Camera camera = CLIENT.gameRenderer.getMainCamera();
-            Vec3 oldCameraPos = camera.getPosition();
+            Vec3 oldCameraPos = camera.position();
             
             ((IECamera) camera).portal_setPos(center);
             
@@ -274,7 +277,7 @@ public class ClientWorldLoader {
             renderHelper.cleanUp();
         }
         
-        LOGGER.info("Client Dynamically Removed Dimension {}", dimension.location());
+        LOGGER.info("Client Dynamically Removed Dimension {}", dimension.identifier());
         
         if (clientWorld.getChunkSource().getLoadedChunksCount() > 0) {
             LOGGER.error("The chunks of that dimension was not cleared before removal");
@@ -298,7 +301,7 @@ public class ClientWorldLoader {
         if (result == null) {
             LOGGER.warn(
                 "Acquiring LevelRenderer before acquiring Level. Something is probably wrong. {}",
-                dimension.location(), new Throwable()
+                dimension.identifier(), new Throwable()
             );
             
             // the world renderer is created along with the world
@@ -308,7 +311,7 @@ public class ClientWorldLoader {
             result = WORLD_RENDERER_MAP.get(dimension);
             
             if (result == null) {
-                throw new RuntimeException("Unable to get LevelRenderer of " + dimension.location());
+                throw new RuntimeException("Unable to get LevelRenderer of " + dimension.identifier());
             }
         }
         
@@ -408,7 +411,7 @@ public class ClientWorldLoader {
         
         Set<ResourceKey<Level>> dimIds = getServerDimensions();
         if (!dimIds.contains(dimension)) {
-            throw new RuntimeException("Cannot create invalid client dimension " + dimension.location());
+            throw new RuntimeException("Cannot create invalid client dimension " + dimension.identifier());
         }
         
         isCreatingClientWorld = true;
@@ -421,7 +424,9 @@ public class ClientWorldLoader {
             CLIENT,
             CLIENT.getEntityRenderDispatcher(),
             CLIENT.getBlockEntityRenderDispatcher(),
-            CLIENT.renderBuffers()
+            CLIENT.renderBuffers(),
+            CLIENT.gameRenderer.getGameRenderState(),
+            CLIENT.gameRenderer.getFeatureRenderDispatcher()
         );
         
         ClientLevel newWorld;
@@ -438,7 +443,7 @@ public class ClientWorldLoader {
             if (dimensionTypeKey == null) {
                 throw new IllegalStateException(
                     "Cannot find dimension type for %s in %s"
-                        .formatted(dimension.location(), dimIdToDimTypeId)
+                        .formatted(dimension.identifier(), dimIdToDimTypeId)
                 );
             }
             
@@ -484,11 +489,11 @@ public class ClientWorldLoader {
             CLIENT_WORLD_MAP.put(dimension, newWorld);
             WORLD_RENDERER_MAP.put(dimension, worldRenderer);
             
-            LOGGER.info("Client World Created {}", dimension.location());
+            LOGGER.info("Client World Created {}", dimension.identifier());
         }
         catch (Exception e) {
             throw new IllegalStateException(
-                "Creating Client World " + dimension.location() + " " + CLIENT_WORLD_MAP.keySet(),
+                "Creating Client World " + dimension.identifier() + " " + CLIENT_WORLD_MAP.keySet(),
                 e
             );
         }
@@ -515,11 +520,50 @@ public class ClientWorldLoader {
     
     private static boolean isReloadingOtherWorldRenderers = false;
     
+    /**
+     * Reloads the non-main renderers whose view area size is out of date.
+     * Otherwise vanilla reloads such a renderer on the frame it becomes the main one,
+     * which makes the chunks of the destination dimension reload after a teleportation.
+     */
+    private static void refreshStaleWorldRenderers() {
+        if (CLIENT.level == null || CLIENT.player == null) {
+            return;
+        }
+        if (isReloadingOtherWorldRenderers || isCreatingClientWorld || PortalRendering.isRendering()) {
+            return;
+        }
+        
+        int effective = CLIENT.options.getEffectiveRenderDistance();
+        
+        isReloadingOtherWorldRenderers = true;
+        try {
+            for (var entry : WORLD_RENDERER_MAP.entrySet()) {
+                ResourceKey<Level> dim = entry.getKey();
+                LevelRenderer renderer = entry.getValue();
+                ClientLevel world = CLIENT_WORLD_MAP.get(dim);
+                if (world == null || world == CLIENT.level || renderer == CLIENT.levelRenderer) {
+                    continue;
+                }
+                if ((int) renderer.getLastViewDistance() == effective) {
+                    continue;
+                }
+                
+                LOGGER.info("Refreshing stale world renderer {}", dim.identifier());
+                withSwitchedWorld(world, () -> {
+                    CLIENT.levelRenderer.allChanged();
+                });
+            }
+        }
+        finally {
+            isReloadingOtherWorldRenderers = false;
+        }
+    }
+    
     @SuppressWarnings("Convert2MethodRef")
     public static void _onWorldRendererReloaded() {
         Validate.isTrue(CLIENT.isSameThread());
         if (CLIENT.level != null) {
-            LOGGER.info("WorldRenderer reloaded {}", CLIENT.level.dimension().location());
+            LOGGER.info("WorldRenderer reloaded {}", CLIENT.level.dimension().identifier());
         }
         
         if (isReloadingOtherWorldRenderers) {
@@ -539,7 +583,7 @@ public class ClientWorldLoader {
         
         for (ResourceKey<Level> dim : toReload) {
             ClientLevel world = CLIENT_WORLD_MAP.get(dim);
-            Validate.notNull(world, "missing client world %s", dim.location());
+            Validate.notNull(world, "missing client world %s", dim.identifier());
             withSwitchedWorld(
                 world,
                 () -> {
@@ -610,7 +654,7 @@ public class ClientWorldLoader {
         
         if (world == null) {
             LOGGER.error(
-                "Ignoring redirected task of invalid dimension {}", dim.location(), new Throwable()
+                "Ignoring redirected task of invalid dimension {}", dim.identifier(), new Throwable()
             );
             return;
         }
@@ -632,7 +676,7 @@ public class ClientWorldLoader {
             Registry<Biome> biomes = registryAccess.lookup(Registries.BIOME).orElseThrow();
             
             for (Map.Entry<String, Integer> entry : idMap.entrySet()) {
-                ResourceLocation id = McHelper.newResourceLocation(entry.getKey());
+                Identifier id = McHelper.newResourceLocation(entry.getKey());
                 int expectedId = entry.getValue();
                 
                 if (biomes.getId(biomes.get(id).orElseThrow().value()) != expectedId) {

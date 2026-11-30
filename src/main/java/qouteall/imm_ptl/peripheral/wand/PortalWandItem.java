@@ -18,7 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -41,7 +41,7 @@ public class PortalWandItem extends Item {
     public static final PortalWandItem instance = new PortalWandItem(
         new Properties().setId(ResourceKey.create(
             Registries.ITEM,
-            ResourceLocation.fromNamespaceAndPath("immersive_portals", "portal_wand")
+            Identifier.fromNamespaceAndPath("immersive_portals", "portal_wand")
         ))
     );
     
@@ -297,8 +297,8 @@ public class PortalWandItem extends Item {
     }
     
     public static void showSettings(Player player) {
-        player.displayClientMessage(Component.translatable("imm_ptl.wand.settings_1"), false);
-        player.displayClientMessage(Component.translatable("imm_ptl.wand.settings_alignment"), false);
+        player.sendSystemMessage(Component.translatable("imm_ptl.wand.settings_1"));
+        player.sendSystemMessage(Component.translatable("imm_ptl.wand.settings_alignment"));
         
         int[] alignments = new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 32, 64};
         
@@ -316,13 +316,11 @@ public class PortalWandItem extends Item {
             "/imm_ptl_client_debug wand set_cursor_alignment 0"
         ));
         
-        player.displayClientMessage(
-            alignmentSettingTexts.stream().reduce(Component.literal(""), (a, b) -> a.append(" ").append(b)), false
-        );
+        player.sendSystemMessage(alignmentSettingTexts.stream().reduce(Component.literal(""), (a, b) -> a.append(" ").append(b)));
         
-        player.displayClientMessage(Component.translatable(
+        player.sendSystemMessage(Component.translatable(
             "imm_ptl.wand.settings_2", Minecraft.getInstance().options.keyChat.getTranslatedKeyMessage()
-        ), false);
+        ));
     }
     
     private static boolean instructionInformed = false;

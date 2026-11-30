@@ -1,4 +1,4 @@
-accessWidener v2 named
+accessWidener v2 official
 
 transitive-accessible field net/minecraft/server/MinecraftServer storageSource Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;
 
@@ -9,9 +9,7 @@ transitive-mutable field net/minecraft/util/profiling/ActiveProfiler WARNING_TIM
 
 transitive-accessible class net/minecraft/server/level/ChunkMap$TrackedEntity
 
-transitive-accessible method net/minecraft/world/level/GameRules register (Ljava/lang/String;Lnet/minecraft/world/level/GameRules$Category;Lnet/minecraft/world/level/GameRules$Type;)Lnet/minecraft/world/level/GameRules$Key;
 
-transitive-accessible method net/minecraft/world/level/GameRules$BooleanValue create (Z)Lnet/minecraft/world/level/GameRules$Type;
 
 transitive-extendable method net/minecraft/world/entity/Entity getBoundingBox ()Lnet/minecraft/world/phys/AABB;
 
@@ -23,7 +21,6 @@ transitive-accessible class net/minecraft/client/renderer/chunk/SectionRenderDis
 
 transitive-extendable class net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator
 
-transitive-accessible class net/minecraft/resources/RegistryDataLoader$Loader
 
 transitive-accessible class net/minecraft/client/gui/screens/worldselection/CreateWorldScreen$MoreTab
 
@@ -38,3 +35,15 @@ transitive-accessible field net/minecraft/client/multiplayer/ClientChunkCache le
 transitive-accessible class net/minecraft/util/datafix/fixes/ItemStackComponentizationFix$ItemStackData
 
 accessible class net/minecraft/client/renderer/CloudRenderer$RelativeCameraPos
+
+transitive-accessible class com/mojang/blaze3d/opengl/GlDevice
+
+transitive-accessible class com/mojang/blaze3d/opengl/GlRenderPass
+
+transitive-accessible class com/mojang/blaze3d/opengl/GlCommandEncoder
+
+transitive-accessible class com/mojang/blaze3d/opengl/GlRenderPipeline
+
+transitive-accessible field com/mojang/blaze3d/systems/GpuDevice backend Lcom/mojang/blaze3d/systems/GpuDeviceBackend;
+
+transitive-accessible method net/minecraft/client/multiplayer/ClientLevel getSkyFlashTime ()I

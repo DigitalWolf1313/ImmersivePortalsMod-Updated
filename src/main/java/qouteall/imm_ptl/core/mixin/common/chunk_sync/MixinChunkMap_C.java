@@ -79,7 +79,7 @@ public abstract class MixinChunkMap_C implements IEChunkMap {
         cancellable = true
     )
     public void getPlayers(ChunkPos pos, boolean boundaryOnly, CallbackInfoReturnable<List<ServerPlayer>> cir) {
-        cir.setReturnValue(ImmPtlChunkTracking.getPlayersViewingChunk(this.level.dimension(), pos.x, pos.z, boundaryOnly));
+        cir.setReturnValue(ImmPtlChunkTracking.getPlayersViewingChunk(this.level.dimension(), pos.x(), pos.z(), boundaryOnly));
     }
 
     /**

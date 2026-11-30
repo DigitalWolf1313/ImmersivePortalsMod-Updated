@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.render;
 
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.opengl.GlDevice;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.opengl.GlTexture;
@@ -23,7 +24,7 @@ public class IPGlHelper {
      */
     public static int getFbo(RenderTarget target) {
         GpuTexture color = Objects.requireNonNull(target.getColorTexture(), "no color texture");
-        GlDevice device = (GlDevice) RenderSystem.getDevice();
+        GlDevice device = (GlDevice) RenderSystem.getDevice().backend;
         return ((GlTexture) color).getFbo(device.directStateAccess(), target.getDepthTexture());
     }
     
@@ -46,7 +47,7 @@ public class IPGlHelper {
     public static void bindWrite(RenderTarget target, boolean setViewport) {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, getFbo(target));
         if (setViewport) {
-            GlStateManager._viewport(0, 0, target.viewWidth, target.viewHeight);
+            GlStateManager._viewport(0, 0, target.width, target.height);
         }
     }
     
@@ -69,7 +70,7 @@ public class IPGlHelper {
     public static void clear(RenderTarget target, float r, float g, float b, float a, boolean clearDepth) {
         bindWrite(target, true);
         GlStateManager._disableScissorTest();
-        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         GL11.glClearColor(r, g, b, a);
         int mask = GL11.GL_COLOR_BUFFER_BIT;
         if (clearDepth && target.useDepth) {
@@ -86,9 +87,9 @@ public class IPGlHelper {
     public static void clearAlpha(RenderTarget target, float alpha) {
         bindWrite(target, true);
         GlStateManager._disableScissorTest();
-        GlStateManager._colorMask(false, false, false, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALPHA);
         GL11.glClearColor(0, 0, 0, alpha);
         GlStateManager._clear(GL11.GL_COLOR_BUFFER_BIT);
-        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
     }
 }

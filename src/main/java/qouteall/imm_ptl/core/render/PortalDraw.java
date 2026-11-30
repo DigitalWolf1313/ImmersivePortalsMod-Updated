@@ -74,7 +74,7 @@ public class PortalDraw {
         Runnable restoreFramebuffer
     ) {
         GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(
-            modelView, new Vector4f(1, 1, 1, 1), new Vector3f(), new Matrix4f(), 1.0f
+            modelView, new Vector4f(1, 1, 1, 1), new Vector3f(), new Matrix4f()
         );
         
         boolean oldForce = FrontClipping.forceApplyClipping;

@@ -73,6 +73,8 @@ public class RenderStates {
     
     public static double viewBobFactor;
     
+    // The main view stores it when the camera is extracted.
+    // Extraction runs before the render phase, so it must not be reset in updatePreRenderInfo.
     public static Matrix4f basicProjectionMatrix;
     
     public static Camera originalCamera;
@@ -92,7 +94,7 @@ public class RenderStates {
     ) {
         ClientWorldLoader.initializeIfNeeded();
         
-        Entity cameraEntity = MyRenderHelper.client.cameraEntity;
+        Entity cameraEntity = MyRenderHelper.client.getCameraEntity();
         
         if (cameraEntity == null) {
             return;
@@ -118,7 +120,6 @@ public class RenderStates {
         
         updateViewBobbingFactor(cameraEntity);
         
-        basicProjectionMatrix = null;
         originalCamera = MyRenderHelper.client.gameRenderer.getMainCamera();
         
         updateIsLaggy();
@@ -212,10 +213,9 @@ public class RenderStates {
     public static void onTotalRenderEnd() {
         Minecraft client = Minecraft.getInstance();
         IEGameRenderer gameRenderer = (IEGameRenderer) Minecraft.getInstance().gameRenderer;
-        gameRenderer.ip_setLightmapTextureManager(ClientWorldLoader
-            .getDimensionRenderHelper(client.level.dimension()).lightmapTexture);
+        gameRenderer.ip_setLightmapOf(ClientWorldLoader.getDimensionRenderHelper(client.level.dimension()));
         
-        Vec3 currCameraPos = client.gameRenderer.getMainCamera().getPosition();
+        Vec3 currCameraPos = client.gameRenderer.getMainCamera().position();
         cameraPosDelta = currCameraPos.subtract(lastCameraPos);
         if (cameraPosDelta.lengthSqr() > 1) {
             cameraPosDelta = Vec3.ZERO;
@@ -261,9 +261,11 @@ public class RenderStates {
     public static boolean isParticleOnDestinationSide(Vec3 renderedCenter) {
         Portal renderingPortal = PortalRendering.getRenderingPortal();
         
-        // The clipping plane cuts off the part of the particle outside the destination side.
-        // So particles that are slightly outside only need to be skipped when clipping is not active.
-        double valve = FrontClipping.isClippingEnabled ? -0.5 : 0.5;
+        // Particles are extracted before the clipping plane of the portal view is enabled,
+        // so the clipping state at this point cannot be used to decide the margin.
+        // The clipping plane cuts off the part of the particle outside the destination side at draw time.
+        // So particles that are slightly outside are kept when the clipping mechanism is on.
+        double valve = IPGlobal.enableClippingMechanism ? -0.5 : 0.0;
         return renderingPortal.isOnDestinationSide(renderedCenter, valve);
     }
     

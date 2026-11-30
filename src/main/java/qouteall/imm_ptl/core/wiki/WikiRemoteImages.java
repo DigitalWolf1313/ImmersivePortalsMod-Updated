@@ -1,11 +1,13 @@
 package qouteall.imm_ptl.core.wiki;
 
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import qouteall.q_misc_util.Helper;
 
@@ -52,7 +54,7 @@ public final class WikiRemoteImages {
         
         // Only accessed on the render thread.
         @Nullable
-        ResourceLocation texture;
+        Identifier texture;
         
         Entry(String id) {
             this.id = id;
@@ -68,10 +70,24 @@ public final class WikiRemoteImages {
         return thread;
     });
     
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(10))
-        .followRedirects(HttpClient.Redirect.NORMAL)
-        .build();
+    // Creating the client can fail in some environments, so it is created on the first download.
+    @Nullable
+    private static HttpClient http;
+    
+    private static synchronized HttpClient httpClient() throws IOException {
+        if (http == null) {
+            try {
+                http = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(10))
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .build();
+            }
+            catch (RuntimeException e) {
+                throw new IOException("Cannot create the HTTP client", e);
+            }
+        }
+        return http;
+    }
     
     private WikiRemoteImages() {
     }
@@ -114,7 +130,7 @@ public final class WikiRemoteImages {
      * Must be called on the render thread.
      */
     @Nullable
-    public static ResourceLocation ensureTexture(String path) {
+    public static Identifier ensureTexture(String path) {
         Entry entry = ENTRIES.get(path);
         if (entry == null || entry.state != State.READY) {
             return null;
@@ -122,11 +138,15 @@ public final class WikiRemoteImages {
         if (entry.texture == null) {
             try (InputStream in = Files.newInputStream(entry.file)) {
                 NativeImage image = NativeImage.read(in);
-                DynamicTexture texture = new DynamicTexture(() -> "imm_ptl_wiki_image", image);
-                ResourceLocation location =
-                    ResourceLocation.fromNamespaceAndPath("immersive_portals", "wiki_remote/" + entry.id);
+                DynamicTexture texture = new DynamicTexture(() -> "imm_ptl_wiki_image", image) {
+                    {
+                        this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+                    }
+                };
+                Identifier location =
+                    Identifier.fromNamespaceAndPath("immersive_portals", "wiki_remote/" + entry.id);
                 Minecraft.getInstance().getTextureManager().register(location, texture);
-                texture.setFilter(true, false);
+                
                 entry.texture = location;
             }
             catch (IOException | RuntimeException e) {
@@ -197,7 +217,7 @@ public final class WikiRemoteImages {
     
     private static void download(String url, Path target) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).GET().build();
-        HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<InputStream> response = httpClient().send(request, HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream in = response.body()) {
             if (response.statusCode() != 200) {
                 throw new IOException("HTTP " + response.statusCode());

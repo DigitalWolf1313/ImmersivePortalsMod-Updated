@@ -16,10 +16,10 @@ public class MixinFogRenderer_PortalBiome {
         method = "computeFogColor",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/Camera;getPosition()Lnet/minecraft/world/phys/Vec3;"
+            target = "Lnet/minecraft/client/Camera;position()Lnet/minecraft/world/phys/Vec3;"
         )
     )
-    private static Vec3 ip_wrapCameraPosInComputeFogColor(Camera camera, Operation<Vec3> original) {
+    private Vec3 ip_wrapCameraPosInComputeFogColor(Camera camera, Operation<Vec3> original) {
         return FogRendererContext.getBiomeSamplingPos(original.call(camera));
     }
 }

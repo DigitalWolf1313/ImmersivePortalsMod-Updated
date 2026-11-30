@@ -123,6 +123,10 @@ public class FrontClipping {
     }
     
     public static void setupOuterClipping(PoseStack matrixStack, Portal portal) {
+        setupOuterClipping(matrixStack.last().pose(), portal);
+    }
+    
+    public static void setupOuterClipping(Matrix4f modelView, Portal portal) {
         if (!IPCGlobal.useFrontClipping) {
             return;
         }
@@ -132,7 +136,7 @@ public class FrontClipping {
         if (clipEquationOuter != null) {
             activeClipPlaneEquationBeforeModelView = clipEquationOuter;
             activeClipPlaneAfterModelView = transformClipEquation(
-                activeClipPlaneEquationBeforeModelView, matrixStack.last().pose()
+                activeClipPlaneEquationBeforeModelView, modelView
             );
             enableClipping();
         }
@@ -153,7 +157,7 @@ public class FrontClipping {
         
         Vec3 planeNormal = outerClipping.normal();
         
-        Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
+        Vec3 cameraPos = client.gameRenderer.getMainCamera().position();
         
         Vec3 portalPos = outerClipping.pos()
             .subtract(cameraPos);
@@ -187,6 +191,11 @@ public class FrontClipping {
     public static boolean isRenderingTerrain = false;
     
     /**
+     * Set while the translucent particles are drawn.
+     */
+    public static boolean isRenderingParticles = false;
+    
+    /**
      * Called by the command encoder mixin after a program is set up for a draw.
      * Only some kinds of draws are clipped, as the plane equation is only meaningful in their coordinate space.
      * The others get an equation that clips nothing.
@@ -201,6 +210,7 @@ public class FrontClipping {
         boolean shouldClip = IPGlobal.enableClippingMechanism && isClippingEnabled && (
             forceApplyClipping ||
                 isRenderingTerrain ||
+                isRenderingParticles ||
                 CrossPortalEntityRenderer.isRenderingEntityNormally ||
                 CrossPortalEntityRenderer.isRenderingEntityProjection ||
                 RenderStates.isRenderingPortalWeather

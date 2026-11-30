@@ -41,7 +41,7 @@ public abstract class MixinItemEntity_P {
         }
         
         CustomPortalGenManager customPortalGenManager =
-            IPPerServerInfo.of(this_.getServer()).customPortalGenManager;
+            IPPerServerInfo.of(this_.level().getServer()).customPortalGenManager;
         if (customPortalGenManager != null) {
             Profiler.get().push("imm_ptl_item_tick");
             customPortalGenManager.onItemTick(this_);

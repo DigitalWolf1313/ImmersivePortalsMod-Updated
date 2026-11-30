@@ -17,7 +17,7 @@ public class IPConfigGUI {
     @SuppressWarnings({"deprecation", "unchecked"})
     public static Screen createClothConfigScreen(Screen parent) {
         ConfigScreenProvider<IPConfig> provider =
-            (ConfigScreenProvider<IPConfig>) AutoConfig.getConfigScreen(IPConfig.class, parent);
+            (ConfigScreenProvider<IPConfig>) me.shedaniel.autoconfig.AutoConfigClient.getConfigScreen(IPConfig.class, parent);
         
         provider.setBuildFunction(builder -> {
             builder.setAfterInitConsumer(IPConfigGUI::addWikiButton);
@@ -56,8 +56,8 @@ public class IPConfigGUI {
             .build();
         
         configScreen.childrenL().add(0, button);
-        ScreenEvents.afterRender(screen).register(
-            (s, graphics, mouseX, mouseY, delta) -> button.render(graphics, mouseX, mouseY, delta)
+        ScreenEvents.afterExtract(screen).register(
+            (s, graphics, mouseX, mouseY, delta) -> button.extractRenderState(graphics, mouseX, mouseY, delta)
         );
     }
 }

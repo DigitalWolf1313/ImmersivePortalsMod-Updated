@@ -1,17 +1,13 @@
 package qouteall.imm_ptl.peripheral.platform_specific;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import qouteall.imm_ptl.peripheral.PeripheralModMain;
 
 public class PeripheralModEntryClient implements ClientModInitializer {
     public static void registerBlockRenderLayers() {
-        BlockRenderLayerMap.putBlock(
-            PeripheralModMain.portalHelperBlock,
-            ChunkSectionLayer.CUTOUT
-        );
+        // The block render layer is now decided by the block model in 26.1.
     }
     
     @Override

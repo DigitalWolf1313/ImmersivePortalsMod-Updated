@@ -1,13 +1,14 @@
 package qouteall.imm_ptl.core.wiki;
 
+import qouteall.imm_ptl.peripheral.wand.PortalWandKeys;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -27,8 +28,8 @@ public class WikiClient {
     private static List<String> slugs;
     
     public static void init() {
-        openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key.imm_ptl.open_wiki", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.imm_ptl"
+        openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.imm_ptl.open_wiki", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, PortalWandKeys.CATEGORY
         ));
         
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -40,12 +41,12 @@ public class WikiClient {
         });
         
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
-            ClientCommandManager.literal("immptl_wiki")
+            ClientCommands.literal("immptl_wiki")
                 .executes(context -> {
                     open(null);
                     return 1;
                 })
-                .then(ClientCommandManager.argument("page", StringArgumentType.greedyString())
+                .then(ClientCommands.argument("page", StringArgumentType.greedyString())
                     .suggests((context, builder) ->
                         SharedSuggestionProvider.suggest(getSlugs(), builder)
                     )

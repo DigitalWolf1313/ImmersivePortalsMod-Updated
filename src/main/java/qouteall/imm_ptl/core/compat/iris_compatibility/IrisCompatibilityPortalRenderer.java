@@ -1,8 +1,8 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -159,21 +159,22 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
             MyRenderHelper.drawPortalAreaWithFramebuffer(
                 portal,
                 client.getMainRenderTarget(),
+                deferredBuffer.fb,
                 modelView,
                 IPRenderSystem.getProjectionMatrix()
             );
         }
         else {
             IPGlHelper.bindWrite(deferredBuffer.fb, true);
-            MyRenderHelper.drawScreenFrameBuffer(
-                client.getMainRenderTarget(),
+            MyRenderHelper.drawScreenFrameBufferTo(
+                client.getMainRenderTarget(), deferredBuffer.fb,
                 true, true
             );
         }
         
         CHelper.disableDepthClamp();
         
-        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         
         IPGlHelper.bindWrite(client.getMainRenderTarget(), true);
     }
@@ -204,11 +205,14 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         
         return PortalRenderInfo.renderAndDecideVisibility(portal, () -> {
             
+            // The test draws into the deferred buffer, which holds the unmodified world depth.
+            // The main target holds the content of the portal that was rendered last.
             ViewAreaRenderer.renderPortalArea(
                 portal, Vec3.ZERO,
                 modelView,
                 IPRenderSystem.getProjectionMatrix(),
-                true, false, false, true
+                true, false, false, true,
+                deferredBuffer.fb
             );
         });
     }
@@ -239,9 +243,11 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         
         // save the main framebuffer (this recursion depth's freshly rendered world) to
         // its deferred buffer
-        IPIrisHelper.newCopyDepthStencil(
+        // A blit keeps the depth buffer's hardware depth-test metadata valid, unlike a raw texture copy.
+        IPIrisHelper.copyDepthStencil(
             client.getMainRenderTarget(),
-            deferredBuffer.fb
+            deferredBuffer.fb,
+            true, false
         );
         IPIrisHelper.copyColor(
             client.getMainRenderTarget(),

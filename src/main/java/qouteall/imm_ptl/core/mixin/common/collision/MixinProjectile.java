@@ -14,32 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Projectile.class)
 public abstract class MixinProjectile extends MixinEntity {
     
-    // Makes it recognize the owner in another dimension.
-    @WrapOperation(
-        method = "getOwner",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/EntityReference;get(Lnet/minecraft/world/entity/EntityReference;Lnet/minecraft/world/level/entity/UUIDLookup;Ljava/lang/Class;)Lnet/minecraft/world/level/entity/UniquelyIdentifyable;"
-        )
-    )
-    private UniquelyIdentifyable wrapGetOwner(
-        EntityReference<?> reference, UUIDLookup<?> lookup, Class<?> entityClass,
-        Operation<UniquelyIdentifyable> original
-    ) {
-        UniquelyIdentifyable result = original.call(reference, lookup, entityClass);
-        if (result != null || reference == null || !(lookup instanceof ServerLevel serverLevel)) {
-            return result;
-        }
-        
-        for (ServerLevel level : serverLevel.getServer().getAllLevels()) {
-            Entity entity = level.getEntity(reference.getUUID());
-            if (entity != null && entityClass.isInstance(entity)) {
-                return entity;
-            }
-        }
-        return null;
-    }
-    
 //    @Shadow
 //    public abstract void onHit(HitResult hitResult);
 //

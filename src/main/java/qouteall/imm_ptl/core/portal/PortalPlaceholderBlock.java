@@ -64,7 +64,7 @@ public class PortalPlaceholderBlock extends Block {
     public static final PortalPlaceholderBlock instance = new PortalPlaceholderBlock(
         BlockBehaviour.Properties.of()
             .setId(BLOCK_KEY)
-            .noCollission()
+            .noCollision()
             .sound(SoundType.GLASS)
             .strength(1.0f, 0)
             .noOcclusion()

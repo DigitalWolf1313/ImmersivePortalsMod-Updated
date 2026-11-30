@@ -1,6 +1,8 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
 import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
@@ -11,11 +13,14 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.irisshaders.iris.pipeline.IrisPipelines;
+import net.irisshaders.iris.pipeline.programs.ShaderKey;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.uniforms.CameraUniforms;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -43,6 +48,10 @@ public class IrisPortalShadowCaster {
     private static int dummyColorResolution = 0;
     
     private static boolean disabledByError = false;
+    
+    // The pack's shadow program samples a texture, so a white one is bound to keep every fragment opaque.
+    private static DynamicTexture whiteTexture;
+    private static RenderPipeline shadowPipeline;
     
     public static void render() {
         if (!IPGlobal.irisPortalShadow || disabledByError) {
@@ -107,15 +116,21 @@ public class IrisPortalShadowCaster {
             colorView = device.createTextureView(getDummyColorTexture(device, targets.getResolution()));
             depthView = device.createTextureView(targets.getDepthTexture());
             
+            // The texture upload is a command, so it must happen before the render pass opens.
+            DynamicTexture white = getWhiteTexture();
+            
             // Keep portal surfaces that cross the orthographic near or far plane.
             CHelper.enableDepthClamp();
             
             // Vertices are already in shadow view space.
             PortalDraw.drawMeshToViews(
-                "iris shadow", PortalPipelines.portalArea(true, true, true),
+                "iris shadow", getShadowPipeline(),
                 mesh, colorView, depthView,
                 new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(shadowProjection),
-                null, false, false,
+                pass -> pass.bindTexture(
+                    "Sampler0", white.getTextureView(), white.getSampler()
+                ),
+                false, false,
                 () -> GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, previousFramebuffer)
             );
         }
@@ -135,6 +150,25 @@ public class IrisPortalShadowCaster {
         
         // Iris expects culling to remain disabled for the rest of the shadow pass.
         GlStateManager._disableCull();
+    }
+    
+    // Iris replaces a pipeline with the shader pack's shadow program only for pipelines registered with it.
+    // The pack's program applies the shadow distortion, so the portal surfaces line up with the rest of the shadow map.
+    private static RenderPipeline getShadowPipeline() {
+        if (shadowPipeline == null) {
+            shadowPipeline = PortalPipelines.portalShadowArea();
+            IrisPipelines.assignPipelineShadow(shadowPipeline, ShaderKey.SHADOW_BASIC_COLOR);
+        }
+        return shadowPipeline;
+    }
+    
+    private static DynamicTexture getWhiteTexture() {
+        if (whiteTexture == null) {
+            NativeImage image = new NativeImage(1, 1, false);
+            image.setPixel(0, 0, -1);
+            whiteTexture = new DynamicTexture(() -> "ip_iris_shadow_white", image);
+        }
+        return whiteTexture;
     }
     
     private static GpuTexture getDummyColorTexture(GpuDevice device, int resolution) {

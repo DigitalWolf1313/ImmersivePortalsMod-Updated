@@ -3,7 +3,7 @@ package qouteall.imm_ptl.core.render;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import org.joml.Matrix4f;
 
 import java.util.HashMap;
@@ -16,8 +16,8 @@ import java.util.Map;
 public class IPRenderSystem {
     private static final Map<GpuBufferSlice, Matrix4f> slicedMatrices = new HashMap<>();
     
-    private static PerspectiveProjectionMatrixBuffer ownProjectionBuffer;
-    private static PerspectiveProjectionMatrixBuffer scratchProjectionBuffer;
+    private static ProjectionMatrixBuffer ownProjectionBuffer;
+    private static ProjectionMatrixBuffer scratchProjectionBuffer;
     
     /**
      * Called by the buffer mixin each time a matrix is written into a vanilla projection buffer.
@@ -41,7 +41,7 @@ public class IPRenderSystem {
      */
     public static void setProjectionMatrix(Matrix4f matrix, ProjectionType type) {
         if (ownProjectionBuffer == null) {
-            ownProjectionBuffer = new PerspectiveProjectionMatrixBuffer("immersive_portals");
+            ownProjectionBuffer = new ProjectionMatrixBuffer("immersive_portals");
         }
         RenderSystem.setProjectionMatrix(ownProjectionBuffer.getBuffer(matrix), type);
     }
@@ -52,7 +52,7 @@ public class IPRenderSystem {
      */
     public static GpuBufferSlice uploadProjectionMatrix(Matrix4f matrix) {
         if (scratchProjectionBuffer == null) {
-            scratchProjectionBuffer = new PerspectiveProjectionMatrixBuffer("immersive_portals_scratch");
+            scratchProjectionBuffer = new ProjectionMatrixBuffer("immersive_portals_scratch");
         }
         return scratchProjectionBuffer.getBuffer(matrix);
     }

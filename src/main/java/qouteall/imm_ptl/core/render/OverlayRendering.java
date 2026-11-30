@@ -1,5 +1,9 @@
 package qouteall.imm_ptl.core.render;
 
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.util.ARGB;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -12,12 +16,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.BlockModelPart;
-import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
@@ -67,8 +71,7 @@ public class OverlayRendering {
     
     public static void onRenderPortalEntity(
         Portal portal,
-        PoseStack matrixStack,
-        MultiBufferSource vertexConsumerProvider
+        PoseStack matrixStack
     ) {
         if (IrisInterface.invoker.isShaders()) {
             if (!shaderOverlayWarned) {
@@ -93,17 +96,18 @@ public class OverlayRendering {
     public static List<BakedQuad> getQuads(BlockStateModel model, BlockState blockState, Vec3 portalNormal) {
         Direction facing = Direction.getApproximateNearest(portalNormal.x, portalNormal.y, portalNormal.z);
         
-        List<BlockModelPart> parts = model.collectParts(random);
+        List<BlockStateModelPart> parts = new ArrayList<>();
+        model.collectParts(random, parts);
         
         List<BakedQuad> result = new ArrayList<>();
         
-        for (BlockModelPart part : parts) {
+        for (BlockStateModelPart part : parts) {
             result.addAll(part.getQuads(facing));
             result.addAll(part.getQuads(null));
         }
         
         if (result.isEmpty()) {
-            for (BlockModelPart part : parts) {
+            for (BlockStateModelPart part : parts) {
                 for (Direction direction : Direction.values()) {
                     result.addAll(part.getQuads(direction));
                 }
@@ -150,7 +154,7 @@ public class OverlayRendering {
         }
         
         BufferBuilder buffer = new BufferBuilder(
-            byteBuffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY
+            byteBuffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.ENTITY
         );
         
         for (PendingOverlay overlay : toRender) {
@@ -169,10 +173,16 @@ public class OverlayRendering {
             mesh, client.getMainRenderTarget(),
             RenderSystem.getModelViewMatrix(), null,
             pass -> {
-                pass.bindSampler(
-                    "Sampler0", client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView()
+                AbstractTexture atlas = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+                pass.bindTexture("Sampler0", atlas.getTextureView(), atlas.getSampler());
+                pass.bindTexture(
+                    "Sampler1", client.gameRenderer.overlayTexture().getTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                 );
-                pass.bindSampler("Sampler2", client.gameRenderer.lightTexture().getTextureView());
+                pass.bindTexture(
+                    "Sampler2", client.gameRenderer.lightmap(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                );
             },
             false, false
         );
@@ -201,7 +211,7 @@ public class OverlayRendering {
             return;
         }
         
-        BlockRenderDispatcher blockRenderManager = Minecraft.getInstance().getBlockRenderer();
+        BlockStateModelSet blockRenderManager = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
         
         PoseStack matrixStack = new PoseStack();
         matrixStack.last().pose().set(pendingOverlay.pose());
@@ -213,7 +223,7 @@ public class OverlayRendering {
         
         matrixStack.translate(offset.x, offset.y, offset.z);
         
-        BlockStateModel model = blockRenderManager.getBlockModel(blockState);
+        BlockStateModel model = blockRenderManager.get(blockState);
         
         List<BakedQuad> quads = getQuads(model, blockState, portal.getNormal());
         
@@ -230,16 +240,12 @@ public class OverlayRendering {
             }
             
             for (BakedQuad quad : quads) {
-                SodiumInterface.invoker.markSpriteActive(quad.sprite());
-                buffer.putBulkData(
-                    matrixStack.last(),
-                    quad,
-                    new float[]{1.0F, 1.0F, 1.0F, 1.0F},
-                    1.0f, 1.0f, 1.0f, (float) overlay.opacity(),
-                    new int[]{14680304, 14680304, 14680304, 14680304},//packed light value
-                    OverlayTexture.NO_OVERLAY,
-                    true
-                );
+                SodiumInterface.invoker.markSpriteActive(quad.materialInfo().sprite());
+                QuadInstance instance = new QuadInstance();
+                instance.setColor(ARGB.colorFromFloat((float) overlay.opacity(), 1.0F, 1.0F, 1.0F));
+                instance.setLightCoords(14680304);
+                instance.setOverlayCoords(OverlayTexture.NO_OVERLAY);
+                buffer.putBakedQuad(matrixStack.last(), quad, instance);
             }
             
             matrixStack.popPose();

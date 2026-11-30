@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -18,6 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
+
+import java.util.List;
 
 
 @Mixin(EntityRenderDispatcher.class)
@@ -41,43 +44,25 @@ public class MixinEntityRenderDispatcher {
         }
     }
     
-    // The shadow strength fades with distance, so a projection must measure it from its destination position.
+    // The projected shadow must not be rotated or scaled by the portal transformation of the entity's pose.
     @WrapOperation(
-        method = "render(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;DDDLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/EntityRenderer;)V",
-        at = @At(
-            value = "FIELD",
-            target = "Lnet/minecraft/client/renderer/entity/state/EntityRenderState;distanceToCameraSq:D",
-            opcode = Opcodes.GETFIELD
-        )
-    )
-    private double ip_projectionShadowDistance(EntityRenderState state, Operation<Double> original) {
-        if (CrossPortalEntityRenderer.isRenderingEntityProjection) {
-            Vec3 pos = CrossPortalEntityRenderer.transformForProjection(new Vec3(state.x, state.y, state.z));
-            return ((EntityRenderDispatcher) (Object) this).distanceToSqr(pos.x, pos.y, pos.z);
-        }
-        return original.call(state);
-    }
-    
-    // The vanilla shadow would sample the destination world at the entity's source coordinates.
-    @WrapOperation(
-        method = "render(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;DDDLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/EntityRenderer;)V",
+        method = "submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lnet/minecraft/client/renderer/state/level/CameraRenderState;DDDLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FLnet/minecraft/world/level/LevelReader;F)V"
+            target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitShadow(Lcom/mojang/blaze3d/vertex/PoseStack;FLjava/util/List;)V"
         )
     )
-    private static void ip_renderProjectionShadow(
-        PoseStack poseStack, MultiBufferSource buffer, EntityRenderState state, float weight,
-        LevelReader level, float size, Operation<Void> original
+    private void ip_submitProjectionShadow(
+        SubmitNodeCollector collector, PoseStack poseStack, float radius,
+        List<EntityRenderState.ShadowPiece> pieces, Operation<Void> original
     ) {
         if (CrossPortalEntityRenderer.isRenderingEntityProjection) {
-            // The Iris shadow map has no circle shadows.
-            if (!IrisInterface.invoker.isRenderingShadowMap()) {
-                CrossPortalEntityRenderer.renderProjectionShadow(buffer, weight, RenderStates.getPartialTick(), size);
+            PoseStack shadowPose = CrossPortalEntityRenderer.createProjectionShadowPose();
+            if (shadowPose != null) {
+                original.call(collector, shadowPose, radius, pieces);
+                return;
             }
-            return;
         }
-        original.call(poseStack, buffer, state, weight, level, size);
+        original.call(collector, poseStack, radius, pieces);
     }
-    
 }

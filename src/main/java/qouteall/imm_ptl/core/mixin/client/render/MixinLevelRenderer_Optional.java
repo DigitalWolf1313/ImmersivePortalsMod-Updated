@@ -3,7 +3,7 @@ package qouteall.imm_ptl.core.mixin.client.render;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.world.phys.Vec3;
@@ -34,7 +34,7 @@ public class MixinLevelRenderer_Optional {
     //the camera position is used for translucent sort
     //avoid messing it
     @Redirect(
-        method = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V",
+        method = "cullTerrain(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Z)V",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;setCameraPosition(Lnet/minecraft/world/phys/Vec3;)V"
@@ -50,44 +50,5 @@ public class MixinLevelRenderer_Optional {
             }
         }
         chunkBuilder.setCameraPosition(cameraPosition);
-    }
-    
-    // correct the position of updating ViewArea
-    @Redirect(
-        method = "setupRender",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"),
-        require = 0
-    )
-    private double redirectGetXInSetupRender(LocalPlayer player) {
-        if (WorldRenderInfo.isRendering()) {
-            return WorldRenderInfo.getCameraPos().x;
-        }
-        return player.getX();
-    }
-    
-    // biolerplate
-    @Redirect(
-        method = "setupRender",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"),
-        require = 0
-    )
-    private double redirectGetYInSetupRender(LocalPlayer player) {
-        if (WorldRenderInfo.isRendering()) {
-            return WorldRenderInfo.getCameraPos().y;
-        }
-        return player.getY();
-    }
-    
-    // biolerplate
-    @Redirect(
-        method = "setupRender",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"),
-        require = 0
-    )
-    private double redirectGetZInSetupRender(LocalPlayer player) {
-        if (WorldRenderInfo.isRendering()) {
-            return WorldRenderInfo.getCameraPos().z;
-        }
-        return player.getZ();
     }
 }

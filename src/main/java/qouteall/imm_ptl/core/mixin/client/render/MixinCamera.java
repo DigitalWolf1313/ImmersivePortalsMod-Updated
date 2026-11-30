@@ -1,9 +1,16 @@
 package qouteall.imm_ptl.core.mixin.client.render;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Camera;
+import org.joml.Matrix4f;
+import org.joml.Quaternionfc;
+import qouteall.imm_ptl.core.render.TransformationManager;
+import net.minecraft.client.DeltaTracker;
+import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FogType;
 import qouteall.imm_ptl.core.portal.Portal;
 import net.minecraft.world.phys.Vec3;
@@ -31,7 +38,7 @@ public abstract class MixinCamera implements IECamera {
     @Shadow
     private Vec3 position;
     @Shadow
-    private BlockGetter level;
+    private Level level;
     @Shadow
     private Entity entity;
     @Shadow
@@ -44,33 +51,57 @@ public abstract class MixinCamera implements IECamera {
     @Shadow @Final private Vector3f left;
     @Shadow private float xRot;
     @Shadow private float yRot;
+    @Shadow private float fovModifier;
+    @Shadow private float oldFovModifier;
+    
+    @Override
+    public void ip_copyFovModifiers(Camera camera) {
+        IECamera other = (IECamera) camera;
+        fovModifier = other.ip_getFovModifier();
+        oldFovModifier = other.ip_getOldFovModifier();
+    }
+    
+    @Override
+    public float ip_getFovModifier() {
+        return fovModifier;
+    }
+    
+    @Override
+    public float ip_getOldFovModifier() {
+        return oldFovModifier;
+    }
     
     @Override
     public void ip_copyRotation(Camera camera) {
         rotation.set(camera.rotation());
-        forwards.set(camera.getLookVector());
-        up.set(camera.getUpVector());
-        left.set(camera.getLeftVector());
-        xRot = camera.getXRot();
-        yRot = camera.getYRot();
+        forwards.set(camera.forwardVector());
+        up.set(camera.upVector());
+        left.set(camera.leftVector());
+        xRot = camera.xRot();
+        yRot = camera.yRot();
     }
     
     @Shadow
     protected abstract void setPosition(Vec3 vec3d_1);
     
     @Shadow
-    public abstract Entity getEntity();
+    public abstract Entity entity();
     
     @Inject(
-        method = "Lnet/minecraft/client/Camera;setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
-        at = @At("RETURN")
+        method = "update",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/Camera;alignWithEntity(F)V",
+            shift = At.Shift.AFTER
+        )
     )
-    private void onUpdateFinished(
-        BlockGetter area, Entity focusedEntity, boolean thirdPerson,
-        boolean inverseView, float partialTick, CallbackInfo ci
-    ) {
-        Camera this_ = (Camera) (Object) this;
-        WorldRenderInfo.adjustCameraPos(this_);
+    private void onAlignedWithEntity(DeltaTracker deltaTracker, CallbackInfo ci) {
+        if (WorldRenderInfo.isRendering()) {
+            Camera this_ = (Camera) (Object) this;
+            WorldRenderInfo.adjustCameraPos(this_);
+            // Other camera mods can change the orientation, so the outer orientation is copied.
+            ip_copyRotation(RenderStates.originalCamera);
+        }
     }
     
     // Sample fluid at the portal destination instead of the camera's current position.
@@ -107,7 +138,7 @@ public abstract class MixinCamera implements IECamera {
         this.setPosition(savedState.position());
     }
     
-    private record CameraFluidSampleState(BlockGetter level, Vec3 position) {}
+    private record CameraFluidSampleState(Level level, Vec3 position) {}
     
 //    @Inject(method = "getMaxZoom", at = @At("HEAD"), cancellable = true)
 //    private void onGetMaxZoomHead(float f, CallbackInfoReturnable<Float> cir) {
@@ -161,5 +192,21 @@ public abstract class MixinCamera implements IECamera {
     @Override
     public void portal_setFocusedEntity(Entity arg) {
         entity = arg;
+    }
+    
+    // The cached view rotation feeds the culling frustum, the chunk draws and the level render state.
+    // Transforming it where it is built keeps all of them consistent.
+    @WrapOperation(
+        method = "getViewRotationMatrix",
+        at = @At(
+            value = "INVOKE",
+            target = "Lorg/joml/Matrix4f;rotation(Lorg/joml/Quaternionfc;)Lorg/joml/Matrix4f;",
+            remap = false
+        )
+    )
+    private Matrix4f ip_transformViewRotation(Matrix4f instance, Quaternionfc quat, Operation<Matrix4f> original) {
+        original.call(instance, quat);
+        instance.set(TransformationManager.processTransformation((Camera) (Object) this, instance));
+        return instance;
     }
 }

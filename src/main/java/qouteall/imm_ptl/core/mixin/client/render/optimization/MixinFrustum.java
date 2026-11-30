@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.mixin.client.render.optimization;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -100,7 +101,7 @@ public class MixinFrustum implements IEFrustum {
         at = @At("RETURN")
     )
     private void onCalculateFrustumReturn(
-        Matrix4f matrix4f, Matrix4f matrix4f2, CallbackInfo ci
+        Matrix4fc matrix4f, Matrix4f matrix4f2, CallbackInfo ci
     ) {
         viewVector.normalize();
     }

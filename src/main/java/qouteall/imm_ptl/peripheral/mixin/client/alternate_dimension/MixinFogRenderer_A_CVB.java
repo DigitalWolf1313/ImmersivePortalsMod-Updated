@@ -14,23 +14,23 @@ import qouteall.imm_ptl.peripheral.alternate_dimension.AlternateDimensions;
 public class MixinFogRenderer_A_CVB {
     //avoid alternate dimension dark when seeing from overworld
     @Redirect(
-        method = "computeFogColor(Lnet/minecraft/client/Camera;FLnet/minecraft/client/multiplayer/ClientLevel;IFZ)Lorg/joml/Vector4f;",
+        method = "computeFogColor",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/Camera;getPosition()Lnet/minecraft/world/phys/Vec3;"
+            target = "Lnet/minecraft/client/Camera;position()Lnet/minecraft/world/phys/Vec3;"
         )
     )
     private Vec3 redirectCameraGetPos(Camera camera) {
         ClientLevel world = Minecraft.getInstance().level;
         if (world != null && AlternateDimensions.isAlternateDimension(world)) {
             return new Vec3(
-                camera.getPosition().x,
-                Math.max(32.0, camera.getPosition().y),
-                camera.getPosition().z
+                camera.position().x,
+                Math.max(32.0, camera.position().y),
+                camera.position().z
             );
         }
         else {
-            return camera.getPosition();
+            return camera.position();
         }
     }
 }

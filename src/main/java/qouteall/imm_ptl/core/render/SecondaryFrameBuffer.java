@@ -38,8 +38,8 @@ public class SecondaryFrameBuffer {
     
     public void prepare() {
         RenderTarget mainFrameBuffer = Minecraft.getInstance().getMainRenderTarget();
-        int width = mainFrameBuffer.viewWidth;
-        int height = mainFrameBuffer.viewHeight;
+        int width = mainFrameBuffer.width;
+        int height = mainFrameBuffer.height;
         prepare(width, height);
     }
     

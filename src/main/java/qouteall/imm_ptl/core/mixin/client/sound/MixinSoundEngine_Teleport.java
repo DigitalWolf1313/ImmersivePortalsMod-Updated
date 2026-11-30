@@ -96,9 +96,9 @@ public class MixinSoundEngine_Teleport implements IESoundEngine {
         }
         
         ListenerTransform cameraTransform = new ListenerTransform(
-            camera.getPosition(),
-            new Vec3(camera.getLookVector()),
-            new Vec3(camera.getUpVector())
+            camera.position(),
+            new Vec3(camera.forwardVector()),
+            new Vec3(camera.upVector())
         );
         
         if (CrossPortalSound.onCameraListenerUpdate(cameraTransform)) {

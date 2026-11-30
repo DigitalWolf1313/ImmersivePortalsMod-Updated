@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.peripheral.dim_stack;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -45,7 +45,7 @@ public class SelectDimensionScreen extends Screen {
         Consumer<DimEntryWidget> callback = w -> dimListWidget.setSelected(w);
         
         for (ResourceKey<Level> dim : dimensionList) {
-            dimListWidget.children().add(new DimEntryWidget(dim, dimListWidget, callback, new DimStackEntry(dim)));
+            dimListWidget.ip_insert(dimListWidget.children().size(), new DimEntryWidget(dim, dimListWidget, callback, new DimStackEntry(dim)));
         }
     
         confirmButton = (Button) addRenderableWidget(Button
@@ -72,12 +72,12 @@ public class SelectDimensionScreen extends Screen {
     }
     
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         
-        dimListWidget.render(guiGraphics, mouseX, mouseY, delta);
+        dimListWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         
-        guiGraphics.drawCenteredString(
+        guiGraphics.centeredText(
             this.font, this.title.getString(), this.width / 2, 10, -1
         );
     }

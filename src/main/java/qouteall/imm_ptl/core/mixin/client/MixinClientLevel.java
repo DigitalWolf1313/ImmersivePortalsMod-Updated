@@ -149,7 +149,7 @@ public abstract class MixinClientLevel implements IEClientWorld {
     @Inject(method = "Lnet/minecraft/client/multiplayer/ClientLevel;toString()Ljava/lang/String;", at = @At("HEAD"), cancellable = true)
     private void onToString(CallbackInfoReturnable<String> cir) {
         ClientLevel this_ = (ClientLevel) (Object) this;
-        cir.setReturnValue("ClientWorld " + this_.dimension().location());
+        cir.setReturnValue("ClientWorld " + this_.dimension().identifier());
     }
     
     @Inject(
@@ -189,49 +189,5 @@ public abstract class MixinClientLevel implements IEClientWorld {
     @Override
     public void ip_setTickRateManager(TickRateManager cond) {
         tickRateManager = cond;
-    }
-    
-    // The sky color samples biomes in a 6x6x6 grid, which is costly.
-    // Fog, shader uniforms and sky rendering ask for the same value in one view, so the last result is reused.
-    @Unique
-    private Vec3 ip_skyColorPos;
-    @Unique
-    private float ip_skyColorPartialTick;
-    @Unique
-    private long ip_skyColorGameTime;
-    @Unique
-    private long ip_skyColorDayTime;
-    @Unique
-    private int ip_skyColorFlashTime;
-    @Unique
-    private Integer ip_skyColorResult;
-    
-    @Inject(method = "getSkyColor", at = @At("HEAD"), cancellable = true)
-    private void ip_onGetSkyColorHead(Vec3 pos, float partialTick, CallbackInfoReturnable<Integer> cir) {
-        Integer cached = ip_skyColorResult;
-        if (cached == null) {
-            return;
-        }
-        
-        ClientLevel self = (ClientLevel) (Object) this;
-        if (ip_skyColorPartialTick == partialTick &&
-            ip_skyColorGameTime == self.getGameTime() &&
-            ip_skyColorDayTime == self.getDayTime() &&
-            ip_skyColorFlashTime == self.getSkyFlashTime() &&
-            pos.equals(ip_skyColorPos)
-        ) {
-            cir.setReturnValue(cached);
-        }
-    }
-    
-    @Inject(method = "getSkyColor", at = @At("RETURN"))
-    private void ip_onGetSkyColorReturn(Vec3 pos, float partialTick, CallbackInfoReturnable<Integer> cir) {
-        ClientLevel self = (ClientLevel) (Object) this;
-        ip_skyColorPos = pos;
-        ip_skyColorPartialTick = partialTick;
-        ip_skyColorGameTime = self.getGameTime();
-        ip_skyColorDayTime = self.getDayTime();
-        ip_skyColorFlashTime = self.getSkyFlashTime();
-        ip_skyColorResult = cir.getReturnValue();
     }
 }

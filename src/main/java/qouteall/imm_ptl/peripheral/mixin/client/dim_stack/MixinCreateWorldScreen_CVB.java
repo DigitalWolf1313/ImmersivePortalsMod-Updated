@@ -58,7 +58,7 @@ public abstract class MixinCreateWorldScreen_CVB extends Screen implements IECre
         at = @At("RETURN")
     )
     private void onInitEnd(
-        Minecraft minecraft, Screen screen, WorldCreationContext worldCreationContext,
+        Minecraft minecraft, Runnable onClose, WorldCreationContext worldCreationContext,
         Optional<ResourceKey<WorldPreset>> optional, OptionalLong optionalLong,
         CreateWorldCallback createWorldCallback, CallbackInfo ci
     ) {
@@ -100,12 +100,12 @@ public abstract class MixinCreateWorldScreen_CVB extends Screen implements IECre
             
             // add vanilla dimensions
             for (var entry : selectedDimensions.dimensions().entrySet()) {
-                result.add(Helper.dimIdToKey(entry.getKey().location()));
+                result.add(Helper.dimIdToKey(entry.getKey().identifier()));
             }
             
             // add datapack dimensions
             for (var entry : settings.datapackDimensions().entrySet()) {
-                result.add(Helper.dimIdToKey(entry.getKey().location()));
+                result.add(Helper.dimIdToKey(entry.getKey().identifier()));
             }
             
             // add other dimensions via the event
