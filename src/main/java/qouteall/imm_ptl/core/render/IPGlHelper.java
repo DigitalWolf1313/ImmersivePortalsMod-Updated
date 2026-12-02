@@ -4,9 +4,11 @@ import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.opengl.GlDevice;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.opengl.GlTextureView;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
@@ -20,12 +22,13 @@ import java.util.Objects;
 public class IPGlHelper {
     /**
      * Returns the framebuffer object that has the target's color and depth textures attached.
-     * The framebuffer is owned by the color texture and is deleted together with it.
+     * It is the one that a vanilla render pass into the target binds, so binding it after such a pass is free.
+     * The framebuffer is owned by the color texture view and is deleted together with it.
      */
     public static int getFbo(RenderTarget target) {
-        GpuTexture color = Objects.requireNonNull(target.getColorTexture(), "no color texture");
+        GpuTextureView color = Objects.requireNonNull(target.getColorTextureView(), "no color texture");
         GlDevice device = (GlDevice) RenderSystem.getDevice().backend;
-        return ((GlTexture) color).getFbo(device.directStateAccess(), target.getDepthTexture());
+        return ((GlTextureView) color).getFbo(device.directStateAccess(), target.getDepthTexture());
     }
     
     public static int getColorTextureId(RenderTarget target) {

@@ -125,6 +125,7 @@
     "client.render.MixinRenderSection",
     "client.render.MixinGlCommandEncoder_Clipping",
     "client.render.MixinCloudRenderer_Buffers",
+    "client.render.MixinGlStateManager_PortalDraw",
     "client.render.MixinLevelRenderer_Fog",
     "client.render.MixinSkyRenderer",
     "client.render.MixinSubmitNodeStorage",

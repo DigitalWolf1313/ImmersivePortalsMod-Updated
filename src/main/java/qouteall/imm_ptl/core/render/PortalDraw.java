@@ -27,6 +27,12 @@ public class PortalDraw {
     private static boolean depthAlways = false;
     
     /**
+     * Makes the next framebuffer unbind be skipped.
+     * It is set while a draw pass is ending, because the caller rebinds a framebuffer right afterwards.
+     */
+    public static boolean suppressUnbind = false;
+    
+    /**
      * Called by the command encoder mixin after the pipeline state of a draw has been applied.
      * Pipelines have no depth function that always passes, so it is forced here.
      */
@@ -39,7 +45,7 @@ public class PortalDraw {
     /**
      * Draws the mesh into the target.
      * The mesh is closed afterwards.
-     * The render pass unbinds the framebuffer when it ends, so this rebinds the target for the raw GL code that follows.
+     * The target stays bound after the render pass for the raw GL code that follows.
      * The stencil state, depth range and cull face mode are not part of a pipeline, so they stay as the raw GL code set them.
      *
      * @param projection  the projection uniform, or null to use the currently bound one
@@ -111,12 +117,14 @@ public class PortalDraw {
                 pass.setVertexBuffer(0, vertexBuffer);
                 pass.setIndexBuffer(indexBuffer, indexType);
                 pass.drawIndexed(0, 0, meshData.drawState().indexCount(), 1);
+                suppressUnbind = true;
             }
         }
         finally {
             if (depthAlways) {
                 GlStateManager._depthFunc(GL11.GL_LEQUAL);
             }
+            suppressUnbind = false;
             PortalDraw.depthAlways = false;
             FrontClipping.forceApplyClipping = oldForce;
             restoreFramebuffer.run();

@@ -3,6 +3,8 @@ package qouteall.imm_ptl.core.mixin.client.render.optimization;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -11,12 +13,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.IPGlobal;
-import qouteall.imm_ptl.core.render.IPCloudViewStates;
-import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
+import qouteall.imm_ptl.core.render.IPCloudMeshPool;
 
 /**
- * Avoids rebuilding the cloud mesh every time the rendered view switches.
- * Each portal view swaps its own mesh state into the renderer while it renders, see {@link IPCloudViewStates}.
+ * Builds each cloud mesh once and shares it between all views that need it, see {@link IPCloudMeshPool}.
+ * The pool lookup runs before the vanilla rebuild check and marks the mesh as already built on a hit.
+ * The cell computation must stay identical to the one in {@link CloudRenderer#render}.
  */
 @Mixin(CloudRenderer.class)
 public abstract class MixinLevelRenderer_Clouds {
@@ -48,73 +50,110 @@ public abstract class MixinLevelRenderer_Clouds {
     private MappableRingBuffer utb;
     
     @Unique
-    private IPCloudViewStates.@Nullable State ip_swappedState = null;
+    private IPCloudMeshPool.@Nullable Key ip_pendingKey = null;
     
     @Inject(method = "render", at = @At("HEAD"))
-    private void ip_swapInViewState(CallbackInfo ci) {
-        ip_swappedState = null;
+    private void ip_lookUpPool(
+        int color, CloudStatus cloudStatus, float bottomY, int range,
+        Vec3 cameraPosition, long gameTime, float partialTicks, CallbackInfo ci
+    ) {
+        ip_pendingKey = null;
         
-        if (!IPGlobal.cloudOptimization || !WorldRenderInfo.isRendering()) {
+        if (!IPGlobal.cloudOptimization) {
+            ip_releasePool();
             return;
         }
         
-        IPCloudViewStates.State state = IPCloudViewStates.get(WorldRenderInfo.getRenderingDescription());
-        
-        if (state.texture != this.texture) {
-            state.texture = this.texture;
-            state.needsRebuild = true;
+        CloudRenderer.TextureData texture = this.texture;
+        if (texture == null) {
+            return;
         }
         
-        ip_swap(state);
-        ip_swappedState = state;
+        if (IPCloudMeshPool.texture != texture) {
+            ip_releasePool();
+            IPCloudMeshPool.texture = texture;
+        }
+        
+        if (this.utb != null && !IPCloudMeshPool.owns(this.utb)) {
+            this.utb.close();
+            this.utb = null;
+        }
+        
+        int radiusCells = Mth.ceil(range * 16 / 12.0F);
+        
+        float relativeBottomY = (float) (bottomY - cameraPosition.y);
+        float relativeTopY = relativeBottomY + 4.0F;
+        CloudRenderer.RelativeCameraPos relativeCameraPos;
+        if (relativeTopY < 0.0F) {
+            relativeCameraPos = CloudRenderer.RelativeCameraPos.ABOVE_CLOUDS;
+        }
+        else if (relativeBottomY > 0.0F) {
+            relativeCameraPos = CloudRenderer.RelativeCameraPos.BELOW_CLOUDS;
+        }
+        else {
+            relativeCameraPos = CloudRenderer.RelativeCameraPos.INSIDE_CLOUDS;
+        }
+        
+        float cloudOffset = (float) (gameTime % (texture.width() * 400L)) + partialTicks;
+        double cloudX = cameraPosition.x + cloudOffset * 0.030000001F;
+        double cloudZ = cameraPosition.z + 3.96F;
+        double textureWidthBlocks = texture.width() * 12.0;
+        double textureHeightBlocks = texture.height() * 12.0;
+        cloudX -= Mth.floor(cloudX / textureWidthBlocks) * textureWidthBlocks;
+        cloudZ -= Mth.floor(cloudZ / textureHeightBlocks) * textureHeightBlocks;
+        int cellX = Mth.floor(cloudX / 12.0);
+        int cellZ = Mth.floor(cloudZ / 12.0);
+        
+        IPCloudMeshPool.Key key = new IPCloudMeshPool.Key(
+            relativeCameraPos, cloudStatus, cellX, cellZ, radiusCells
+        );
+        
+        IPCloudMeshPool.Entry entry = IPCloudMeshPool.get(key);
+        
+        if (entry != null) {
+            this.utb = entry.utb();
+            this.quadCount = entry.quadCount();
+            this.needsRebuild = false;
+            this.prevCellX = cellX;
+            this.prevCellZ = cellZ;
+            this.prevRelativeCameraPos = relativeCameraPos;
+            this.prevCloudStatus = cloudStatus;
+            return;
+        }
+        
+        // Vanilla allocates a new buffer for this mesh, so the pooled buffers stay untouched.
+        this.utb = null;
+        this.needsRebuild = true;
+        ip_pendingKey = key;
     }
     
     @Inject(method = "render", at = @At("RETURN"))
-    private void ip_swapOutViewState(CallbackInfo ci) {
-        if (ip_swappedState != null) {
-            ip_swap(ip_swappedState);
-            ip_swappedState = null;
+    private void ip_storeBuiltMesh(CallbackInfo ci) {
+        IPCloudMeshPool.Key key = ip_pendingKey;
+        ip_pendingKey = null;
+        
+        if (key != null && this.utb != null) {
+            IPCloudMeshPool.put(key, this.utb, this.quadCount);
         }
     }
     
     @Inject(method = "markForRebuild", at = @At("HEAD"))
     private void ip_onMarkForRebuild(CallbackInfo ci) {
-        IPCloudViewStates.markAllForRebuild();
+        ip_releasePool();
     }
     
     @Inject(method = "close", at = @At("HEAD"))
     private void ip_onClose(CallbackInfo ci) {
-        IPCloudViewStates.cleanup();
+        ip_releasePool();
     }
     
+    // Closes all pooled buffers and drops the renderer's reference when it is one of them.
     @Unique
-    private void ip_swap(IPCloudViewStates.State state) {
-        boolean tmpNeedsRebuild = this.needsRebuild;
-        this.needsRebuild = state.needsRebuild;
-        state.needsRebuild = tmpNeedsRebuild;
-        
-        int tmpCellX = this.prevCellX;
-        this.prevCellX = state.prevCellX;
-        state.prevCellX = tmpCellX;
-        
-        int tmpCellZ = this.prevCellZ;
-        this.prevCellZ = state.prevCellZ;
-        state.prevCellZ = tmpCellZ;
-        
-        CloudRenderer.RelativeCameraPos tmpRelativePos = this.prevRelativeCameraPos;
-        this.prevRelativeCameraPos = state.prevRelativeCameraPos;
-        state.prevRelativeCameraPos = tmpRelativePos;
-        
-        CloudStatus tmpType = this.prevCloudStatus;
-        this.prevCloudStatus = state.prevType;
-        state.prevType = tmpType;
-        
-        int tmpQuadCount = this.quadCount;
-        this.quadCount = state.quadCount;
-        state.quadCount = tmpQuadCount;
-        
-        MappableRingBuffer tmpUtb = this.utb;
-        this.utb = state.utb;
-        state.utb = tmpUtb;
+    private void ip_releasePool() {
+        boolean pooled = this.utb != null && IPCloudMeshPool.owns(this.utb);
+        IPCloudMeshPool.clear();
+        if (pooled) {
+            this.utb = null;
+        }
     }
 }
