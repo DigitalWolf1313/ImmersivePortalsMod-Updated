@@ -50,6 +50,11 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return cardinalCompLoaded;
         }
         
+        if (mixinClassName.contains("Voxy")) {
+            boolean voxyLoaded = fabricLoader.isModLoaded("voxy");
+            return voxyLoaded;
+        }
+        
         if (mixinClassName.contains("EntityModelFeatures")) {
             return fabricLoader.isModLoaded("entity_model_features");
         }

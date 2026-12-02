@@ -150,10 +150,10 @@ public abstract class MixinMinecraft implements IEMinecraftClient {
     }
     
     @Inject(
-        method = "Lnet/minecraft/client/Minecraft;updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V",
+        method = "Lnet/minecraft/client/Minecraft;updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;Z)V",
         at = @At("HEAD")
     )
-    private void onSetWorld(ClientLevel clientLevel, CallbackInfo ci) {
+    private void onSetWorld(ClientLevel clientLevel, boolean stopSound, CallbackInfo ci) {
         if (ClientWorldLoader.getIsInitialized()) {
             LOGGER.info("Client cleanup");
             IPCGlobal.CLIENT_CLEANUP_EVENT.invoker().run();

@@ -4,6 +4,13 @@
   "compatibilityLevel": "JAVA_17",
   "plugin": "qouteall.imm_ptl.core.compat.IPCompatMixinPlugin",
   "mixins": [
+    "voxy.MixinVoxyRenderDistanceTracker",
+    "voxy.MixinVoxyViewportSelector",
+    "voxy.MixinVoxyAbstractRenderPipeline",
+    "voxy.MixinVoxyRenderSystem",
+    "voxy.MixinVoxyShaderPipeline",
+    "voxy.MixinVoxyPipelineFactory",
+    "voxy.MixinVoxySamplers",
     "cardinal_comp.MixinCardinalCompComponentKey",
     "flywheel.MixinFlywheelCrumblingRenderer",
     "flywheel.MixinFlywheelProgramCompiler",

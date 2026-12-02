@@ -56,10 +56,6 @@ public class PortalRendering {
     //0 for rendering outer world
     //1 for rendering world inside portal
     //2 for rendering world inside the portal inside portal
-    public static List<Portal> getPortalPath() {
-        return List.copyOf(portalLayers);
-    }
-    
     public static int getPortalLayer() {
         return portalLayers.size();
     }
@@ -85,6 +81,16 @@ public class PortalRendering {
      */
     public static @NotNull Portal getRenderingPortal() {
         return portalLayers.peek();
+    }
+    
+    /**
+     * Gets the current portal rendering path.
+     * The list is ordered from the outermost portal to the innermost portal.
+     *
+     * @return an immutable snapshot of the portals currently being rendered
+     */
+    public static List<Portal> getPortalPath() {
+        return List.copyOf(portalLayers);
     }
     
     public static void onBeginPortalWorldRendering() {
