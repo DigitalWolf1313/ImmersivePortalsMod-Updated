@@ -119,6 +119,7 @@
     "client.render.MixinLevelRenderer_BeforeIris",
     "client.render.MixinLevelRenderer_ForceMainThreadRebuild",
     "client.render.MixinLevelRenderer_Optional",
+    "client.render.MixinLevelRenderer_VanillaUpload",
     "client.render.MixinMinecraft_Render",
     "client.render.MixinMultiBufferSourceBufferSource",
     "client.render.MixinRenderSection",

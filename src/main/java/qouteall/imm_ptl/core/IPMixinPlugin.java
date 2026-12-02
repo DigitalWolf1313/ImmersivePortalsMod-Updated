@@ -26,6 +26,11 @@ public class IPMixinPlugin implements IMixinConfigPlugin {
                 return false;
             }
         }
+        if (mixinClassName.endsWith("MixinLevelRenderer_VanillaUpload")
+            && FabricLoader.getInstance().isModLoaded("sodium")
+        ) {
+            return false;
+        }
         return true;
     }
     

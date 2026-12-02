@@ -37,7 +37,6 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
-import qouteall.imm_ptl.core.render.SectionUploadGuard;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
@@ -292,23 +291,6 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
             FrontClipping.isRenderingParticles = false;
             FrontClipping.disableClipping();
         }
-    }
-    
-    // Uploading staged meshes frees and reallocates uber buffer regions that the outer view's draw lists still use.
-    // A portal view sharing this renderer with an outer view leaves the upload to the outer view's next frame.
-    @WrapOperation(
-        method = "prepareChunkRenders",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;uploadGlobalGeomBuffersToGPU()V"
-        ),
-        require = 0
-    )
-    private void ip_skipUploadInSharedRendererView(SectionRenderDispatcher instance, Operation<Void> original) {
-        if (SectionUploadGuard.isUploadBlocked((LevelRenderer) (Object) this)) {
-            return;
-        }
-        original.call(instance);
     }
     
     // A same-dimension portal view shares this renderer and its section meshes with the outer view.
