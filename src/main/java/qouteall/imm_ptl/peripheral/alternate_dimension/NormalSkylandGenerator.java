@@ -130,12 +130,12 @@ public class NormalSkylandGenerator extends NoiseBasedChunkGenerator {
             intrinsicSkylandNGS.noiseSettings(),
             intrinsicSkylandNGS.defaultBlock(),
             intrinsicSkylandNGS.defaultFluid(),
-            IENoiseRouterData.ip_noNewCaves(
-                densityFunctionHolderGetter,
-                noiseParametersHolderGetter,
-                IENoiseRouterData.ip_slideEndLike(IENoiseRouterData.ip_getFunction(
-                    densityFunctionHolderGetter, IENoiseRouterData.get_BASE_3D_NOISE_END()
-                ), 0, 128)
+            IENoiseRouterData.ip_simpleRouter(
+                IENoiseRouterData.ip_postProcess(
+                    IENoiseRouterData.ip_slideEndLike(IENoiseRouterData.ip_getFunction(
+                        densityFunctionHolderGetter, IENoiseRouterData.get_BASE_3D_NOISE_END()
+                    ), 0, 128)
+                )
             ),
             intrinsicSkylandNGS.surfaceRule(),
             intrinsicSkylandNGS.spawnTarget(),
