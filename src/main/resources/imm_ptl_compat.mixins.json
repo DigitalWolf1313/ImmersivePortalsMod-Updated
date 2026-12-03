@@ -46,6 +46,8 @@
     "sodium.MixinSodiumWorldRenderer"
   ],
   "client": [
+    "punchymods.MixinPunchyMovement",
+    "punchymods.MixinPunchyPendulum",
     "emf.MixinEntityModelFeaturesLODHandler",
     "distanthorizons.MixinDistantHorizonsActualLevel",
     "distanthorizons.MixinDistantHorizonsLightmapLevel",

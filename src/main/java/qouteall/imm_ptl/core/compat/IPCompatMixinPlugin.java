@@ -59,6 +59,10 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return fabricLoader.isModLoaded("entity_model_features");
         }
         
+        if (mixinClassName.contains("Punchy")) {
+            return fabricLoader.isModLoaded("punchy");
+        }
+        
         if (mixinClassName.contains("DistantHorizons")) {
             return fabricLoader.isModLoaded("distanthorizons");
         }
