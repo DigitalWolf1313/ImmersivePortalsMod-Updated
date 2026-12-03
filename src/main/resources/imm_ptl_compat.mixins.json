@@ -50,7 +50,9 @@
     "distanthorizons.MixinDistantHorizonsActualLevel",
     "distanthorizons.MixinDistantHorizonsLightmapLevel",
     "distanthorizons.MixinDistantHorizonsBeforeRenderEvent",
-    "distanthorizons.MixinDistantHorizonsVanillaFog"
+    "distanthorizons.MixinDistantHorizonsVanillaFog",
+    "distanthorizons.MixinDistantHorizonsCopyShader",
+    "distanthorizons.MixinDistantHorizonsBlazeCopyRenderer"
   ],
   "injectors": {
     "defaultRequire": 1

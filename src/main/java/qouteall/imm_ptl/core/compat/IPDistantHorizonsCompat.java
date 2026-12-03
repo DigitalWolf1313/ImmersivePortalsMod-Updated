@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.compat;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.config.EDhApiMcRenderingFadeMode;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfig;
+import com.seibel.distanthorizons.common.render.blaze.BlazeDhRenderApiDefinition;
 import com.seibel.distanthorizons.common.render.openGl.GlDhMetaRenderer;
 import com.seibel.distanthorizons.common.wrappers.world.ClientLevelWrapper;
 import com.seibel.distanthorizons.core.config.Config;
@@ -10,8 +11,11 @@ import com.seibel.distanthorizons.core.level.ClientLevelModule;
 import com.seibel.distanthorizons.core.level.DhClientLevel;
 import com.seibel.distanthorizons.core.level.DhClientServerLevel;
 import com.seibel.distanthorizons.core.level.IDhLevel;
+import com.seibel.distanthorizons.core.dependencyInjection.SingletonInjector;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
+import com.seibel.distanthorizons.core.wrapperInterfaces.render.AbstractDhRenderApiDefinition;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
+import com.mojang.blaze3d.opengl.GlTexture;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,7 +26,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
+
+import qouteall.imm_ptl.core.compat.distanthorizons_compatibility.IPDistantHorizonsBlazeBackup;
+import qouteall.imm_ptl.core.compat.distanthorizons_compatibility.IPDistantHorizonsGlBackup;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
+import qouteall.imm_ptl.core.render.StencilTargetHelper;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.q_misc_util.Helper;
@@ -63,15 +71,12 @@ public class IPDistantHorizonsCompat {
         long lastTickNanos;
     }
     
-    private static int backupFramebuffer = -1;
-    private static int colorRenderbuffer = -1;
-    private static int depthRenderbuffer = -1;
-    private static int backupWidth = 0;
-    private static int backupHeight = 0;
-    
     // The frame whose fade input the backup holds.
     private static int backupFrameIndex = -1;
     private static boolean hasBackup = false;
+    private static boolean backupUsesBlaze = false;
+    // 0 means not known yet, 1 means Blaze3D backend, 2 means OpenGL backend.
+    private static int blazeBackendState = 0;
     private static boolean failed = false;
     private static boolean loggedFirstUse = false;
     
@@ -199,29 +204,50 @@ public class IPDistantHorizonsCompat {
             return;
         }
         
-        int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
-        if (dhFramebuffer <= 0) {
-            return;
-        }
+        boolean useBlaze = isBlazeBackend();
         
         var mainTarget = Minecraft.getInstance().getMainRenderTarget();
         int width = mainTarget.width;
         int height = mainTarget.height;
         
-        runPreservingGlState(() -> {
-            ensureBackupBuffers(width, height);
-            blit(dhFramebuffer, backupFramebuffer, width, height);
-        });
+        if (useBlaze) {
+            runPreservingGlState(IPDistantHorizonsBlazeBackup::save);
+            if (!IPDistantHorizonsBlazeBackup.hasContent) {
+                return;
+            }
+        }
+        else {
+            runPreservingGlState(() -> IPDistantHorizonsGlBackup.save(width, height));
+            if (!IPDistantHorizonsGlBackup.hasContent) {
+                return;
+            }
+        }
         
         if (!failed) {
             hasBackup = true;
+            backupUsesBlaze = useBlaze;
             backupFrameIndex = RenderStates.frameIndex;
             
             if (!loggedFirstUse) {
                 loggedFirstUse = true;
-                Helper.LOGGER.info("Distant Horizons fade input backup is active ({}x{})", width, height);
+                Helper.LOGGER.info(
+                    "Distant Horizons fade input backup is active ({}x{}, {} backend)",
+                    width, height, useBlaze ? "Blaze3D" : "OpenGL"
+                );
             }
         }
+    }
+    
+    private static boolean isBlazeBackend() {
+        if (blazeBackendState == 0) {
+            AbstractDhRenderApiDefinition definition =
+                SingletonInjector.INSTANCE.get(AbstractDhRenderApiDefinition.class);
+            if (definition == null) {
+                return false;
+            }
+            blazeBackendState = definition instanceof BlazeDhRenderApiDefinition ? 1 : 2;
+        }
+        return blazeBackendState == 1;
     }
     
     private static void restore() {
@@ -230,12 +256,12 @@ public class IPDistantHorizonsCompat {
         }
         hasBackup = false;
         
-        int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
-        if (dhFramebuffer <= 0) {
-            return;
+        if (backupUsesBlaze) {
+            runPreservingGlState(IPDistantHorizonsBlazeBackup::restore);
         }
-        
-        runPreservingGlState(() -> blit(backupFramebuffer, dhFramebuffer, backupWidth, backupHeight));
+        else {
+            runPreservingGlState(IPDistantHorizonsGlBackup::restore);
+        }
     }
     
     private static boolean isFadeInputNeeded() {
@@ -260,55 +286,103 @@ public class IPDistantHorizonsCompat {
         return !IrisInterface.invoker.isShaders();
     }
     
-    private static void ensureBackupBuffers(int width, int height) {
-        if (backupFramebuffer == -1) {
-            backupFramebuffer = GL30.glGenFramebuffers();
-            colorRenderbuffer = GL30.glGenRenderbuffers();
-            depthRenderbuffer = GL30.glGenRenderbuffers();
-            backupWidth = 0;
-            backupHeight = 0;
-        }
+    private static boolean copyStencilAttached = false;
+    private static boolean copyStencilFailed = false;
+    private static boolean loggedFirstCopyStencil = false;
+    
+    /**
+     * Must be called right before Distant Horizons copies its LODs into Minecraft's color texture.
+     * The copy draws through Distant Horizons' own framebuffer, whose depth texture has no stencil bits.
+     * Without a stencil attachment the stencil test passes everywhere,
+     * so a portal view's LODs would cover the whole screen instead of only the portal area.
+     * This attaches Minecraft's depth-stencil texture so the stencil state of the portal renderer takes effect.
+     */
+    public static void beforeLodCopy() {
+        copyStencilAttached = false;
         
-        if (backupWidth == width && backupHeight == height) {
+        if (copyStencilFailed || !GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
             return;
         }
         
-        GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, colorRenderbuffer);
-        GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL11.GL_RGBA8, width, height);
-        GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRenderbuffer);
-        GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT32F, width, height);
-        
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, backupFramebuffer);
-        GL30.glFramebufferRenderbuffer(
-            GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL30.GL_RENDERBUFFER, colorRenderbuffer
-        );
-        GL30.glFramebufferRenderbuffer(
-            GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRenderbuffer
-        );
-        
-        int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
-        if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
-            throw new IllegalStateException("Backup framebuffer is incomplete: " + status);
+        // A shader pack makes Distant Horizons draw through its own framebuffer override.
+        if (IrisInterface.invoker.isShaders()) {
+            return;
         }
         
-        backupWidth = width;
-        backupHeight = height;
+        int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
+        if (dhFramebuffer <= 0) {
+            return;
+        }
         
-        // The old contents are gone after reallocating the storage.
-        backupFrameIndex = -1;
+        if (!(Minecraft.getInstance().getMainRenderTarget().getDepthTexture() instanceof GlTexture depthTexture)) {
+            return;
+        }
+        int depthTextureId = depthTexture.glId();
+        if (!StencilTargetHelper.isDepthStencilTexture(depthTextureId)) {
+            return;
+        }
+        
+        int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, dhFramebuffer);
+            GL30.glFramebufferTexture2D(
+                GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTextureId, 0
+            );
+            copyStencilAttached = true;
+            
+            if (!loggedFirstCopyStencil) {
+                loggedFirstCopyStencil = true;
+                Helper.LOGGER.info("Distant Horizons LOD copy now respects the portal stencil");
+            }
+        }
+        catch (Throwable e) {
+            copyStencilFailed = true;
+            Helper.LOGGER.error("Attaching the stencil to the Distant Horizons LOD copy failed and is disabled", e);
+        }
+        finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);
+        }
     }
     
-    private static void blit(int readFramebuffer, int drawFramebuffer, int width, int height) {
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    /**
+     * Must be called right after Distant Horizons has copied its LODs into Minecraft's color texture.
+     * Gives Distant Horizons' framebuffer its own depth texture back.
+     */
+    public static void afterLodCopy() {
+        if (!copyStencilAttached) {
+            return;
+        }
+        copyStencilAttached = false;
         
-        GL30.glBlitFramebuffer(
-            0, 0, width, height,
-            0, 0, width, height,
-            GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT,
-            GL11.GL_NEAREST
-        );
+        int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
+        int dhDepthTextureId = GlDhMetaRenderer.INSTANCE.getActiveDepthTextureId();
+        if (dhFramebuffer <= 0 || dhDepthTextureId <= 0) {
+            return;
+        }
+        
+        int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, dhFramebuffer);
+            
+            // Detaching the combined attachment clears both the depth and the stencil attachment.
+            GL30.glFramebufferTexture2D(
+                GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL11.GL_TEXTURE_2D, 0, 0
+            );
+            GL30.glFramebufferTexture2D(
+                GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, dhDepthTextureId, 0
+            );
+        }
+        catch (Throwable e) {
+            copyStencilFailed = true;
+            Helper.LOGGER.error("Restoring the Distant Horizons depth attachment failed", e);
+        }
+        finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);
+        }
     }
     
     private static void runPreservingGlState(Runnable action) {

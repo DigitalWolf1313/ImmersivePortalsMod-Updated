@@ -1,0 +1,70 @@
+package qouteall.imm_ptl.core.compat.mixin.distanthorizons;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.seibel.distanthorizons.common.render.blaze.wrappers.RenderPassWrapper;
+import com.seibel.distanthorizons.common.render.blaze.wrappers.texture.BlazeTextureViewWrapper;
+import com.seibel.distanthorizons.common.render.blaze.wrappers.texture.IDhBlazeTexture;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.opengl.GL11;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import qouteall.imm_ptl.core.render.StencilTargetHelper;
+
+import java.util.function.Supplier;
+
+/**
+ * The Blaze3D backend of Distant Horizons copies its LODs into Minecraft's color texture
+ * with a dummy depth texture that has no stencil bits.
+ * The portal renderer's stencil test is then skipped, so a portal view's LODs cover the whole screen.
+ * Minecraft's own depth-stencil texture is used for the copy while the stencil test is active.
+ * The copy pipeline neither tests nor writes depth, so the depth contents stay unchanged.
+ */
+@Pseudo
+@Mixin(
+    targets = "com.seibel.distanthorizons.common.render.blaze.apply.BlazeDhCopyRenderer",
+    remap = false
+)
+public abstract class MixinDistantHorizonsBlazeCopyRenderer {
+    @Unique
+    private final BlazeTextureViewWrapper ip$mcDepthWrapper = new BlazeTextureViewWrapper();
+    
+    @WrapOperation(
+        method = "render",
+        at = @At(
+            value = "NEW",
+            target = "Lcom/seibel/distanthorizons/common/render/blaze/wrappers/RenderPassWrapper;"
+        ),
+        remap = false,
+        require = 0
+    )
+    private RenderPassWrapper ip$useStencilDepthForCopy(
+        Supplier<String> nameGetter,
+        IDhBlazeTexture colorTexture,
+        IDhBlazeTexture depthTexture,
+        Operation<RenderPassWrapper> original
+    ) {
+        IDhBlazeTexture stencilDepth = ip$getStencilDepth();
+        return original.call(nameGetter, colorTexture, stencilDepth != null ? stencilDepth : depthTexture);
+    }
+    
+    @Unique
+    private IDhBlazeTexture ip$getStencilDepth() {
+        if (!GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
+            return null;
+        }
+        
+        if (!(Minecraft.getInstance().getMainRenderTarget().getDepthTexture() instanceof GlTexture depthTexture)) {
+            return null;
+        }
+        if (!StencilTargetHelper.isDepthStencilTexture(depthTexture.glId())) {
+            return null;
+        }
+        
+        ip$mcDepthWrapper.tryWrap(depthTexture);
+        return ip$mcDepthWrapper;
+    }
+}
