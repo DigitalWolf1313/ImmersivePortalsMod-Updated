@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.McHelper;
+import qouteall.imm_ptl.core.collision.CollisionHelper;
 import qouteall.imm_ptl.core.collision.PortalCollisionHandler;
 import qouteall.imm_ptl.core.ducks.IEEntity;
 import qouteall.imm_ptl.core.ducks.IEInterpolationHandler;
@@ -29,6 +30,7 @@ import qouteall.q_misc_util.my_util.DQuaternion;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,7 +46,7 @@ public class ClientEntityPortalHandoff {
     private static final Logger LOGGER = LogUtils.getLogger();
     
     private static final int MAX_HANDOFF_TICKS = 6;
-    private static final int INTERPOLATION_STEPS = 3;
+    static final int INTERPOLATION_STEPS = 3;
     
     // The velocity limit is in blocks per tick.
     private static final double MAX_HANDOFF_SPEED = 15;
@@ -59,6 +61,24 @@ public class ClientEntityPortalHandoff {
     
     private static final Map<Integer, PendingEntityTeleport> pendingEntityTeleports = new HashMap<>();
     private static final Map<Integer, PendingCrossDimensionEntityTeleport> pendingCrossDimensionEntityTeleports = new HashMap<>();
+    
+    // The cross-dimension preparation can be processed after the destination entity is added.
+    // The source entity therefore gets a short grace period before it is discarded as a duplicate.
+    private static final int DUPLICATE_REMOVAL_GRACE_TICKS = 2;
+    
+    private static final List<DuplicateRemoval> pendingDuplicateRemovals = new ArrayList<>();
+    
+    private static class DuplicateRemoval {
+        final ClientLevel world;
+        final Entity entity;
+        int ticksLeft = DUPLICATE_REMOVAL_GRACE_TICKS;
+        boolean removalReceived;
+        
+        DuplicateRemoval(ClientLevel world, Entity entity) {
+            this.world = world;
+            this.entity = entity;
+        }
+    }
     
     private interface PendingHandoff {
         /**
@@ -169,6 +189,30 @@ public class ClientEntityPortalHandoff {
     public static void tick() {
         tickPending(pendingCrossDimensionEntityTeleports);
         tickPending(pendingEntityTeleports);
+        tickDuplicateRemovals();
+    }
+    
+    private static void tickDuplicateRemovals() {
+        if (pendingDuplicateRemovals.isEmpty()) return;
+        
+        Iterator<DuplicateRemoval> iterator = pendingDuplicateRemovals.iterator();
+        while (iterator.hasNext()) {
+            DuplicateRemoval duplicate = iterator.next();
+            int entityId = duplicate.entity.getId();
+            
+            if (duplicate.entity.isRemoved() || duplicate.world.getEntity(entityId) != duplicate.entity) {
+                iterator.remove();
+                continue;
+            }
+            if (preserveSourceEntity(duplicate.world, entityId)) {
+                iterator.remove();
+                continue;
+            }
+            if (--duplicate.ticksLeft > 0) continue;
+            
+            iterator.remove();
+            duplicate.world.removeEntity(entityId, Entity.RemovalReason.DISCARDED);
+        }
     }
     
     private static void tickPending(Map<Integer, ? extends PendingHandoff> pendingMap) {
@@ -184,6 +228,27 @@ public class ClientEntityPortalHandoff {
     public static void clear() {
         pendingEntityTeleports.clear();
         pendingCrossDimensionEntityTeleports.clear();
+        pendingDuplicateRemovals.clear();
+    }
+    
+    /**
+     * Discards the entity with the given id in the world after a same-id entity is added to another world.
+     * The discard is delayed so that a late cross-dimension preparation can still take over the entity.
+     */
+    public static void discardDuplicateEntity(ClientLevel world, int entityId) {
+        Entity entity = world.getEntity(entityId);
+        if (entity == null || preserveSourceEntity(world, entityId)) return;
+        if (findDuplicateRemoval(world, entityId) != null) return;
+        
+        pendingDuplicateRemovals.add(new DuplicateRemoval(world, entity));
+    }
+    
+    @Nullable
+    private static DuplicateRemoval findDuplicateRemoval(ClientLevel world, int entityId) {
+        for (DuplicateRemoval duplicate : pendingDuplicateRemovals) {
+            if (duplicate.world == world && duplicate.entity.getId() == entityId) return duplicate;
+        }
+        return null;
     }
     
     public static boolean preserveSourceEntity(ClientLevel world, int entityId) {
@@ -193,7 +258,13 @@ public class ClientEntityPortalHandoff {
     }
     
     public static boolean deferSourceEntityRemoval(ClientLevel world, int entityId) {
-        if (!preserveSourceEntity(world, entityId)) return false;
+        if (!preserveSourceEntity(world, entityId)) {
+            DuplicateRemoval duplicate = findDuplicateRemoval(world, entityId);
+            if (duplicate == null) return false;
+            // The duplicate discard removes the entity when the grace period ends.
+            duplicate.removalReceived = true;
+            return true;
+        }
         pendingCrossDimensionEntityTeleports.get(entityId).removalReceived = true;
         return true;
     }
@@ -244,12 +315,15 @@ public class ClientEntityPortalHandoff {
     /**
      * Updates the entity's portal collision entries.
      * Entries that refer to portals near a previous position can clip the moved entity against the wrong portal.
+     * The portals at the new position are registered immediately,
+     * so the cross-portal entity rendering is active on the first frame after the move.
      */
     static void refreshPortalCollision(Entity entity) {
         PortalCollisionHandler collisionHandler = ((IEEntity) entity).ip_getPortalCollisionHandler();
         if (collisionHandler != null) {
             collisionHandler.update(entity);
         }
+        CollisionHelper.notifyCollidingPortalsForEntity(entity);
     }
     
     private static boolean hasCrossedPlane(Portal portal, Entity entity) {
@@ -338,14 +412,18 @@ public class ClientEntityPortalHandoff {
         
         // Keeps the original interpolation deadline.
         // Restarting it would pull a fast entity toward a stale target after the crossing.
-        // A completed interpolation is cleared as well.
+        // An interpolation without steps left is cancelled instead of snapped, so the mapped previous-tick state is kept.
         // Its target can equal the current position while a living entity still has steps left.
-        if (entity.getInterpolation() != null || remainingSteps > 0) {
+        InterpolationHandler interpolation = entity.getInterpolation();
+        if (remainingSteps > 0) {
             setInterpolationTarget(
                 entity, handoff.transformPoint().apply(lerpTarget),
                 lerpYaw + deltaYaw, lerpPitch + deltaPitch,
                 remainingSteps
             );
+        }
+        else if (interpolation != null) {
+            interpolation.cancel();
         }
         entity.lerpMotion(newVelocity);
     }
@@ -389,9 +467,14 @@ public class ClientEntityPortalHandoff {
             if (!alreadyCrossed && !(entity instanceof ItemEntity)) {
                 setInterpolationTarget(entity, sourceTarget, entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS);
             }
-            pendingCrossDimensionEntityTeleports.put(
-                entityId, new PendingCrossDimensionEntityTeleport(entity, portal, destinationDimension)
-            );
+            PendingCrossDimensionEntityTeleport pendingTeleport =
+                new PendingCrossDimensionEntityTeleport(entity, portal, destinationDimension);
+            DuplicateRemoval duplicate = findDuplicateRemoval(world, entityId);
+            if (duplicate != null) {
+                pendingTeleport.removalReceived = duplicate.removalReceived;
+                pendingDuplicateRemovals.remove(duplicate);
+            }
+            pendingCrossDimensionEntityTeleports.put(entityId, pendingTeleport);
         }
         
         /**

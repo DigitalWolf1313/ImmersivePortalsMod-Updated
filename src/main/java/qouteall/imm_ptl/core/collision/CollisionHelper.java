@@ -495,6 +495,43 @@ public class CollisionHelper {
     }
     
     /**
+     * Registers the portals that the entity currently collides with.
+     * The regular update only runs at the end of the tick, so an entity that was just moved would otherwise
+     * go through a frame or more without its cross-portal rendering.
+     */
+    public static void notifyCollidingPortalsForEntity(Entity entity) {
+        if (entity instanceof Portal) {
+            return;
+        }
+        
+        Level world = entity.level();
+        AABB stretchedBox = getStretchedBoundingBox(entity);
+        
+        // The current pose is used because the previous tick pose of a moved entity can be behind the portal.
+        Vec3 eyePos = entity.getEyePosition();
+        AABB box = entity.getBoundingBox();
+        
+        for (Portal portal : McHelper.findEntitiesByBox(
+            Portal.class, world, stretchedBox, IPGlobal.maxNormalPortalRadius, p -> true
+        )) {
+            if (portal.isTeleportable() &&
+                stretchedBox.intersects(portal.getBoundingBox()) &&
+                mayEntityCollideWithPortal(entity, portal, eyePos, box)
+            ) {
+                ((IEEntity) entity).ip_notifyCollidingWithPortal(portal);
+            }
+        }
+        
+        for (Portal globalPortal : GlobalPortalStorage.getGlobalPortals(world)) {
+            if (stretchedBox.intersects(globalPortal.getBoundingBox()) &&
+                mayEntityCollideWithPortal(entity, globalPortal, eyePos, box)
+            ) {
+                ((IEEntity) entity).ip_notifyCollidingWithPortal(globalPortal);
+            }
+        }
+    }
+    
+    /**
      * Registers the portals that a player's movement packet sweeps through.
      * The server only updates colliding portals at the end of a tick,
      * so a fast-moving player would otherwise be blocked by the blocks behind a portal.

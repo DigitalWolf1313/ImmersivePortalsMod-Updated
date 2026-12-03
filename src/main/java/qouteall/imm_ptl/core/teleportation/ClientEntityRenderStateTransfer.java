@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.teleportation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
@@ -38,14 +39,24 @@ final class ClientEntityRenderStateTransfer {
             return;
         }
         
-        // An existing server correction is continued.
-        // A freely moving entity must not start interpolating toward an out-of-date pre-handoff position.
-        if (remainingSteps > 0 && !(destination instanceof ItemEntity)) {
-            ClientEntityPortalHandoff.setInterpolationTarget(destination, target, targetYaw, targetPitch, remainingSteps);
-        }
-        
         transferPosition(source, destination, portal, mappedPos);
         transferRotation(source, destination, portal);
+        
+        // The interpolation starts after the entity has moved.
+        // Vanilla adds the movement since the interpolation started to its target, which would include the portal offset.
+        // The destination entity has usually finished its own interpolation while the handoff waited.
+        // Its target is then its current position, which the moved entity still has to reach.
+        // A freely moving entity must not interpolate toward an out-of-date position.
+        InterpolationHandler interpolation = destination.getInterpolation();
+        boolean needsCatchUp = target.distanceToSqr(mappedPos) > ClientEntityPortalHandoff.LERP_TARGET_EPSILON_SQR;
+        if (needsCatchUp && !(destination instanceof ItemEntity)) {
+            int steps = remainingSteps > 0 ? remainingSteps : ClientEntityPortalHandoff.INTERPOLATION_STEPS;
+            ClientEntityPortalHandoff.setInterpolationTarget(destination, target, targetYaw, targetPitch, steps);
+        }
+        else if (remainingSteps > 0 && interpolation != null) {
+            interpolation.cancel();
+        }
+        
         if (source instanceof LivingEntity oldLiving && destination instanceof LivingEntity newLiving) {
             transferLivingState(oldLiving, newLiving, portal, targetHeadYaw);
         }

@@ -119,8 +119,8 @@ public abstract class MixinClientLevel implements IEClientWorld {
     private void onOnEntityAdded(Entity entityIn, CallbackInfo ci) {
         if (ClientWorldLoader.getIsInitialized()) {
             for (ClientLevel world : ClientWorldLoader.getClientWorlds()) {
-                if (world != (Object) this && !ClientEntityPortalHandoff.preserveSourceEntity(world, entityIn.getId())) {
-                    world.removeEntity(entityIn.getId(), Entity.RemovalReason.DISCARDED);
+                if (world != (Object) this) {
+                    ClientEntityPortalHandoff.discardDuplicateEntity(world, entityIn.getId());
                 }
             }
         }

@@ -27,17 +27,29 @@ public abstract class MixinInterpolationHandler_C implements IEInterpolationHand
     @Shadow
     public abstract void interpolateTo(Vec3 pos, float yRot, float xRot);
     
+    @Shadow
+    public abstract boolean hasActiveInterpolation();
+    
+    @Shadow
+    public abstract void cancel();
+    
     // The vanilla step counter is in a package-private class, so the remaining steps are tracked here.
     @Unique
     private int ip_remainingSteps;
     
     @Override
     public int ip_getRemainingSteps() {
-        return ip_remainingSteps;
+        return hasActiveInterpolation() ? ip_remainingSteps : 0;
     }
     
     @Override
     public void ip_interpolateTo(Vec3 pos, float yRot, float xRot, int steps) {
+        // Vanilla keeps the running interpolation when the target is unchanged.
+        // Cancelling first makes the new interpolation always take the entity's current position as its baseline.
+        if (steps > 0) {
+            cancel();
+        }
+        
         int oldSteps = interpolationSteps;
         interpolationSteps = steps;
         try {

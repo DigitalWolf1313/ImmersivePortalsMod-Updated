@@ -14,6 +14,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveMinecartPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
@@ -116,6 +118,18 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     @Inject(method = "handleTeleportEntity", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER), cancellable = true)
     private void ip_deferTeleport(ClientboundTeleportEntityPacket packet, CallbackInfo ci) {
         Entity entity = level.getEntity(packet.id());
+        if (entity != null && ClientEntityPortalHandoff.deferEntityMovementPacket(entity, packet)) ci.cancel();
+    }
+    
+    @Inject(method = "handleEntityPositionSync", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER), cancellable = true)
+    private void ip_deferPositionSync(ClientboundEntityPositionSyncPacket packet, CallbackInfo ci) {
+        Entity entity = level.getEntity(packet.id());
+        if (entity != null && ClientEntityPortalHandoff.deferEntityMovementPacket(entity, packet)) ci.cancel();
+    }
+    
+    @Inject(method = "handleMinecartAlongTrack", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER), cancellable = true)
+    private void ip_deferMinecartMove(ClientboundMoveMinecartPacket packet, CallbackInfo ci) {
+        Entity entity = packet.getEntity(level);
         if (entity != null && ClientEntityPortalHandoff.deferEntityMovementPacket(entity, packet)) ci.cancel();
     }
     
