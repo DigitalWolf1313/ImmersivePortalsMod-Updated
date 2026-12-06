@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.render;
 
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import net.minecraft.client.Minecraft;
@@ -37,7 +38,7 @@ public class SecondaryFrameBuffer {
     private final Map<Long, Entry> buffers = new LinkedHashMap<>(8, 0.75f, true);
     
     public void prepare() {
-        RenderTarget mainFrameBuffer = Minecraft.getInstance().getMainRenderTarget();
+        RenderTarget mainFrameBuffer = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         int width = mainFrameBuffer.width;
         int height = mainFrameBuffer.height;
         prepare(width, height);
@@ -52,7 +53,7 @@ public class SecondaryFrameBuffer {
             TextureTarget target = new TextureTarget(
                 "imm_ptl_secondary_" + width + "x" + height,
                 width, height,
-                true
+                GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT
             );
             entry = new Entry(target, frame);
             buffers.put(size, entry);

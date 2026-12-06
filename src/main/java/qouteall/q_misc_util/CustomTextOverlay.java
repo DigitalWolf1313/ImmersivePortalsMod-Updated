@@ -108,7 +108,7 @@ public class CustomTextOverlay {
         int guiScaledWidth = minecraft.getWindow().getGuiScaledWidth();
         int guiScaledHeight = minecraft.getWindow().getGuiScaledHeight();
         
-        Font font = minecraft.gui.getFont();
+        Font font = minecraft.gui.hud.getFont();
         
         if (renderAtBottomCenter) {
             // Note: the parchment names are incorrect

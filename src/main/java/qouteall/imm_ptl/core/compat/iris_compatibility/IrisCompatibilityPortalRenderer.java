@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -57,7 +57,7 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
     
     @Override
     public boolean replaceFrameBufferClearing() {
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), false);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
         
         return false;
     }
@@ -114,11 +114,11 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         IPGlHelper.clear(deferredBuffer.fb, 1, 0, 0, 0, true);
         
         IPPortingLibCompat.setIsStencilEnabled(
-            client.getMainRenderTarget(), false
+            client.gameRenderer.mainRenderTarget(), false
         );
         
         // Iris now use vanilla framebuffer's depth
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), false);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
     }
     
     protected void doRenderPortal(Portal portal, Matrix4f modelView) {
@@ -141,7 +141,7 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
             return;
         }
         
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), true);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), true);
         
         PortalRendering.pushPortalLayer(portal);
         
@@ -158,7 +158,7 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
             IPGlHelper.bindWrite(deferredBuffer.fb, true);
             MyRenderHelper.drawPortalAreaWithFramebuffer(
                 portal,
-                client.getMainRenderTarget(),
+                client.gameRenderer.mainRenderTarget(),
                 deferredBuffer.fb,
                 modelView,
                 IPRenderSystem.getProjectionMatrix()
@@ -167,7 +167,7 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         else {
             IPGlHelper.bindWrite(deferredBuffer.fb, true);
             MyRenderHelper.drawScreenFrameBufferTo(
-                client.getMainRenderTarget(), deferredBuffer.fb,
+                client.gameRenderer.mainRenderTarget(), deferredBuffer.fb,
                 true, true
             );
         }
@@ -176,7 +176,7 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         
         GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), true);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), true);
     }
     
     
@@ -245,15 +245,15 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         // its deferred buffer
         // A blit keeps the depth buffer's hardware depth-test metadata valid, unlike a raw texture copy.
         IPIrisHelper.copyDepthStencil(
-            client.getMainRenderTarget(),
+            client.gameRenderer.mainRenderTarget(),
             deferredBuffer.fb,
             true, false
         );
         IPIrisHelper.copyColor(
-            client.getMainRenderTarget(),
+            client.gameRenderer.mainRenderTarget(),
             deferredBuffer.fb
         );
-//        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, IPGlHelper.getFbo(client.getMainRenderTarget()));
+//        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, IPGlHelper.getFbo(client.gameRenderer.mainRenderTarget()));
 //        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, IPGlHelper.getFbo(deferredBuffer.fb));
 //        GL30.glBlitFramebuffer(
 //            0, 0, deferredBuffer.fb.width, deferredBuffer.fb.height,
@@ -271,7 +271,7 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         // portals seen through other portals be rendered when Portal Recursion in Compatibility mode is enabled
         renderPortals(effectiveModelView);
         
-        RenderTarget mainFrameBuffer = client.getMainRenderTarget();
+        RenderTarget mainFrameBuffer = client.gameRenderer.mainRenderTarget();
         IPGlHelper.bindWrite(mainFrameBuffer, true);
         
         MyRenderHelper.drawScreenFrameBuffer(

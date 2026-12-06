@@ -3,6 +3,7 @@ package qouteall.q_misc_util.mixin;
 import net.minecraft.world.level.gamerules.GameRules;
 import java.util.Optional;
 import com.mojang.datafixers.DataFixer;
+import net.minecraft.server.notifications.NotificationManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.Services;
 import net.minecraft.server.WorldStem;
@@ -51,7 +52,7 @@ public abstract class MixinMinecraftServer_Misc extends ReentrantBlockableEventL
         at = @At("RETURN")
     )
     private void onConstruct(
-        Thread thread, LevelStorageSource.LevelStorageAccess levelStorageAccess, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer dataFixer, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes, CallbackInfo ci
+        Thread thread, LevelStorageSource.LevelStorageAccess levelStorageAccess, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer dataFixer, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes, NotificationManager notificationManager, CallbackInfo ci
     ) {
         MiscGlobals.refMinecraftServer = new WeakReference<>((MinecraftServer) ((Object) this));
     }

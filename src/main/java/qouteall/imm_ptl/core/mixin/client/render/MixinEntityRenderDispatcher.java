@@ -3,7 +3,6 @@ package qouteall.imm_ptl.core.mixin.client.render;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -26,7 +25,7 @@ import java.util.List;
 @Mixin(EntityRenderDispatcher.class)
 public class MixinEntityRenderDispatcher {
     @Inject(
-        method = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z",
+        method = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDDF)Z",
         at = @At("HEAD"),
         cancellable = true
     )
@@ -36,6 +35,7 @@ public class MixinEntityRenderDispatcher {
         double double_1,
         double double_2,
         double double_3,
+        float partialTicks,
         CallbackInfoReturnable<Boolean> cir
     ) {
         if (!CrossPortalEntityRenderer.shouldRenderEntityNow(entity_1)) {

@@ -10,7 +10,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -245,7 +244,7 @@ public class ClientPortalWandPortalAnimate {
      * Returns true if the scroll is consumed so that the hotbar does not change.
      */
     public static boolean onScroll(double yOffset) {
-        if (!active || Minecraft.getInstance().screen != null) {
+        if (!active || Minecraft.getInstance().gui.screen() != null) {
             return false;
         }
         
@@ -275,8 +274,8 @@ public class ClientPortalWandPortalAnimate {
             keyframeLatch = false;
         }
         
-        if (mc.screen instanceof PauseScreen) {
-            mc.setScreen(null);
+        if (mc.gui.screen() instanceof PauseScreen) {
+            mc.gui.setScreen(null);
             finishSession();
             return;
         }
@@ -286,7 +285,7 @@ public class ClientPortalWandPortalAnimate {
             return;
         }
         
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             return;
         }
         
@@ -434,7 +433,7 @@ public class ClientPortalWandPortalAnimate {
     }
     
     public static void render(
-        PoseStack poseStack, MultiBufferSource.BufferSource bufferSource,
+        PoseStack poseStack, WandLineBuffer bufferSource,
         double camX, double camY, double camZ
     ) {
         ClientPortalWandPortalDrag.render(poseStack, bufferSource, camX, camY, camZ);
@@ -446,7 +445,7 @@ public class ClientPortalWandPortalAnimate {
         
         ResourceKey<Level> currDim = player.level().dimension();
         Vec3 cameraPos = new Vec3(camX, camY, camZ);
-        VertexConsumer vertexConsumer = bufferSource.getBuffer(RenderTypes.lines());
+        VertexConsumer vertexConsumer = bufferSource.getBuffer();
         
         for (UUID linkedId : linkedIds) {
             Portal linked = WandUtil.getClientPortalByUUIDInAnyWorld(linkedId);

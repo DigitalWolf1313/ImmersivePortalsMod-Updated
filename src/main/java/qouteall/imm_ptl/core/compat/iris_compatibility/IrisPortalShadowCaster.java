@@ -1,18 +1,19 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import qouteall.imm_ptl.core.render.IPTesselator;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.irisshaders.iris.pipeline.IrisPipelines;
 import net.irisshaders.iris.pipeline.programs.ShaderKey;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
@@ -84,8 +85,8 @@ public class IrisPortalShadowCaster {
         Vector3d cameraPos = CameraUniforms.getUnshiftedCameraPosition();
         Vec3 cameraVec = new Vec3(cameraPos.x, cameraPos.y, cameraPos.z);
         
-        BufferBuilder builder = Tesselator.getInstance()
-            .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = IPTesselator.getInstance()
+            .begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         
         Vector3f transformed = new Vector3f();
         
@@ -127,7 +128,7 @@ public class IrisPortalShadowCaster {
                 "iris shadow", getShadowPipeline(),
                 mesh, colorView, depthView,
                 new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(shadowProjection),
-                pass -> pass.bindTexture(
+                pass -> pass.setUniform(
                     "Sampler0", white.getTextureView(), white.getSampler()
                 ),
                 false, false,
@@ -178,7 +179,7 @@ public class IrisPortalShadowCaster {
             }
             dummyColorTexture = device.createTexture(
                 "ip_iris_shadow_dummy_color", GpuTexture.USAGE_RENDER_ATTACHMENT,
-                TextureFormat.RGBA8, resolution, resolution, 1, 1
+                GpuFormat.RGBA8_UNORM, resolution, resolution, 1, 1
             );
             dummyColorResolution = resolution;
         }

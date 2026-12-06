@@ -14,11 +14,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.render.IPCloudMeshPool;
+import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 
 /**
  * Builds each cloud mesh once and shares it between all views that need it, see {@link IPCloudMeshPool}.
  * The pool lookup runs before the vanilla rebuild check and marks the mesh as already built on a hit.
- * The cell computation must stay identical to the one in {@link CloudRenderer#render}.
+ * The cell computation must stay identical to the one in {@link CloudRenderer#prepare}.
  */
 @Mixin(CloudRenderer.class)
 public abstract class MixinLevelRenderer_Clouds {
@@ -52,7 +53,7 @@ public abstract class MixinLevelRenderer_Clouds {
     @Unique
     private IPCloudMeshPool.@Nullable Key ip_pendingKey = null;
     
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", at = @At("HEAD"))
     private void ip_lookUpPool(
         int color, CloudStatus cloudStatus, float bottomY, int range,
         Vec3 cameraPosition, long gameTime, float partialTicks, CallbackInfo ci
@@ -127,7 +128,7 @@ public abstract class MixinLevelRenderer_Clouds {
         ip_pendingKey = key;
     }
     
-    @Inject(method = "render", at = @At("RETURN"))
+    @Inject(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", at = @At("RETURN"))
     private void ip_storeBuiltMesh(CallbackInfo ci) {
         IPCloudMeshPool.Key key = ip_pendingKey;
         ip_pendingKey = null;
@@ -135,6 +136,38 @@ public abstract class MixinLevelRenderer_Clouds {
         if (key != null && this.utb != null) {
             IPCloudMeshPool.put(key, this.utb, this.quadCount);
         }
+        
+        if (IPGlobal.cloudOptimization) {
+            IPCloudMeshPool.setViewMesh(WorldRenderInfo.getRenderingLayer(), this.utb, this.quadCount);
+        }
+    }
+    
+    // The renderer is shared by all views of a dimension, so a nested view's prepare replaces the outer view's mesh.
+    // Each draw therefore switches back to the mesh that its own view prepared.
+    @Inject(
+        method = {
+            "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",
+            "renderOit(Lnet/minecraft/client/CloudStatus;Lnet/minecraft/client/renderer/oit/OitStage;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/oit/OitRenderPassProvider$Parameters;)V",
+            "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"
+        },
+        at = @At("HEAD")
+    )
+    private void ip_restoreViewMesh(CallbackInfo ci) {
+        if (!IPGlobal.cloudOptimization) {
+            return;
+        }
+        
+        IPCloudMeshPool.Entry entry = IPCloudMeshPool.getViewMesh(WorldRenderInfo.getRenderingLayer());
+        
+        if (entry != null) {
+            this.utb = entry.utb();
+            this.quadCount = entry.quadCount();
+        }
+    }
+    
+    @Inject(method = "endFrame", at = @At("HEAD"))
+    private void ip_onEndFrame(CallbackInfo ci) {
+        IPCloudMeshPool.clearViewMeshes();
     }
     
     @Inject(method = "markForRebuild", at = @At("HEAD"))

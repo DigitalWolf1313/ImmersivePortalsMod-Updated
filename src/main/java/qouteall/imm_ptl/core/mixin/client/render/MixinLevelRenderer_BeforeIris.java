@@ -1,9 +1,8 @@
 package qouteall.imm_ptl.core.mixin.client.render;
 
-import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -12,13 +11,16 @@ import qouteall.imm_ptl.core.IPCGlobal;
 
 @Mixin(value = LevelRenderer.class, priority = 900)
 public class MixinLevelRenderer_BeforeIris {
-    // Runs in the main pass right before the translucent terrain is drawn.
-    // The low priority makes it run before Iris's translucent hook.
+    // Runs in the main pass right before the classic translucent pass is drawn.
+    // The low priority makes it run before Iris wraps the same call.
     @Inject(
         method = "lambda$addMainPass$0",
-        at = @At(value = "CONSTANT", args = "stringValue=translucentTerrain")
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
+        )
     )
-    private void iris$beginTranslucents(CallbackInfo ci, @Local(argsOnly = true) Matrix4fc modelView) {
-        IPCGlobal.renderer.onBeginIrisTranslucentRendering(new Matrix4f(modelView));
+    private void iris$beginTranslucents(CallbackInfo ci) {
+        IPCGlobal.renderer.onBeginIrisTranslucentRendering(new Matrix4f(RenderSystem.getModelViewStack()));
     }
 }

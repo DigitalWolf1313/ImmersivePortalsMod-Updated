@@ -27,14 +27,10 @@ public class MixinLevelRenderer_Optional {
     @Shadow
     private ViewArea viewArea;
     
-    @Shadow
-    @Final
-    private Minecraft minecraft;
-    
     //the camera position is used for translucent sort
     //avoid messing it
     @Redirect(
-        method = "cullTerrain(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Z)V",
+        method = "repositionCamera",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;setCameraPosition(Lnet/minecraft/world/phys/Vec3;)V"
@@ -45,7 +41,7 @@ public class MixinLevelRenderer_Optional {
         SectionRenderDispatcher chunkBuilder, Vec3 cameraPosition
     ) {
         if (PortalRendering.isRendering()) {
-            if (minecraft.level.dimension() == RenderStates.originalPlayerDimension) {
+            if (Minecraft.getInstance().level.dimension() == RenderStates.originalPlayerDimension) {
                 return;
             }
         }

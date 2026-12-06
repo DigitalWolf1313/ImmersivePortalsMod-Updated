@@ -1,21 +1,21 @@
 package qouteall.imm_ptl.core.render;
 
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.util.ARGB;
 import com.mojang.blaze3d.vertex.QuadInstance;
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
@@ -154,7 +154,7 @@ public class OverlayRendering {
         }
         
         BufferBuilder buffer = new BufferBuilder(
-            byteBuffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.ENTITY
+            byteBuffer, PrimitiveTopology.QUADS, DefaultVertexFormat.ENTITY
         );
         
         for (PendingOverlay overlay : toRender) {
@@ -170,16 +170,16 @@ public class OverlayRendering {
         
         PortalDraw.drawMesh(
             "portal overlay", PortalPipelines.portalOverlay(),
-            mesh, client.getMainRenderTarget(),
-            RenderSystem.getModelViewMatrix(), null,
+            mesh, client.gameRenderer.mainRenderTarget(),
+            new Matrix4f(RenderSystem.getModelViewStack()), null,
             pass -> {
                 AbstractTexture atlas = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-                pass.bindTexture("Sampler0", atlas.getTextureView(), atlas.getSampler());
-                pass.bindTexture(
+                pass.setUniform("Sampler0", atlas.getTextureView(), atlas.getSampler());
+                pass.setUniform(
                     "Sampler1", client.gameRenderer.overlayTexture().getTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                 );
-                pass.bindTexture(
+                pass.setUniform(
                     "Sampler2", client.gameRenderer.lightmap(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                 );
@@ -236,7 +236,7 @@ public class OverlayRendering {
             );
             
             if (overlay.rotation() != null) {
-                matrixStack.mulPose(overlay.rotation().toMcQuaternion());
+                matrixStack.rotate(overlay.rotation().toMcQuaternion());
             }
             
             for (BakedQuad quad : quads) {

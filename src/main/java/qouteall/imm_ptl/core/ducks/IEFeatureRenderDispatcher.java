@@ -2,20 +2,18 @@ package qouteall.imm_ptl.core.ducks;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.OutlineBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 
 @Environment(EnvType.CLIENT)
 public interface IEFeatureRenderDispatcher {
-    MultiBufferSource.BufferSource ip_getBufferSource();
+    StagedVertexBuffer ip_getStagedVertexBuffer();
     
-    OutlineBufferSource ip_getOutlineBufferSource();
+    void ip_setStagedVertexBuffer(StagedVertexBuffer stagedVertexBuffer);
     
-    MultiBufferSource.BufferSource ip_getCrumblingBufferSource();
-    
-    void ip_setBufferSources(
-        MultiBufferSource.BufferSource bufferSource,
-        OutlineBufferSource outlineBufferSource,
-        MultiBufferSource.BufferSource crumblingBufferSource
-    );
+    /**
+     * Creates a dispatcher that has the same resources but its own frame and feature renderer state.
+     */
+    FeatureRenderDispatcher ip_createSibling(RenderBuffers renderBuffers);
 }

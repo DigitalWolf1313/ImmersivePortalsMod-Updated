@@ -7,7 +7,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Tuple;
+import qouteall.q_misc_util.my_util.Tuple;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -88,7 +88,7 @@ public class TransformationManager {
     private static void processTransformation(Camera camera, PoseStack matrixStack) {
         DQuaternion currentAnimationDelta = getCurrentAnimationDelta();
         if (currentAnimationDelta != null) {
-            matrixStack.mulPose(currentAnimationDelta.toMcQuaternion());
+            matrixStack.rotate(currentAnimationDelta.toMcQuaternion());
         }
         
         WorldRenderInfo.applyAdditionalTransformations(matrixStack);
@@ -232,7 +232,7 @@ public class TransformationManager {
     }
     
     private static void updateCamera(Minecraft client) {
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         camera.setLevel((net.minecraft.client.multiplayer.ClientLevel) client.level);
         camera.setEntity(client.player);
         camera.update(net.minecraft.client.Minecraft.getInstance().getDeltaTracker());
@@ -302,7 +302,7 @@ public class TransformationManager {
     
     // isometric is equivalent to the camera being in infinitely far place
     public static Vec3 getIsometricAdjustedCameraPos() {
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         return getIsometricAdjustedCameraPos(camera);
     }
     

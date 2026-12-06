@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.render.renderer;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -75,14 +75,14 @@ public class RendererUsingFrameBuffer extends PortalRenderer {
         
         secondaryFrameBuffers[0].prepare();
         
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), false);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
         
         GlStateManager._enableDepthTest();
         
         GL11.glDisable(GL11.GL_STENCIL_TEST);
         
-        IPPortingLibCompat.setIsStencilEnabled(client.getMainRenderTarget(), false);
-//        ((IEFrameBuffer) client.getMainRenderTarget()).setIsStencilBufferEnabledAndReload(false);
+        IPPortingLibCompat.setIsStencilEnabled(client.gameRenderer.mainRenderTarget(), false);
+//        ((IEFrameBuffer) client.gameRenderer.mainRenderTarget()).setIsStencilBufferEnabledAndReload(false);
     }
     
     protected void doRenderPortal(
@@ -111,7 +111,7 @@ public class RendererUsingFrameBuffer extends PortalRenderer {
         
         PortalRendering.pushPortalLayer(portal);
         
-        RenderTarget oldFrameBuffer = client.getMainRenderTarget();
+        RenderTarget oldFrameBuffer = client.gameRenderer.mainRenderTarget();
         
         SecondaryFrameBuffer secondaryFrameBuffer = secondaryFrameBuffers[portalLayer];
         secondaryFrameBuffer.prepare();

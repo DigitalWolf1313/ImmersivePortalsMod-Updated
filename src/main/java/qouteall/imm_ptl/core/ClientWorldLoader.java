@@ -11,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -37,6 +38,7 @@ import qouteall.imm_ptl.core.ducks.IEMinecraftClient;
 import qouteall.imm_ptl.core.ducks.IEParticleManager;
 import qouteall.imm_ptl.core.ducks.IEWorld;
 import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
+import qouteall.imm_ptl.core.mixin.client.accessor.IECloudRenderer;
 import qouteall.imm_ptl.core.mixin.client.accessor.IEClientLevelData;
 import qouteall.imm_ptl.core.mixin.client.accessor.IEClientLevel_Accessor;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -46,6 +48,7 @@ import qouteall.q_misc_util.Helper;
 import qouteall.q_misc_util.my_util.CountDownInt;
 
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -69,6 +72,12 @@ public class ClientWorldLoader {
         new Object2ObjectOpenHashMap<>();
     public static final Map<ResourceKey<Level>, LevelRenderer> WORLD_RENDERER_MAP =
         new Object2ObjectOpenHashMap<>();
+    
+    // Each dimension has a level extractor and a level renderer that work as a pair.
+    public static final Map<ResourceKey<Level>, LevelExtractor> WORLD_EXTRACTOR_MAP =
+        new Object2ObjectOpenHashMap<>();
+    private static final Map<LevelRenderer, LevelExtractor> EXTRACTOR_BY_RENDERER =
+        new IdentityHashMap<>();
     public static final Map<ResourceKey<Level>, DimensionRenderHelper> RENDER_HELPER_MAP =
         new Object2ObjectOpenHashMap<>();
     
@@ -131,11 +140,6 @@ public class ClientWorldLoader {
             CLIENT_WORLD_MAP.values().forEach(world -> {
                 if (CLIENT.level != world) {
                     tickRemoteWorld(world);
-                }
-            });
-            WORLD_RENDERER_MAP.values().forEach(worldRenderer -> {
-                if (worldRenderer != CLIENT.levelRenderer) {
-                    worldRenderer.tick(CLIENT.gameRenderer.getMainCamera());
                 }
             });
             isClientRemoteTicking = false;
@@ -204,7 +208,7 @@ public class ClientWorldLoader {
             Vec3 playerPos = CLIENT.player.position();
             Vec3 center = portal.transformPoint(playerPos);
             
-            Camera camera = CLIENT.gameRenderer.getMainCamera();
+            Camera camera = CLIENT.gameRenderer.mainCamera();
             Vec3 oldCameraPos = camera.position();
             
             ((IECamera) camera).portal_setPos(center);
@@ -235,14 +239,36 @@ public class ClientWorldLoader {
         
         CLIENT_WORLD_MAP.clear();
         WORLD_RENDERER_MAP.clear();
+        WORLD_EXTRACTOR_MAP.clear();
+        EXTRACTOR_BY_RENDERER.clear();
         
         disposeRenderHelpers();
         
         isInitialized = false;
     }
     
+    /**
+     * Sodium finds its world renderer through the client's level renderer when the extractor changes level.
+     * The client's level renderer is swapped to the one of the extractor, so that the level is given to the right Sodium renderer.
+     */
+    private static void setExtractorLevel(
+        LevelExtractor extractor, LevelRenderer renderer, @Nullable ClientLevel level
+    ) {
+        LevelRenderer oldRenderer = CLIENT.levelRenderer;
+        ((IEMinecraftClient) CLIENT).ip_setWorldRenderer(renderer);
+        try {
+            extractor.setLevel(level);
+        }
+        finally {
+            ((IEMinecraftClient) CLIENT).ip_setWorldRenderer(oldRenderer);
+        }
+    }
+    
     private static void disposeWorldRenderer(LevelRenderer worldRenderer) {
-        worldRenderer.setLevel(null);
+        LevelExtractor worldExtractor = EXTRACTOR_BY_RENDERER.get(worldRenderer);
+        if (worldExtractor != null) {
+            setExtractorLevel(worldExtractor, worldRenderer, null);
+        }
         if (worldRenderer != CLIENT.levelRenderer) {
             worldRenderer.close();
             ((IEWorldRenderer) worldRenderer).portal_fullyDispose();
@@ -265,6 +291,8 @@ public class ClientWorldLoader {
         LevelRenderer worldRenderer = WORLD_RENDERER_MAP.get(dimension);
         disposeWorldRenderer(worldRenderer);
         WORLD_RENDERER_MAP.remove(dimension);
+        WORLD_EXTRACTOR_MAP.remove(dimension);
+        EXTRACTOR_BY_RENDERER.remove(worldRenderer);
         
         Validate.isTrue(CLIENT.levelRenderer != worldRenderer);
         
@@ -290,6 +318,21 @@ public class ClientWorldLoader {
         CLIENT.gameRenderer.resetData();
         
         CLIENT_DIMENSION_DYNAMIC_REMOVE_EVENT.invoker().accept(dimension);
+    }
+    
+    @NotNull
+    public static LevelExtractor getWorldExtractor(ResourceKey<Level> dimension) {
+        // The extractor is created together with the renderer.
+        getWorldRenderer(dimension);
+        return WORLD_EXTRACTOR_MAP.get(dimension);
+    }
+    
+    /**
+     * Returns the extractor that is paired with the renderer, or null if the renderer is unknown.
+     */
+    @Nullable
+    public static LevelExtractor getExtractorOfRenderer(LevelRenderer renderer) {
+        return EXTRACTOR_BY_RENDERER.get(renderer);
     }
     
     @NotNull
@@ -395,6 +438,8 @@ public class ClientWorldLoader {
             ResourceKey<Level> playerDimension = CLIENT.level.dimension();
             CLIENT_WORLD_MAP.put(playerDimension, CLIENT.level);
             WORLD_RENDERER_MAP.put(playerDimension, CLIENT.levelRenderer);
+            WORLD_EXTRACTOR_MAP.put(playerDimension, CLIENT.levelExtractor);
+            EXTRACTOR_BY_RENDERER.put(CLIENT.levelRenderer, CLIENT.levelExtractor);
             RENDER_HELPER_MAP.put(
                 CLIENT.level.dimension(),
                 new DimensionRenderHelper(CLIENT.level)
@@ -421,12 +466,18 @@ public class ClientWorldLoader {
         int chunkLoadDistance = 3; // my own chunk manager doesn't need it
         
         LevelRenderer worldRenderer = new LevelRenderer(
-            CLIENT,
             CLIENT.getEntityRenderDispatcher(),
             CLIENT.getBlockEntityRenderDispatcher(),
-            CLIENT.renderBuffers(),
-            CLIENT.gameRenderer.getGameRenderState(),
-            CLIENT.gameRenderer.getFeatureRenderDispatcher()
+            CLIENT.getModelManager(),
+            CLIENT.getTextureManager(),
+            CLIENT.getAtlasManager(),
+            CLIENT.getShaderManager(),
+            CLIENT.gameRenderer,
+            CLIENT.getWindow().getWidth(),
+            CLIENT.getWindow().getHeight()
+        );
+        LevelExtractor worldExtractor = new LevelExtractor(
+            CLIENT, CLIENT.gameRenderer.gameRenderState().levelRenderState, worldRenderer
         );
         
         ClientLevel newWorld;
@@ -470,7 +521,7 @@ public class ClientWorldLoader {
                 dimensionType,
                 chunkLoadDistance,
                 simulationDistance,// seems that client world does not use this
-                worldRenderer,
+                worldExtractor,
                 CLIENT.level.isDebug(),
                 CLIENT.level.getBiomeManager().biomeZoomSeed,
                 getSeaLevelForDimensionType(dimensionTypeKey)
@@ -482,12 +533,19 @@ public class ClientWorldLoader {
             // all worlds share the same tick rate manager
             ((IEClientWorld) newWorld).ip_setTickRateManager(CLIENT.level.tickRateManager());
             
-            worldRenderer.setLevel(newWorld);
+            setExtractorLevel(worldExtractor, worldRenderer, newWorld);
             
-            worldRenderer.onResourceManagerReload(CLIENT.getResourceManager());
+            worldExtractor.onResourceManagerReload(CLIENT.getResourceManager());
+            IECloudRenderer cloudRenderer = (IECloudRenderer) worldRenderer.cloudRenderer();
+            cloudRenderer.ip_apply(
+                cloudRenderer.ip_prepare(CLIENT.getResourceManager(), Profiler.get()),
+                CLIENT.getResourceManager(), Profiler.get()
+            );
             
             CLIENT_WORLD_MAP.put(dimension, newWorld);
             WORLD_RENDERER_MAP.put(dimension, worldRenderer);
+            WORLD_EXTRACTOR_MAP.put(dimension, worldExtractor);
+            EXTRACTOR_BY_RENDERER.put(worldRenderer, worldExtractor);
             
             LOGGER.info("Client World Created {}", dimension.identifier());
         }
@@ -544,13 +602,14 @@ public class ClientWorldLoader {
                 if (world == null || world == CLIENT.level || renderer == CLIENT.levelRenderer) {
                     continue;
                 }
-                if ((int) renderer.getLastViewDistance() == effective) {
+                LevelExtractor extractor = WORLD_EXTRACTOR_MAP.get(dim);
+                if (extractor == null || (int) extractor.lastViewDistance() == effective) {
                     continue;
                 }
                 
                 LOGGER.info("Refreshing stale world renderer {}", dim.identifier());
                 withSwitchedWorld(world, () -> {
-                    CLIENT.levelRenderer.allChanged();
+                    CLIENT.levelExtractor.allChanged();
                 });
             }
         }
@@ -589,7 +648,7 @@ public class ClientWorldLoader {
                 () -> {
                     // cannot be replaced into method reference
                     // because levelRenderer field is actually mutable
-                    CLIENT.levelRenderer.allChanged();
+                    CLIENT.levelExtractor.allChanged();
                 }
             );
         }

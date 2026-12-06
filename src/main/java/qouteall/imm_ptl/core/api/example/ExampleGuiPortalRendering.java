@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.api.example;
 
+import com.mojang.renderpearl.api.GpuFormat;
 import net.minecraft.client.input.KeyEvent;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -110,10 +111,10 @@ public class ExampleGuiPortalRendering {
             if (frameBuffer == null) {
                 // the framebuffer size doesn't matter here
                 // because it will be automatically resized when rendering
-                frameBuffer = new TextureTarget("imm_ptl_example", 2, 2, true);
+                frameBuffer = new TextureTarget("imm_ptl_example", 2, 2, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
             }
             
-            Minecraft.getInstance().setScreen(new GuiPortalScreen(dimension, position));
+            Minecraft.getInstance().gui.setScreen(new GuiPortalScreen(dimension, position));
         }
         
         public static void serverRemoveChunkLoader(ServerPlayer player) {
@@ -208,7 +209,7 @@ public class ExampleGuiPortalRendering {
         @Override
         public boolean keyPressed(KeyEvent event) {
             int keyCode = event.key();
-            int scanCode = event.scancode();
+            int scanCode = event.keycode();
             int modifiers = event.modifiers();
             if (super.keyPressed(event)) {
                 return true;

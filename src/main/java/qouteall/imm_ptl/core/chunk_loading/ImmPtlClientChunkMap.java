@@ -1,12 +1,14 @@
 package qouteall.imm_ptl.core.chunk_loading;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -15,6 +17,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.apache.commons.lang3.Validate;
@@ -25,6 +28,7 @@ import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
 import qouteall.imm_ptl.core.ducks.IEMinecraftClient;
+import qouteall.imm_ptl.core.ducks.IELevelExtractor;
 import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
 import qouteall.imm_ptl.core.platform_specific.O_O;
 import qouteall.q_misc_util.my_util.SignalArged;
@@ -61,6 +65,18 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
     private long lastLookupKey;
     private LevelChunk lastLookupChunk;
     
+    // The vanilla render pipeline reads these sets to learn which chunks are loaded
+    // and which sections are empty. Vanilla fills them inside its private storage,
+    // which this class bypasses, so they are maintained here.
+    // The extractor flips them once per frame.
+    // A flip swaps in new sets instead of clearing the old ones.
+    // The outer view and a same-dimension portal view each extract once per frame,
+    // and the occlusion graph may apply the sets of an earlier extraction after a later flip.
+    private LongOpenHashSet addedEmptySectionSet = new LongOpenHashSet();
+    private LongOpenHashSet removedEmptySectionSet = new LongOpenHashSet();
+    private LongOpenHashSet addedLoadedChunkSet = new LongOpenHashSet();
+    private LongOpenHashSet removedLoadedChunkSet = new LongOpenHashSet();
+    
     public static final SignalArged<LevelChunk> clientChunkLoadSignal = new SignalArged<>();
     public static final SignalArged<LevelChunk> clientChunkUnloadSignal = new SignalArged<>();
     
@@ -82,6 +98,13 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
             modifyChunkMap(chunkMap -> {
                 chunkMap.remove(chunkPos.pack());
             });
+            
+            trackChunkRemoved(chunk);
+            
+            LevelExtractor extractor = ClientWorldLoader.WORLD_EXTRACTOR_MAP.get(level.dimension());
+            if (extractor != null) {
+                ((IELevelExtractor) extractor).ip_onChunkUnloaded(chunkPos.x(), chunkPos.z());
+            }
             
             O_O.postClientChunkUnloadEvent(chunk);
             this.level.unload(chunk);
@@ -166,8 +189,7 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
     @Override
     public LevelChunk replaceWithPacketData(
         int x, int z,
-        FriendlyByteBuf buf, Map<Heightmap.Types, long[]> nbt,
-        Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> consumer
+        ClientboundLevelChunkPacketData chunkData
     ) {
         Validate.isTrue(Thread.currentThread() == mainThread);
         
@@ -175,15 +197,17 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
         LevelChunk worldChunk = chunkMapForMainThread.get(chunkPosLong);
         if (worldChunk == null) {
             worldChunk = new LevelChunk(this.level, new ChunkPos(x, z));
-            loadChunkDataFromPacket(buf, nbt, worldChunk, consumer);
+            loadChunkDataFromPacket(chunkData, worldChunk);
             
             LevelChunk worldChunkToPut = worldChunk; // lambda can only capture effectively final variables
             modifyChunkMap(chunkMap -> {
                 chunkMap.put(chunkPosLong, worldChunkToPut);
             });
+            trackChunkAdded(worldChunk);
         }
         else {
-            loadChunkDataFromPacket(buf, nbt, worldChunk, consumer);
+            loadChunkDataFromPacket(chunkData, worldChunk);
+            refreshEmptySections(worldChunk);
         }
         
         this.level.onChunkLoaded(new ChunkPos(x, z));
@@ -201,13 +225,11 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
      * {@link net.minecraft.world.level.chunk.LinearPalette#read(FriendlyByteBuf)}
      */
     private void loadChunkDataFromPacket(
-        FriendlyByteBuf buf,
-        Map<Heightmap.Types, long[]> nbt,
-        LevelChunk worldChunk,
-        Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> consumer
+        ClientboundLevelChunkPacketData chunkData,
+        LevelChunk worldChunk
     ) {
         try {
-            worldChunk.replaceWithPacketData(buf, nbt, consumer);
+            worldChunk.replaceWithPacketData(worldChunk.getPos().x(), worldChunk.getPos().z(), chunkData);
         }
         catch (Exception e) {
             LOGGER.error(
@@ -237,6 +259,96 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
         });
     }
     
+    private void markSectionEmpty(long sectionNode) {
+        removedEmptySectionSet.remove(sectionNode);
+        addedEmptySectionSet.add(sectionNode);
+    }
+    
+    private void markSectionNotEmpty(long sectionNode) {
+        addedEmptySectionSet.remove(sectionNode);
+        removedEmptySectionSet.add(sectionNode);
+    }
+    
+    private void refreshEmptySections(LevelChunk chunk) {
+        ChunkPos chunkPos = chunk.getPos();
+        LevelChunkSection[] sections = chunk.getSections();
+        for (int i = 0; i < sections.length; i++) {
+            long sectionNode = SectionPos.asLong(
+                chunkPos.x(), chunk.getSectionYFromSectionIndex(i), chunkPos.z()
+            );
+            if (sections[i].hasOnlyAir()) {
+                markSectionEmpty(sectionNode);
+            }
+            else {
+                markSectionNotEmpty(sectionNode);
+            }
+        }
+    }
+    
+    private void trackChunkAdded(LevelChunk chunk) {
+        long chunkNode = chunk.getPos().pack();
+        removedLoadedChunkSet.remove(chunkNode);
+        addedLoadedChunkSet.add(chunkNode);
+        refreshEmptySections(chunk);
+    }
+    
+    private void trackChunkRemoved(LevelChunk chunk) {
+        ChunkPos chunkPos = chunk.getPos();
+        long chunkNode = chunkPos.pack();
+        addedLoadedChunkSet.remove(chunkNode);
+        removedLoadedChunkSet.add(chunkNode);
+        LevelChunkSection[] sections = chunk.getSections();
+        for (int i = 0; i < sections.length; i++) {
+            markSectionEmpty(SectionPos.asLong(
+                chunkPos.x(), chunk.getSectionYFromSectionIndex(i), chunkPos.z()
+            ));
+        }
+    }
+    
+    @Override
+    public void onSectionEmptinessChanged(int sectionX, int sectionY, int sectionZ, boolean empty) {
+        // Chunks that are not in the map yet are covered by trackChunkAdded.
+        if (Thread.currentThread() != mainThread || !isChunkLoaded(sectionX, sectionZ)) {
+            return;
+        }
+        
+        long sectionNode = SectionPos.asLong(sectionX, sectionY, sectionZ);
+        if (empty) {
+            markSectionEmpty(sectionNode);
+        }
+        else {
+            markSectionNotEmpty(sectionNode);
+        }
+    }
+    
+    @Override
+    public LongOpenHashSet addedEmptySections() {
+        return addedEmptySectionSet;
+    }
+    
+    @Override
+    public LongOpenHashSet removedEmptySections() {
+        return removedEmptySectionSet;
+    }
+    
+    @Override
+    public LongOpenHashSet addedLoadedChunks() {
+        return addedLoadedChunkSet;
+    }
+    
+    @Override
+    public LongOpenHashSet removedLoadedChunks() {
+        return removedLoadedChunkSet;
+    }
+    
+    @Override
+    public void flipUpdateTrackingSets() {
+        addedEmptySectionSet = new LongOpenHashSet();
+        removedEmptySectionSet = new LongOpenHashSet();
+        addedLoadedChunkSet = new LongOpenHashSet();
+        removedLoadedChunkSet = new LongOpenHashSet();
+    }
+    
     @Override
     public void updateViewCenter(int x, int z) {
         // do nothing
@@ -261,7 +373,7 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
     
     @Override
     public void onLightUpdate(LightLayer lightType, SectionPos chunkSectionPos) {
-        ClientWorldLoader.getWorldRenderer(level.dimension())
+        ClientWorldLoader.getWorldExtractor(level.dimension())
             .setSectionDirty(chunkSectionPos.x(), chunkSectionPos.y(), chunkSectionPos.z());
     }
     

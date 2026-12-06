@@ -1,18 +1,16 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.opengl.GlProgram;
+import com.mojang.renderpearl.backend.opengl.GlProgram;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.ARBSeparateShaderObjects;
-import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL41;
-import org.lwjgl.opengl.GLCapabilities;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL31;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
@@ -157,7 +155,7 @@ public class FrontClipping {
         
         Vec3 planeNormal = outerClipping.normal();
         
-        Vec3 cameraPos = client.gameRenderer.getMainCamera().position();
+        Vec3 cameraPos = client.gameRenderer.mainCamera().position();
         
         Vec3 portalPos = outerClipping.pos()
             .subtract(cameraPos);
@@ -196,14 +194,23 @@ public class FrontClipping {
     public static boolean isRenderingParticles = false;
     
     /**
+     * The name of the uniform block that holds the clipping equation in the transformed shaders.
+     */
+    public static final String CLIPPING_BLOCK_NAME = "IPClipping";
+    
+    private static int clippingBuffer = 0;
+    private static final float[] uploadedEquation = new float[]{Float.NaN, 0, 0, 0};
+    private static final float[] equationScratch = new float[4];
+    
+    /**
      * Called by the command encoder mixin after a program is set up for a draw.
      * Only some kinds of draws are clipped, as the plane equation is only meaningful in their coordinate space.
      * The others get an equation that clips nothing.
      */
     public static void onProgramSetup(GlProgram program) {
         IEShader shader = (IEShader) program;
-        int uniformLocation = shader.ip_getClippingEquationUniformLocation();
-        if (uniformLocation == -1) {
+        int binding = shader.ip_getClippingUboBinding();
+        if (binding == -1) {
             return;
         }
         
@@ -218,44 +225,42 @@ public class FrontClipping {
         
         if (shouldClip && activeClipPlaneEquationBeforeModelView != null) {
             double[] equation = activeClipPlaneEquationBeforeModelView;
-            setClippingUniform(
-                shader, uniformLocation,
-                (float) equation[0], (float) equation[1],
-                (float) equation[2], (float) equation[3]
-            );
+            equationScratch[0] = (float) equation[0];
+            equationScratch[1] = (float) equation[1];
+            equationScratch[2] = (float) equation[2];
+            equationScratch[3] = (float) equation[3];
         }
         else {
-            setClippingUniform(shader, uniformLocation, 0, 0, 0, 1);
+            equationScratch[0] = 0;
+            equationScratch[1] = 0;
+            equationScratch[2] = 0;
+            equationScratch[3] = 1;
         }
+        
+        bindClippingBuffer(binding);
     }
     
     /**
-     * Shader setting can happen while another program, or no program, is bound.
-     * Iris leaves no program bound, so a plain glUniform call raises GL_INVALID_OPERATION.
-     * The core profile context may report less than OpenGL 4.1, so direct program access is not always available.
-     * Then the target program is bound temporarily and the previously bound program is restored.
+     * The uniform block is bound outside of the render pass's own uniform tracking.
+     * The encoder rebinds all of its uniforms whenever the pipeline changes,
+     * so a stale binding of another program is never left behind.
+     * The copy-write target is used for the upload, so the uniform buffer target of the encoder stays untouched.
      */
-    private static void setClippingUniform(
-        IEShader shader, int location, float x, float y, float z, float w
-    ) {
-        int programId = shader.ip_getProgramId();
-        GLCapabilities caps = GL.getCapabilities();
+    private static void bindClippingBuffer(int binding) {
+        if (clippingBuffer == 0) {
+            clippingBuffer = GL15.glGenBuffers();
+            GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, clippingBuffer);
+            GL15.glBufferData(GL31.GL_COPY_WRITE_BUFFER, 16L, GL15.GL_DYNAMIC_DRAW);
+            GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, 0);
+        }
         
-        if (caps.OpenGL41) {
-            GL41.glProgramUniform4f(programId, location, x, y, z, w);
+        if (!java.util.Arrays.equals(uploadedEquation, equationScratch)) {
+            GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, clippingBuffer);
+            GL15.glBufferSubData(GL31.GL_COPY_WRITE_BUFFER, 0L, equationScratch);
+            GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, 0);
+            System.arraycopy(equationScratch, 0, uploadedEquation, 0, 4);
         }
-        else if (caps.GL_ARB_separate_shader_objects) {
-            ARBSeparateShaderObjects.glProgramUniform4f(programId, location, x, y, z, w);
-        }
-        else {
-            int previousProgram = GL20.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-            if (previousProgram != programId) {
-                GL20.glUseProgram(programId);
-            }
-            GL20.glUniform4f(location, x, y, z, w);
-            if (previousProgram != programId) {
-                GL20.glUseProgram(previousProgram);
-            }
-        }
+        
+        GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, binding, clippingBuffer);
     }
 }

@@ -12,8 +12,8 @@ import java.util.ArrayList;
 
 /**
  * The submit storage is shared by the outer view and every portal view.
- * A nested render would draw and clear the nodes that the view containing it has not drawn yet.
- * So a nested render swaps in its own set of nodes, taken from this pool by nesting depth.
+ * A nested render would draw and drain the nodes that the view containing it has not drawn yet.
+ * So a nested render swaps in its own map of nodes, taken from this pool by nesting depth.
  */
 @Environment(EnvType.CLIENT)
 public class IPSubmitNodePool {
@@ -22,7 +22,7 @@ public class IPSubmitNodePool {
     private static final ArrayDeque<Int2ObjectAVLTreeMap<SubmitNodeCollection>> savedSets = new ArrayDeque<>();
     
     /**
-     * Installs an empty set of nodes. Every call must be paired with {@link #pop}.
+     * Installs an empty map of nodes. Every call must be paired with {@link #pop}.
      */
     public static void push(SubmitNodeStorage storage) {
         IESubmitNodeStorage ieStorage = (IESubmitNodeStorage) storage;
@@ -36,22 +36,13 @@ public class IPSubmitNodePool {
     }
     
     /**
-     * Discards the nodes that the nested render submitted and reinstalls the saved set.
+     * Discards the nodes that the nested render left behind and reinstalls the saved map.
+     * Vanilla drains the nodes that were drawn when it prepares the frame.
      */
     public static void pop(SubmitNodeStorage storage) {
-        storage.clear();
-        ((IESubmitNodeStorage) storage).ip_setSubmitsPerOrder(savedSets.pop());
-    }
-    
-    /**
-     * Recycles the pooled collections the way vanilla recycles the installed ones.
-     * Called when the storage ends the frame, when no nested render is active.
-     */
-    public static void endFrame() {
-        for (Int2ObjectAVLTreeMap<SubmitNodeCollection> set : pool) {
-            set.values().removeIf(collection -> !collection.wasUsed());
-            set.values().forEach(SubmitNodeCollection::endFrame);
-        }
+        IESubmitNodeStorage ieStorage = (IESubmitNodeStorage) storage;
+        ieStorage.ip_getSubmitsPerOrder().clear();
+        ieStorage.ip_setSubmitsPerOrder(savedSets.pop());
     }
     
     public static void clearPool() {

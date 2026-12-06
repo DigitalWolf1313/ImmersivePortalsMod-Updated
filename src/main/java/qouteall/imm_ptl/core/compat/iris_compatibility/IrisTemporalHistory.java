@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.irisshaders.iris.gl.GLDebug;
 import net.irisshaders.iris.gl.IrisRenderSystem;
 import net.irisshaders.iris.gl.texture.InternalTextureFormat;
@@ -75,7 +75,7 @@ public final class IrisTemporalHistory {
         ViewKey key = new ViewKey(client.level.dimension(),
             Collections.unmodifiableList(new ArrayList<>(WorldRenderInfo.getRenderingDescription())));
         active = views.computeIfAbsent(key, ignored -> new View());
-        var target = client.getMainRenderTarget();
+        var target = client.gameRenderer.mainRenderTarget();
         var captured = CapturedRenderingState.INSTANCE;
         boolean continuous = active.camera.begin(frame, CameraUniforms.getUnshiftedCameraPosition(),
             captured.getGbufferModelView(), captured.getGbufferProjection(),

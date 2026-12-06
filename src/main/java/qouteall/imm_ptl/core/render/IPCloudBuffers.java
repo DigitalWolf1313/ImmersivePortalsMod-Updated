@@ -1,11 +1,15 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.systems.RenderSystem;
 
+import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Gives each portal view its own cloud uniform buffer.
@@ -30,6 +34,9 @@ public class IPCloudBuffers {
     
     private static GpuBuffer current = null;
     
+    // The buffer that the view at each nesting layer prepared in this frame.
+    private static final Map<Integer, GpuBuffer> layerBuffers = new HashMap<>();
+    
     /**
      * Returns a buffer that no other view uses in this frame, and makes it the current one.
      */
@@ -43,7 +50,17 @@ public class IPCloudBuffers {
             ));
         }
         current = pool.get(used++);
+        layerBuffers.put(WorldRenderInfo.getRenderingLayer(), current);
         return current;
+    }
+    
+    /**
+     * Makes the buffer that the view at the nesting layer prepared the current one.
+     * A nested view's prepare replaces the current buffer, so the outer view selects its own again before it draws.
+     * The main view has no buffer of its own, so it gets the vanilla one.
+     */
+    public static void selectForLayer(int layer) {
+        current = layerBuffers.get(layer);
     }
     
     public static void releaseCurrent() {
@@ -58,5 +75,6 @@ public class IPCloudBuffers {
         slot = (slot + 1) % FRAME_SLOTS;
         used = 0;
         current = null;
+        layerBuffers.clear();
     }
 }

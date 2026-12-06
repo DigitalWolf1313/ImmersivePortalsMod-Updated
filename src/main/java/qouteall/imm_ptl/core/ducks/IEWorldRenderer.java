@@ -2,9 +2,10 @@ package qouteall.imm_ptl.core.ducks;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
@@ -24,8 +25,7 @@ public interface IEWorldRenderer {
         double cameraY,
         double cameraZ,
         float partialTick,
-        PoseStack matrixStack,
-        MultiBufferSource vertexConsumerProvider
+        PoseStack matrixStack
     );
     
     LevelRenderState ip_getLevelRenderState();
@@ -37,6 +37,12 @@ public interface IEWorldRenderer {
     void ip_setCollectedGizmos(SimpleGizmoCollector collector);
     
     RenderBuffers ip_getRenderBuffers();
+    
+    SubmitNodeStorage ip_getSubmitNodeStorage();
+    
+    FeatureRenderDispatcher ip_getFeatureRenderDispatcher();
+    
+    void ip_setFeatureRenderDispatcher(FeatureRenderDispatcher dispatcher);
     
     void ip_setRenderBuffers(RenderBuffers arg);
     

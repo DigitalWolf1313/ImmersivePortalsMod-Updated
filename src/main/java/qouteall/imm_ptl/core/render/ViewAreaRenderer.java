@@ -1,13 +1,14 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import qouteall.imm_ptl.core.render.IPTesselator;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -32,7 +33,7 @@ public class ViewAreaRenderer {
         renderPortalArea(
             portal, fogColor, modelViewMatrix, projectionMatrix,
             doFaceCulling, doModifyColor, doModifyDepth, doClip,
-            Minecraft.getInstance().getMainRenderTarget()
+            Minecraft.getInstance().gameRenderer.mainRenderTarget()
         );
     }
     
@@ -100,9 +101,9 @@ public class ViewAreaRenderer {
      */
     @Nullable
     public static MeshData buildViewAreaMesh(Vec3 fogColor, Portal portal, Vec3 cameraPos) {
-        Tesselator tessellator = Tesselator.getInstance();
+        IPTesselator tessellator = IPTesselator.getInstance();
         BufferBuilder bufferBuilder = tessellator
-            .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            .begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         
         Vec3 originRelativeToCamera = portal.getOriginPos().subtract(cameraPos);
         

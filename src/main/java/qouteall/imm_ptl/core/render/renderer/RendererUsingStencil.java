@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.render.renderer;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.profiling.Profiler;
@@ -91,15 +91,11 @@ public class RendererUsingStencil extends PortalRenderer {
     
     @Override
     public void prepareRendering() {
-        if (!IPPortingLibCompat.getIsStencilEnabled(client.getMainRenderTarget())) {
-            IPPortingLibCompat.setIsStencilEnabled(client.getMainRenderTarget(), true);
-            
-            if (Minecraft.useShaderTransparency()) {
-//                client.worldRenderer.reload();
-            }
+        if (!IPPortingLibCompat.getIsStencilEnabled(client.gameRenderer.mainRenderTarget())) {
+            IPPortingLibCompat.setIsStencilEnabled(client.gameRenderer.mainRenderTarget(), true);
         }
         
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), false);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
         
         GL11.glClearStencil(0);
         GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
@@ -221,10 +217,10 @@ public class RendererUsingStencil extends PortalRenderer {
         //always passes depth test
         GL11.glDepthFunc(GL_ALWAYS);
         
-        //the pixel's depth will be 1, which is the furthest
-        GL11.glDepthRange(1, 1);
+        // The depth is reversed, so a depth of 0 is the furthest.
+        GL11.glDepthRange(0, 0);
         
-        MyRenderHelper.renderScreenTriangle(false, true, true);
+        MyRenderHelper.renderScreenTriangle(false, true, false);
         
         //retrieve the state
         GlStateManager._colorMask(ColorTargetState.WRITE_ALL);

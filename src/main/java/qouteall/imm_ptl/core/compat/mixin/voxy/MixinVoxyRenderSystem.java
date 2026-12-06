@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.compat.mixin.voxy;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;

@@ -127,7 +127,7 @@ public class FogRendererContext {
         if (world == null) {
             throw new IllegalStateException("Cannot compute fog color without a client world");
         }
-        return computeFogColor(client.gameRenderer.getMainCamera(), world);
+        return computeFogColor(client.gameRenderer.mainCamera(), world);
     }
 
     private static Vec3 computeFogColor(Camera camera, ClientLevel world) {
@@ -138,7 +138,7 @@ public class FogRendererContext {
             camera,
             client.options.getEffectiveRenderDistance(),
             client.getDeltaTracker(),
-            client.gameRenderer.getBossOverlayWorldDarkening(partialTick),
+            client.gameRenderer.bossOverlayWorldDarkening(partialTick),
             world
         ).color;
         return new Vec3(color.x(), color.y(), color.z());

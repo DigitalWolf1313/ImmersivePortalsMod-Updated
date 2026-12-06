@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.mixin.client;
 
+import qouteall.imm_ptl.core.ducks.IEGameRenderer;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -7,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.util.profiling.Profiler;
 import org.jetbrains.annotations.Nullable;
@@ -37,18 +39,15 @@ import java.util.function.Function;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft implements IEMinecraftClient {
-    @Final
-    @Shadow
-    @Mutable
-    private RenderTarget mainRenderTarget;
-    
-    @Shadow
-    public Screen screen;
-    
     @Mutable
     @Shadow
     @Final
     public LevelRenderer levelRenderer;
+    
+    @Mutable
+    @Shadow
+    @Final
+    public LevelExtractor levelExtractor;
     
     @Shadow
     private static int fps;
@@ -56,11 +55,6 @@ public abstract class MixinMinecraft implements IEMinecraftClient {
     @Shadow
     @Nullable
     public ClientLevel level;
-    
-    @Mutable
-    @Shadow
-    @Final
-    private RenderBuffers renderBuffers;
     
     @Shadow
     @Final
@@ -170,43 +164,28 @@ public abstract class MixinMinecraft implements IEMinecraftClient {
         }
     }
     
-    //avoid messing up rendering states in fabulous
-    @Inject(method = "Lnet/minecraft/client/Minecraft;useShaderTransparency()Z", at = @At("HEAD"), cancellable = true)
-    private static void onIsFabulousGraphicsOrBetter(CallbackInfoReturnable<Boolean> cir) {
-        if (WorldRenderInfo.isRendering()) {
-            cir.setReturnValue(false);
-        }
-    }
-    
-    @Inject(
-        method = "addInitialScreens",
-        at = @At("RETURN")
-    )
-    private void onAddInitialScreens(List<Function<Runnable, Screen>> output, CallbackInfoReturnable<Boolean> cir) {
-        IPConfig config = IPConfig.getConfig();
-        if (!config.initialScreenShown) {
-            output.add(IPortalInitialScreen::new);
-        }
-    }
-    
     @Override
     public void ip_setFrameBuffer(RenderTarget buffer) {
-        mainRenderTarget = buffer;
+        ((IEGameRenderer) Minecraft.getInstance().gameRenderer).ip_setFrameBuffer(buffer);
     }
     
     @Override
     public Screen ip_getCurrentScreen() {
-        return screen;
+        return Minecraft.getInstance().gui.screen();
     }
     
     @Override
     public void ip_setWorldRenderer(LevelRenderer r) {
         levelRenderer = r;
+        LevelExtractor pairedExtractor = ClientWorldLoader.getExtractorOfRenderer(r);
+        if (pairedExtractor != null) {
+            levelExtractor = pairedExtractor;
+        }
     }
     
     @Override
     public void ip_setRenderBuffers(RenderBuffers arg) {
-        renderBuffers = arg;
+        ((IEGameRenderer) Minecraft.getInstance().gameRenderer).ip_setRenderBuffers(arg);
     }
     
     @Override

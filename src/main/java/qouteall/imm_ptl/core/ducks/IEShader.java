@@ -1,10 +1,10 @@
 package qouteall.imm_ptl.core.ducks;
 
-import com.mojang.blaze3d.opengl.Uniform;
-import org.jetbrains.annotations.Nullable;
-
 public interface IEShader {
-    int ip_getClippingEquationUniformLocation();
+    /**
+     * Returns the uniform block binding of the clipping block, or -1 when the program has none.
+     */
+    int ip_getClippingUboBinding();
     
     int ip_getProgramId();
 }

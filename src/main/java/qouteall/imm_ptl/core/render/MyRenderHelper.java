@@ -1,17 +1,18 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.opengl.Uniform;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.Uniform;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import qouteall.imm_ptl.core.render.IPTesselator;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -162,7 +163,7 @@ public class MyRenderHelper {
         Matrix4f projectionMatrix
     ) {
         drawPortalAreaWithFramebuffer(
-            portal, textureProvider, client.getMainRenderTarget(),
+            portal, textureProvider, client.gameRenderer.mainRenderTarget(),
             modelViewMatrix, projectionMatrix
         );
     }
@@ -188,7 +189,7 @@ public class MyRenderHelper {
             PortalPipelines.drawFbInArea(false),
             mesh, destination,
             modelViewMatrix, IPRenderSystem.uploadProjectionMatrix(projectionMatrix),
-            pass -> pass.bindTexture(
+            pass -> pass.setUniform(
                 "DiffuseSampler", textureProvider.getColorTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
             ),
@@ -221,16 +222,16 @@ public class MyRenderHelper {
         PortalDraw.drawMesh(
             "screen triangle",
             PortalPipelines.screenTriangle(writeColor, writeDepth, depthTest),
-            buildScreenTriangleMesh(r, g, b, a), client.getMainRenderTarget(),
+            buildScreenTriangleMesh(r, g, b, a), client.gameRenderer.mainRenderTarget(),
             new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(new Matrix4f()),
             null, false, false
         );
     }
     
     private static MeshData buildScreenTriangleMesh(int r, int g, int b, int a) {
-        Tesselator tessellator = Tesselator.getInstance();
+        IPTesselator tessellator = IPTesselator.getInstance();
         BufferBuilder bufferBuilder = tessellator
-            .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            .begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         
         bufferBuilder.addVertex(1, -1, 0).setColor(r, g, b, a);
         bufferBuilder.addVertex(1, 1, 0).setColor(r, g, b, a);
@@ -313,7 +314,7 @@ public class MyRenderHelper {
         int x, int y, int viewportWidth, int viewportHeight
     ) {
         drawFramebufferWithCoordinatesAndDimensions(
-            textureProvider, client.getMainRenderTarget(), doUseAlphaBlend, doEnableModifyAlpha,
+            textureProvider, client.gameRenderer.mainRenderTarget(), doUseAlphaBlend, doEnableModifyAlpha,
             x, y, viewportWidth, viewportHeight
         );
     }
@@ -341,7 +342,7 @@ public class MyRenderHelper {
     ) {
         CHelper.checkGlError();
         
-        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+        BufferBuilder bufferBuilder = IPTesselator.getInstance().begin(PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION);
         bufferBuilder.addVertex(0.0f, 0.0f, 0.0f);
         bufferBuilder.addVertex(1.0f, 0.0f, 0.0f);
         bufferBuilder.addVertex(1.0f, 1.0f, 0.0f);
@@ -359,7 +360,7 @@ public class MyRenderHelper {
             bufferBuilder.buildOrThrow(), destination,
             new Matrix4f(), null,
             pass -> {
-                pass.bindTexture(
+                pass.setUniform(
                     "InSampler", textureProvider.getColorTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                 );
@@ -371,7 +372,7 @@ public class MyRenderHelper {
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         
-        GlStateManager._enableBlend();
+        GlStateManager._enableBlend(0);
         GlStateManager._blendFuncSeparate(770, 771, 1, 0);
         
         CHelper.checkGlError();
@@ -409,12 +410,12 @@ public class MyRenderHelper {
         ClientWorldLoader.WORLD_RENDERER_MAP.forEach((dim, worldRenderer) -> {
             Validate.notNull(client.level, "client.level is null");
             if (client.level.dimension() != dim) {
-                SectionRenderDispatcher dispatcher = worldRenderer.getSectionRenderDispatcher();
+                SectionRenderDispatcher dispatcher = worldRenderer.sectionRenderDispatcher();
                 if (dispatcher != null) {
                     // Chunk compile threads add staged allocations under this lock.
                     dispatcher.lock();
                     try {
-                        dispatcher.uploadGlobalGeomBuffersToGPU();
+                        dispatcher.uploadTerrainBuffersToGpu();
                     }
                     finally {
                         dispatcher.unlock();
@@ -445,8 +446,8 @@ public class MyRenderHelper {
         GlStateManager._viewport(
             0,
             0,
-            client.getMainRenderTarget().width,
-            client.getMainRenderTarget().height
+            client.gameRenderer.mainRenderTarget().width,
+            client.gameRenderer.mainRenderTarget().height
         );
     }
     
@@ -479,8 +480,8 @@ public class MyRenderHelper {
         }
         debugEnabled = false;
         
-        int width = client.getMainRenderTarget().width;
-        int height = client.getMainRenderTarget().height;
+        int width = client.gameRenderer.mainRenderTarget().width;
+        int height = client.gameRenderer.mainRenderTarget().height;
         
         
         ByteBuffer directBuffer = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.LITTLE_ENDIAN);
@@ -530,8 +531,8 @@ public class MyRenderHelper {
         }
         debugEnabled = false;
         
-        int width = client.getMainRenderTarget().width;
-        int height = client.getMainRenderTarget().height;
+        int width = client.gameRenderer.mainRenderTarget().width;
+        int height = client.gameRenderer.mainRenderTarget().height;
         
         
         ByteBuffer directBuffer = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.LITTLE_ENDIAN);

@@ -10,7 +10,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -925,7 +924,7 @@ public class ClientPortalWandPortalDrag {
     
     public static void render(
         PoseStack matrixStack,
-        MultiBufferSource.BufferSource bufferSource,
+        WandLineBuffer bufferSource,
         double camX, double camY, double camZ
     ) {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -964,7 +963,7 @@ public class ClientPortalWandPortalDrag {
         
         Vec3 cameraPos = new Vec3(camX, camY, camZ);
         
-        VertexConsumer vertexConsumer = bufferSource.getBuffer(RenderTypes.lines());
+        VertexConsumer vertexConsumer = bufferSource.getBuffer();
         
         Vec3 renderedCursor = getCursorToRender();
         if (renderedCursor != null) {
@@ -1047,7 +1046,7 @@ public class ClientPortalWandPortalDrag {
             renderWidthHeightLineSegment(matrixStack, cameraPos, vertexConsumer, rect);
         }
         
-        VertexConsumer debugLineStripConsumer = bufferSource.getBuffer(RenderTypes.lines());
+        VertexConsumer debugLineStripConsumer = bufferSource.getBuffer();
         
         RenderedPlane plane = renderedPlane.getCurrent();
         if (plane != null && plane.plane() != null && plane.plane().dimension() == currDim) {

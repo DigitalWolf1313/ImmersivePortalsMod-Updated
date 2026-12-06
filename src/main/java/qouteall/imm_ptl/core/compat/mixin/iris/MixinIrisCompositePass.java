@@ -25,7 +25,7 @@ public class MixinIrisCompositePass {
         if (IPCGlobal.renderer instanceof ExperimentalIrisPortalRenderer
             && !framebuffer.hasDepthAttachment()
         ) {
-            framebuffer.addDepthAttachment(Minecraft.getInstance().getMainRenderTarget().getDepthTexture());
+            framebuffer.addDepthAttachment(Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTexture());
         }
         
         original.call(framebuffer);

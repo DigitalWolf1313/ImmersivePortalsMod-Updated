@@ -1,23 +1,24 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 
+import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.function.Consumer;
 
 /**
@@ -59,7 +60,7 @@ public class PortalDraw {
         @Nullable Consumer<RenderPass> setup, boolean clip, boolean depthAlways
     ) {
         GpuTextureView color = target.getColorTextureView();
-        GpuTextureView depth = target.useDepth ? target.getDepthTextureView() : null;
+        GpuTextureView depth = target.hasDepth() ? target.getDepthTextureView() : null;
         
         drawMeshToViews(
             label, pipeline, meshData, color, depth,
@@ -87,25 +88,35 @@ public class PortalDraw {
         FrontClipping.forceApplyClipping = clip;
         PortalDraw.depthAlways = depthAlways;
         
+        GpuDevice device = RenderSystem.getDevice();
+        GpuBuffer vertexBuffer = null;
+        GpuBuffer ownedIndexBuffer = null;
+        
         try (meshData) {
-            GpuBuffer vertexBuffer = pipeline.getVertexFormat().uploadImmediateVertexBuffer(meshData.vertexBuffer());
+            vertexBuffer = device.createBuffer(
+                () -> "Immersive Portals vertices " + label, GpuBuffer.USAGE_VERTEX, meshData.vertexBuffer()
+            );
+            
             GpuBuffer indexBuffer;
-            VertexFormat.IndexType indexType;
+            IndexType indexType;
             if (meshData.indexBuffer() == null) {
                 RenderSystem.AutoStorageIndexBuffer sequential =
-                    RenderSystem.getSequentialBuffer(meshData.drawState().mode());
+                    RenderSystem.getSequentialBuffer(meshData.drawState().primitiveTopology());
                 indexBuffer = sequential.getBuffer(meshData.drawState().indexCount());
                 indexType = sequential.type();
             }
             else {
-                indexBuffer = pipeline.getVertexFormat().uploadImmediateIndexBuffer(meshData.indexBuffer());
+                ownedIndexBuffer = device.createBuffer(
+                    () -> "Immersive Portals indices " + label, GpuBuffer.USAGE_INDEX, meshData.indexBuffer()
+                );
+                indexBuffer = ownedIndexBuffer;
                 indexType = meshData.drawState().indexType();
             }
             
-            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Immersive Portals " + label, color, OptionalInt.empty(), depth, OptionalDouble.empty()
+            try (RenderPass pass = device.createCommandEncoder().createRenderPass(
+                () -> "Immersive Portals " + label, color, Optional.empty(), depth, OptionalDouble.empty()
             )) {
-                pass.setPipeline(pipeline);
+                pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transform);
                 if (projection != null) {
@@ -114,15 +125,21 @@ public class PortalDraw {
                 if (setup != null) {
                     setup.accept(pass);
                 }
-                pass.setVertexBuffer(0, vertexBuffer);
+                pass.setVertexBuffer(0, vertexBuffer.slice());
                 pass.setIndexBuffer(indexBuffer, indexType);
-                pass.drawIndexed(0, 0, meshData.drawState().indexCount(), 1);
+                pass.drawIndexed(meshData.drawState().indexCount(), 1, 0, 0, 0);
                 suppressUnbind = true;
             }
         }
         finally {
+            if (vertexBuffer != null) {
+                vertexBuffer.close();
+            }
+            if (ownedIndexBuffer != null) {
+                ownedIndexBuffer.close();
+            }
             if (depthAlways) {
-                GlStateManager._depthFunc(GL11.GL_LEQUAL);
+                GlStateManager._depthFunc(GL11.GL_GEQUAL);
             }
             suppressUnbind = false;
             PortalDraw.depthAlways = false;

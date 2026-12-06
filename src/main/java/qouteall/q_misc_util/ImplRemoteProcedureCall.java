@@ -407,7 +407,7 @@ public class ImplRemoteProcedureCall {
     
     @Environment(EnvType.CLIENT)
     private static void clientTellFailure() {
-        Minecraft.getInstance().gui.getChat().addClientSystemMessage(Component.literal(
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal(
             "The client failed to process a packet from server. See the log for details."
         ).withStyle(ChatFormatting.RED));
     }

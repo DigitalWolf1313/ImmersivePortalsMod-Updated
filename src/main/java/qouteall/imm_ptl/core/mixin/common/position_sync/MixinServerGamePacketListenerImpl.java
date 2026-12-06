@@ -179,28 +179,25 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
      * See {@link CollisionHelper#notifyCollidingPortalsForMovement}
      */
     @Inject(
-        method = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;handleMovePlayer(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
+        method = "handlePlayerPositionChange",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"
         )
     )
-    private void onBeforeApplyingMovePacket(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+    private void onBeforeApplyingMovePacket(
+        double requestedX, double requestedY, double requestedZ,
+        float requestedYRot, float requestedXRot,
+        boolean isOnGround, boolean horizontalCollision,
+        CallbackInfo ci
+    ) {
         if (!IPGlobal.crossPortalCollision) {
-            return;
-        }
-        
-        if (!packet.hasPosition()) {
             return;
         }
         
         CollisionHelper.notifyCollidingPortalsForMovement(
             player,
-            new Vec3(
-                packet.getX(player.getX()),
-                packet.getY(player.getY()),
-                packet.getZ(player.getZ())
-            )
+            new Vec3(requestedX, requestedY, requestedZ)
         );
     }
     

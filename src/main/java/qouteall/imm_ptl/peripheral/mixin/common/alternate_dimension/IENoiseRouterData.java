@@ -2,7 +2,7 @@ package qouteall.imm_ptl.peripheral.mixin.common.alternate_dimension;
 
 import net.minecraft.core.HolderGetter;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.NoiseRouterData;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,7 +22,7 @@ public interface IENoiseRouterData {
     }
     
     @Invoker("postProcess")
-    public static DensityFunction ip_postProcess(DensityFunction slide) {
+    public static DensityFunction ip_postProcess(DensityFunction slide, int cellSizeXz, int cellSizeY) {
         throw new RuntimeException();
     }
     

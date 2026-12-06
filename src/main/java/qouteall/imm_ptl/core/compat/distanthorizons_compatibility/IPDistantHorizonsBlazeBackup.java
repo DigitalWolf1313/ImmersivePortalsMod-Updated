@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.compat.distanthorizons_compatibility;
 
-import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.seibel.distanthorizons.common.render.blaze.BlazeDhMetaRenderer;
 import com.seibel.distanthorizons.common.render.blaze.wrappers.texture.BlazeTextureWrapper;
 import org.lwjgl.opengl.GL11;

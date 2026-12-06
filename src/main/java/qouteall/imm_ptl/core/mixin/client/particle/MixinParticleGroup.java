@@ -16,7 +16,7 @@ public class MixinParticleGroup {
     @Inject(method = "tickParticle", at = @At("HEAD"), cancellable = true)
     private void onTickParticle(Particle particle, CallbackInfo ci) {
         // A particle that crossed a portal during this tick would tick again in the world it entered.
-        int guiTick = Minecraft.getInstance().gui.getGuiTicks();
+        int guiTick = Minecraft.getInstance().gui.hud.getGuiTicks();
         IEParticleTickStamp stamp = (IEParticleTickStamp) particle;
         if (stamp.portal_getLastTickStamp() == guiTick) {
             ci.cancel();

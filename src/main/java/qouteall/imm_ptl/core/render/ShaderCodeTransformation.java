@@ -18,11 +18,11 @@ public class ShaderCodeTransformation {
         vs, fs
     }
     
-    private static boolean matches(ShaderType me, com.mojang.blaze3d.shaders.ShaderType type) {
-        if (type == com.mojang.blaze3d.shaders.ShaderType.FRAGMENT) {
+    private static boolean matches(ShaderType me, com.mojang.renderpearl.api.pipeline.ShaderType type) {
+        if (type == com.mojang.renderpearl.api.pipeline.ShaderType.FRAGMENT) {
             return me == ShaderType.fs;
         }
-        else if (type == com.mojang.blaze3d.shaders.ShaderType.VERTEX) {
+        else if (type == com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX) {
             return me == ShaderType.vs;
         }
         return false;
@@ -68,13 +68,13 @@ public class ShaderCodeTransformation {
         }
     }
     
-    public static String transform(com.mojang.blaze3d.shaders.ShaderType type, String shaderId, String inputCode) {
+    public static String transform(com.mojang.renderpearl.api.pipeline.ShaderType type, String shaderId, String inputCode) {
         if (configs == null) {
             LOGGER.info("Shader Transform Skipping {}", shaderId);
             return inputCode;
         }
         
-        if (inputCode.contains("uniform vec4 iportal_ClippingEquation")) {
+        if (inputCode.contains("iportal_ClippingEquation")) {
             return inputCode;
         }
         
@@ -119,7 +119,7 @@ public class ShaderCodeTransformation {
     }
     
     @Nullable
-    private static Config getConfig(com.mojang.blaze3d.shaders.ShaderType type, String shaderId) {
+    private static Config getConfig(com.mojang.renderpearl.api.pipeline.ShaderType type, String shaderId) {
         String shortId = getShortShaderId(shaderId);
         return configs.stream().filter(
             config -> matches(config.type, type) &&

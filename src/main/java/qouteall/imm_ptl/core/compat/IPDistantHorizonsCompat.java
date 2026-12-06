@@ -15,7 +15,7 @@ import com.seibel.distanthorizons.core.dependencyInjection.SingletonInjector;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.wrapperInterfaces.render.AbstractDhRenderApiDefinition;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
-import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -206,7 +206,7 @@ public class IPDistantHorizonsCompat {
         
         boolean useBlaze = isBlazeBackend();
         
-        var mainTarget = Minecraft.getInstance().getMainRenderTarget();
+        var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         int width = mainTarget.width;
         int height = mainTarget.height;
         
@@ -314,7 +314,7 @@ public class IPDistantHorizonsCompat {
             return;
         }
         
-        if (!(Minecraft.getInstance().getMainRenderTarget().getDepthTexture() instanceof GlTexture depthTexture)) {
+        if (!(Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTexture() instanceof GlTexture depthTexture)) {
             return;
         }
         int depthTextureId = depthTexture.glId();

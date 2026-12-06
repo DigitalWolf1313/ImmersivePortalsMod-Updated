@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
@@ -53,7 +53,7 @@ public class GuiPortalRendering {
         
         MyRenderHelper.restoreViewPort();
         
-        RenderTarget mcFb = MyGameRenderer.client.getMainRenderTarget();
+        RenderTarget mcFb = MyGameRenderer.client.gameRenderer.mainRenderTarget();
         
         Validate.isTrue(mcFb != framebuffer);
         
@@ -62,8 +62,8 @@ public class GuiPortalRendering {
         if (!worldRenderInfo.doRenderSky) {
             // Pre-clears the framebuffer with zero alpha because the sky is not rendered.
             RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
-                framebuffer.getColorTexture(), 0,
-                framebuffer.getDepthTexture(), 1.0
+                framebuffer.getColorTexture(), new org.joml.Vector4f(0, 0, 0, 0),
+                framebuffer.getDepthTexture(), RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE
             );
         }
         
@@ -101,7 +101,7 @@ public class GuiPortalRendering {
         
         Validate.isTrue(!renderingTasks.containsKey(renderTarget));
         
-        RenderTarget mcFB = Minecraft.getInstance().getMainRenderTarget();
+        RenderTarget mcFB = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (renderTarget.width != mcFB.width || renderTarget.height != mcFB.height) {
             renderTarget.resize(mcFB.width, mcFB.height);
             LOGGER.info("Resized Framebuffer for GUI Portal Rendering");

@@ -2,8 +2,8 @@ package qouteall.imm_ptl.core.mixin.client.render;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.vertex.StagingBuffer;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.vertex.UberGpuBuffer;
 import org.spongepowered.asm.mixin.Mixin;
 
@@ -33,12 +33,12 @@ public class MixinUberGpuBuffer<T> {
      */
     @WrapMethod(method = "uploadStagedAllocations")
     private boolean ip_wrapUploadStagedAllocations(
-        GpuDevice gpuDevice, CommandEncoder encoder,
+        GpuDevice gpuDevice, StagingBuffer.Uploader uploader,
         Operation<Boolean> original
     ) {
         synchronized (this) {
             try {
-                return original.call(gpuDevice, encoder);
+                return original.call(gpuDevice, uploader);
             }
             catch (NullPointerException e) {
                 return false;

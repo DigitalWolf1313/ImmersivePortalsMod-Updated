@@ -2,7 +2,7 @@ package qouteall.imm_ptl.core.mixin.client.render;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import org.spongepowered.asm.mixin.Final;
@@ -21,8 +21,12 @@ public class MixinCloudRenderer_Buffers {
     private MappableRingBuffer ubo;
     
     // A portal view uses its own cloud uniform buffer, see IPCloudBuffers.
-    @Inject(method = "render", at = @At("HEAD"))
-    private void ip_onRenderHead(CallbackInfo ci) {
+    // The buffer is written in the public prepare and bound in the private render.
+    @Inject(
+        method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
+        at = @At("HEAD")
+    )
+    private void ip_onPrepareHead(CallbackInfo ci) {
         if (WorldRenderInfo.isRendering()) {
             IPCloudBuffers.acquire();
         }
@@ -31,11 +35,25 @@ public class MixinCloudRenderer_Buffers {
         }
     }
     
+    // Each view binds the buffer that it prepared, even when a nested portal view prepared after it.
+    // The main view binds the vanilla buffer.
+    @Inject(
+        method = "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V",
+        at = @At("HEAD")
+    )
+    private void ip_onRenderHead(CallbackInfo ci) {
+        IPCloudBuffers.selectForLayer(WorldRenderInfo.getRenderingLayer());
+    }
+    
+    // The same method also calls currentBuffer on the cell buffer, so the buffer is compared.
     @WrapOperation(
-        method = "render",
+        method = {
+            "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
+            "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"
+        },
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/MappableRingBuffer;currentBuffer()Lcom/mojang/blaze3d/buffers/GpuBuffer;"
+            target = "Lnet/minecraft/client/renderer/MappableRingBuffer;currentBuffer()Lcom/mojang/renderpearl/api/buffers/GpuBuffer;"
         )
     )
     private GpuBuffer ip_useOwnUboForPortalView(MappableRingBuffer instance, Operation<GpuBuffer> original) {

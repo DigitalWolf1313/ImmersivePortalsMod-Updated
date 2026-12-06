@@ -1,29 +1,42 @@
 package qouteall.imm_ptl.core.render;
 
-import org.jetbrains.annotations.Nullable;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
-import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The render pipelines used for drawing portal view areas, portal fog and framebuffer blits.
  * A pipeline fixes the depth, cull, blend and write-mask state, so each state combination is its own pipeline.
  * The variants are created on first use and kept for the rest of the session.
+ * The depth buffer is reversed, so a nearer fragment has a greater depth and the depth test is greater-or-equal.
  */
 public class PortalPipelines {
     private static final String NAMESPACE = "immersive_portals";
+    
+    private static final BindGroupLayout DIFFUSE_SAMPLER = BindGroupLayout.builder()
+        .withUniform("DiffuseSampler", UniformType.COMBINED_IMAGE_SAMPLER).build();
+    
+    private static final BindGroupLayout DEST_FOG = BindGroupLayout.builder()
+        .withUniform("DestFog", UniformType.UNIFORM_BUFFER).build();
     
     private static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(NAMESPACE, path);
@@ -34,13 +47,20 @@ public class PortalPipelines {
      */
     private static ColorTargetState colorState(@Nullable BlendFunction blend, boolean writeRgb, boolean writeAlpha) {
         int mask = (writeRgb ? ColorTargetState.WRITE_COLOR : 0) | (writeAlpha ? ColorTargetState.WRITE_ALPHA : 0);
-        return new ColorTargetState(java.util.Optional.ofNullable(blend), mask);
+        return new ColorTargetState(Optional.ofNullable(blend), GpuFormat.RGBA8_UNORM, mask);
     }
     
     private static RenderPipeline.Builder withMatrices(RenderPipeline.Builder builder) {
         return builder
-            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-            .withUniform("Projection", UniformType.UNIFORM_BUFFER);
+            .withBindGroupLayout(BindGroupLayouts.GLOBALS)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS);
+    }
+    
+    private static RenderPipeline.Builder withPositionColorTriangles(RenderPipeline.Builder builder) {
+        return builder
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
     }
     
     private static final Map<Integer, RenderPipeline> portalAreaPipelines = new HashMap<>();
@@ -51,12 +71,11 @@ public class PortalPipelines {
      */
     public static RenderPipeline portalArea(boolean cull, boolean writeColor, boolean writeDepth) {
         int key = (cull ? 1 : 0) | (writeColor ? 2 : 0) | (writeDepth ? 4 : 0);
-        return portalAreaPipelines.computeIfAbsent(key, k -> withMatrices(RenderPipeline.builder())
+        return portalAreaPipelines.computeIfAbsent(key, k -> withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
             .withLocation(id("pipeline/portal_area_" + k))
             .withVertexShader(id("core/portal_area"))
             .withFragmentShader(id("core/portal_area"))
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
-            .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, writeDepth))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, writeDepth))
             .withCull(cull)
             .withColorTargetState(colorState(null, writeColor, writeColor))
             .build()
@@ -72,13 +91,12 @@ public class PortalPipelines {
      */
     public static RenderPipeline portalShadowArea() {
         if (portalShadowAreaPipeline == null) {
-            portalShadowAreaPipeline = withMatrices(RenderPipeline.builder())
+            portalShadowAreaPipeline = withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
                 .withLocation(id("pipeline/portal_shadow_area"))
                 .withVertexShader(id("core/portal_area"))
                 .withFragmentShader(id("core/portal_area"))
-                .withSampler("Sampler0")
-                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
-                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
+                .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
                 .withCull(false)
                 .withColorTargetState(colorState(null, true, true))
                 .build();
@@ -94,13 +112,12 @@ public class PortalPipelines {
      */
     public static RenderPipeline drawFbInArea(boolean cull) {
         int key = cull ? 1 : 0;
-        return drawFbInAreaPipelines.computeIfAbsent(key, k -> withMatrices(RenderPipeline.builder())
+        return drawFbInAreaPipelines.computeIfAbsent(key, k -> withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
             .withLocation(id("pipeline/portal_draw_fb_in_area_" + k))
             .withVertexShader(id("core/portal_draw_fb_in_area"))
             .withFragmentShader(id("core/portal_draw_fb_in_area"))
-            .withSampler("DiffuseSampler")
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
-            .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
+            .withBindGroupLayout(DIFFUSE_SAMPLER)
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
             .withCull(cull)
             .withColorTargetState(colorState(null, true, true))
             .build()
@@ -115,19 +132,18 @@ public class PortalPipelines {
      */
     public static RenderPipeline portalFog() {
         if (portalFogPipeline == null) {
-            portalFogPipeline = withMatrices(RenderPipeline.builder())
+            portalFogPipeline = withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
                 .withLocation(id("pipeline/portal_fog"))
                 .withVertexShader(id("core/portal_fog"))
                 .withFragmentShader(id("core/portal_fog"))
-                .withUniform("Fog", UniformType.UNIFORM_BUFFER)
-                .withUniform("DestFog", UniformType.UNIFORM_BUFFER)
-                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
-                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
+                .withBindGroupLayout(BindGroupLayouts.FOG)
+                .withBindGroupLayout(DEST_FOG)
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
                 .withCull(false)
                 // Vanilla fog changes RGB and preserves framebuffer alpha.
                 .withColorTargetState(colorState(new BlendFunction(
-                    SourceFactor.SRC_ALPHA, DestFactor.ONE_MINUS_SRC_ALPHA,
-                    SourceFactor.ZERO, DestFactor.ONE
+                    BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA,
+                    BlendFactor.ZERO, BlendFactor.ONE
                 ), true, true))
                 .build();
         }
@@ -138,37 +154,38 @@ public class PortalPipelines {
     
     /**
      * Draws a framebuffer onto the current target with a unit quad.
-     * With alpha blending it uses vanilla's blit shader and treats the source as premultiplied.
+     * With alpha blending it uses vanilla's blit fragment shader and treats the source as premultiplied.
      * Without it, the source is copied with the alpha forced to one.
      */
     public static RenderPipeline blit(boolean alphaBlend, boolean writeAlpha) {
         int key = (alphaBlend ? 1 : 0) | (writeAlpha ? 2 : 0);
-        return blitPipelines.computeIfAbsent(key, k -> {
-            RenderPipeline.Builder builder = RenderPipeline.builder()
-                .withLocation(id("pipeline/blit_" + k))
-                .withVertexShader(alphaBlend ? Identifier.withDefaultNamespace("core/blit_screen") : id("core/blit_screen_noblend"))
-                .withFragmentShader(alphaBlend ? Identifier.withDefaultNamespace("core/blit_screen") : id("core/blit_screen_noblend"))
-                .withSampler("InSampler")
-                .withVertexFormat(DefaultVertexFormat.POSITION, VertexFormat.Mode.QUADS)
-                .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
-                .withCull(false)
-                // The framebuffer holds premultiplied color when it contains translucent things.
-                .withColorTargetState(colorState(
-                    alphaBlend ? new BlendFunction(
-                        SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA,
-                        SourceFactor.ZERO, DestFactor.ONE
-                    ) : null,
-                    true, writeAlpha
-                ));
-            return builder.build();
-        });
+        return blitPipelines.computeIfAbsent(key, k -> RenderPipeline.builder()
+            .withLocation(id("pipeline/blit_" + k))
+            .withVertexShader(id("core/blit_screen_noblend"))
+            .withFragmentShader(alphaBlend ? Identifier.withDefaultNamespace("core/blit_screen") : id("core/blit_screen_noblend"))
+            .withBindGroupLayout(BindGroupLayouts.GLOBALS)
+            .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+            .withVertexBinding(0, DefaultVertexFormat.POSITION)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
+            .withCull(false)
+            // The framebuffer holds premultiplied color when it contains translucent things.
+            .withColorTargetState(colorState(
+                alphaBlend ? new BlendFunction(
+                    BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA,
+                    BlendFactor.ZERO, BlendFactor.ONE
+                ) : null,
+                true, writeAlpha
+            ))
+            .build()
+        );
     }
     
     private static RenderPipeline portalOverlayPipeline;
     
     /**
      * Draws the block overlay of a breakable portal.
-     * It reuses the shader, samplers and uniforms of the translucent item entity pipeline,
+     * It reuses the shaders, vertex bindings, bind groups and defines of the translucent item entity pipeline,
      * but it does not write depth and it is biased towards the camera.
      */
     public static RenderPipeline portalOverlay() {
@@ -176,24 +193,21 @@ public class PortalPipelines {
             RenderPipeline base = RenderPipelines.ENTITY_TRANSLUCENT_CULL;
             RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(id("pipeline/portal_overlay"))
-                .withVertexShader(base.getVertexShader())
-                .withFragmentShader(base.getFragmentShader())
-                .withVertexFormat(base.getVertexFormat(), base.getVertexFormatMode())
+                .withVertexShader(base.getShaders().get(ShaderType.VERTEX))
+                .withFragmentShader(base.getShaders().get(ShaderType.FRAGMENT))
+                .withPrimitiveTopology(base.getPrimitiveTopology())
+                .withPushConstantSize(base.pushConstantSize())
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false, -1.0f, -10.0f));
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false, 1.0f, 10.0f));
+            List<@Nullable VertexFormat> bindings = base.getVertexFormatBindings();
+            for (int i = 0; i < bindings.size(); i++) {
+                if (bindings.get(i) != null) {
+                    builder.withVertexBinding(i, bindings.get(i));
+                }
+            }
+            base.getBindGroupLayouts().forEach(builder::withBindGroupLayout);
             base.getShaderDefines().values().forEach((k, v) -> builder.withShaderDefine(k, Float.parseFloat(v)));
             base.getShaderDefines().flags().forEach(builder::withShaderDefine);
-            for (String sampler : base.getSamplers()) {
-                builder.withSampler(sampler);
-            }
-            for (RenderPipeline.UniformDescription uniform : base.getUniforms()) {
-                if (uniform.textureFormat() == null) {
-                    builder.withUniform(uniform.name(), uniform.type());
-                }
-                else {
-                    builder.withUniform(uniform.name(), uniform.type(), uniform.textureFormat());
-                }
-            }
             portalOverlayPipeline = builder.build();
         }
         return portalOverlayPipeline;
@@ -206,11 +220,10 @@ public class PortalPipelines {
      */
     public static RenderPipeline solidColor() {
         if (solidColorPipeline == null) {
-            solidColorPipeline = withMatrices(RenderPipeline.builder())
+            solidColorPipeline = withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
                 .withLocation(id("pipeline/solid_color"))
                 .withVertexShader(Identifier.withDefaultNamespace("core/position_color"))
                 .withFragmentShader(Identifier.withDefaultNamespace("core/position_color"))
-                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
                 .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
@@ -223,18 +236,17 @@ public class PortalPipelines {
     
     /**
      * Draws solid-colored triangles given in clip space, without blending.
-     * The depth test uses the less-or-equal function when enabled.
-     * Depth only gets written when the depth test is enabled.
+     * The depth test uses the greater-or-equal function when enabled.
+     * The depth is reversed, so the greater-or-equal function lets nearer fragments pass.
      */
     public static RenderPipeline screenTriangle(boolean writeColor, boolean writeDepth, boolean depthTest) {
         int key = (writeColor ? 1 : 0) | (writeDepth ? 2 : 0) | (depthTest ? 4 : 0);
-        return screenTrianglePipelines.computeIfAbsent(key, k -> withMatrices(RenderPipeline.builder())
+        return screenTrianglePipelines.computeIfAbsent(key, k -> withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
             .withLocation(id("pipeline/screen_triangle_" + k))
             .withVertexShader(Identifier.withDefaultNamespace("core/position_color"))
             .withFragmentShader(Identifier.withDefaultNamespace("core/position_color"))
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(
-                depthTest ? CompareOp.LESS_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, writeDepth
+                depthTest ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, writeDepth
             ))
             .withCull(false)
             .withColorTargetState(colorState(null, writeColor, writeColor))

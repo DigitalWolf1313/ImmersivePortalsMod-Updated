@@ -27,8 +27,7 @@ public class MixinIrisShadowRenderer {
         IrisPortalShadowCaster.render();
         // Iris has already switched the level renderer to its shadow buffers here.
         CrossPortalEntityRenderer.renderProjectionsInIrisShadowPass(
-            ShadowRenderer.MODELVIEW, ShadowRenderer.FRUSTUM,
-            levelRenderer.getRenderBuffers().bufferSource()
+            ShadowRenderer.MODELVIEW, ShadowRenderer.FRUSTUM
         );
     }
 }

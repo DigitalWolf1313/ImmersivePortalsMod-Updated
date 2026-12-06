@@ -1,11 +1,13 @@
 package qouteall.imm_ptl.core.mixin.client.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.minecraft.client.renderer.RenderBuffers;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -34,7 +36,6 @@ import org.joml.Vector4f;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,6 +43,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
@@ -64,13 +66,41 @@ import qouteall.q_misc_util.Helper;
 
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer implements IEGameRenderer {
+    @Final
+    @Shadow
+    @Mutable
+    private RenderTarget mainRenderTarget;
+    
+    @Final
+    @Shadow
+    @Mutable
+    private RenderBuffers renderBuffers;
+    
+    // Improved transparency would mix up the render targets of portal views.
+    @Inject(method = "extractOptions", at = @At("TAIL"))
+    private void ip_disableImprovedTransparencyInPortalView(CallbackInfo ci) {
+        if (WorldRenderInfo.isRendering()) {
+            gameRenderState.optionsRenderState.improvedTransparency = false;
+        }
+    }
+    
+    @Override
+    public void ip_setFrameBuffer(RenderTarget buffer) {
+        mainRenderTarget = buffer;
+    }
+    
+    @Override
+    public void ip_setRenderBuffers(RenderBuffers renderBuffers) {
+        this.renderBuffers = renderBuffers;
+    }
+    
     // Vanilla clears the whole depth buffer before the hand pass.
     // In a portal view that would erase the depth of the outer view, so translucents and clouds drawn later would not be occluded.
     @WrapOperation(
-        method = "renderLevel",
+        method = "render3dHud",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"
+            target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;clearDepthTexture(Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V"
         )
     )
     private void ip_skipDepthClearInPortalView(
@@ -104,7 +134,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     private void extractOptions() {}
     
     @Shadow
-    private void extractCamera(DeltaTracker deltaTracker, float worldPartialTicks, float cameraEntityPartialTicks) {}
+    private void extractCamera(DeltaTracker deltaTracker, float worldPartialTicks) {}
     
     @Unique
     private boolean ip_hideHand;
@@ -137,7 +167,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     @Final
     private GlobalSettingsUniform globalSettingsUniform;
     
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "extract", at = @At("HEAD"))
     private void onFarBeforeRendering(
         DeltaTracker deltaTracker, boolean renderWorldIn, CallbackInfo ci
     ) {
@@ -160,9 +190,17 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         );
         ClientPortalAnimationManagement.update(); // must update before teleportation
         ClientTeleportationManager.manageTeleportation(false);
+        
+        // The camera was updated before the teleportation of this frame.
+        // Without a second update, the level extraction would use the pre-teleport camera position,
+        // which shows one frame of the wrong view and discovers terrain around the wrong position.
         if (ClientTeleportationManager.isTeleportingFrame) {
-            ip_extractAgainAfterTeleport(deltaTracker);
+            mainCamera.update(deltaTracker);
+            mainCamera.attributeProbe().tick(
+                minecraft.level, FogRendererContext.getBiomeSamplingPos(mainCamera.position())
+            );
         }
+        
         IPGlobal.PRE_GAME_RENDER_EVENT.invoker().run();
         if (IPCGlobal.earlyRemoteUpload) {
             MyRenderHelper.earlyRemoteUpload();
@@ -177,12 +215,10 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"
         )
     )
-    private void onBeforeRenderingCenter(
-        DeltaTracker deltaTracker, boolean bl, CallbackInfo ci
-    ) {
+    private void onBeforeRenderingCenter(CallbackInfo ci) {
         PortalRenderer.switchToCorrectRenderer();
         
         IPCGlobal.renderer.prepareRendering();
@@ -193,13 +229,11 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V",
             shift = At.Shift.AFTER
         )
     )
-    private void onAfterRenderingCenter(
-        DeltaTracker deltaTracker, boolean bl, CallbackInfo ci
-    ) {
+    private void onAfterRenderingCenter(CallbackInfo ci) {
         IPCGlobal.renderer.finishRendering();
         
         RenderStates.onTotalRenderEnd();
@@ -219,23 +253,19 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"
         )
     )
-    private void redirectRenderingWorld(
-        GameRenderer gameRenderer, DeltaTracker deltaTracker
-    ) {
+    private void redirectRenderingWorld(GameRenderer gameRenderer) {
         if (CrossPortalViewRendering.renderCrossPortalView()) {
             return;
         }
         
-        gameRenderer.renderLevel(deltaTracker);
+        gameRenderer.renderLevel();
     }
     
     @Inject(method = "renderLevel", at = @At("TAIL"))
-    private void onRenderCenterEnded(
-        DeltaTracker deltaTracker, CallbackInfo ci
-    ) {
+    private void onRenderCenterEnded(CallbackInfo ci) {
         IPCGlobal.renderer.onHandRenderingEnded();
     }
     
@@ -243,21 +273,21 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "renderLevel",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZLnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;)V"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V"
         )
     )
     private void wrapRenderLevel(
-        LevelRenderer instance, GraphicsResourceAllocator graphicsResourceAllocator, DeltaTracker deltaTracker,
-        boolean renderBlockOutline, CameraRenderState cameraState, Matrix4fc modelView,
-        GpuBufferSlice fogBuffer, Vector4f fogColor, boolean renderSky, ChunkSectionsToRender chunkSections,
+        LevelRenderer instance, GraphicsResourceAllocator graphicsResourceAllocator,
+        boolean renderOutline, CameraRenderState cameraState, GpuBufferSlice terrainFog,
+        Vector4f fogColor, boolean shouldRenderSky, boolean consistentDepthRequired,
         Operation<Void> original
     ) {
         original.call(
-            instance, graphicsResourceAllocator, deltaTracker, renderBlockOutline, cameraState,
-            modelView, fogBuffer, fogColor, renderSky, chunkSections
+            instance, graphicsResourceAllocator, renderOutline, cameraState, terrainFog,
+            fogColor, shouldRenderSky, consistentDepthRequired
         );
         
-        IPCGlobal.renderer.onBeforeHandRendering(new Matrix4f(modelView));
+        IPCGlobal.renderer.onBeforeHandRendering(new Matrix4f(cameraState.viewRotationMatrix));
     }
     
     //resize all world renderers when resizing window
@@ -277,7 +307,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     private static boolean portal_isRenderingHand = false;
     
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
-    private void onRenderHandBegins(CameraRenderState cameraState, float partialTick, Matrix4fc modelView, CallbackInfo ci) {
+    private void onRenderHandBegins(CameraRenderState cameraState, net.minecraft.client.renderer.state.level.PlayerRenderState playerState, com.mojang.renderpearl.api.textures.GpuTextureView depthTextureView, CallbackInfo ci) {
         if (!ip_shouldRenderHand()) {
             ci.cancel();
             return;
@@ -286,7 +316,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     }
     
     @Inject(method = "renderItemInHand", at = @At("RETURN"))
-    private void onRenderHandEnds(CameraRenderState cameraState, float partialTick, Matrix4fc modelView, CallbackInfo ci) {
+    private void onRenderHandEnds(CameraRenderState cameraState, net.minecraft.client.renderer.state.level.PlayerRenderState playerState, com.mojang.renderpearl.api.textures.GpuTextureView depthTextureView, CallbackInfo ci) {
         portal_isRenderingHand = false;
     }
     
@@ -356,7 +386,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     // make sure that the portal rendering basic projection matrix is right
     // the basic projection matrix does not contain view bobbing
     @Inject(method = "extractCamera", at = @At("RETURN"))
-    private void ip_fixProjectionAfterExtract(DeltaTracker deltaTracker, float a, float b, CallbackInfo ci) {
+    private void ip_fixProjectionAfterExtract(DeltaTracker deltaTracker, float a, CallbackInfo ci) {
         Matrix4f projection = gameRenderState.levelRenderState.cameraRenderState.projectionMatrix;
         if (PortalRendering.isRendering()) {
             if (RenderStates.basicProjectionMatrix != null) {
@@ -392,6 +422,21 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         return gameRenderState;
     }
     
+    @Shadow
+    @Final
+    @Mutable
+    private net.minecraft.client.renderer.feature.FeatureRenderDispatcher featureRenderDispatcher;
+    
+    @Override
+    public net.minecraft.client.renderer.feature.FeatureRenderDispatcher ip_getFeatureRenderDispatcher() {
+        return featureRenderDispatcher;
+    }
+    
+    @Override
+    public void ip_setFeatureRenderDispatcher(net.minecraft.client.renderer.feature.FeatureRenderDispatcher dispatcher) {
+        featureRenderDispatcher = dispatcher;
+    }
+    
     @Override
     public void ip_setGameRenderState(GameRenderState state) {
         gameRenderState = state;
@@ -400,7 +445,6 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     @Override
     public void ip_renderPortalView(DeltaTracker deltaTracker) {
         float worldPartialTicks = deltaTracker.getGameTimeDeltaPartialTick(false);
-        float cameraEntityPartialTicks = mainCamera.getCameraEntityPartialTicks(deltaTracker);
         
         mainCamera.update(deltaTracker);
         // The probe samples the biome at the portal destination.
@@ -409,22 +453,21 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
             minecraft.level, FogRendererContext.getBiomeSamplingPos(mainCamera.position())
         );
         ip_extractFogBeforeUpdate(deltaTracker, worldPartialTicks);
-        minecraft.levelRenderer.update(mainCamera);
         
         extractWindow();
         extractOptions();
         lightmapRenderStateExtractor.extract(gameRenderState.lightmapRenderState, 1.0F);
         lightmap.render(gameRenderState.lightmapRenderState);
-        extractCamera(deltaTracker, worldPartialTicks, cameraEntityPartialTicks);
+        extractCamera(deltaTracker, worldPartialTicks);
         ip_writeGlobalSettings(deltaTracker, gameRenderState);
         
         // The level renderer has a fresh gizmo collector for each portal view.
         // The gizmos of the portal view must not end up in the collector of the outer view.
-        try (Gizmos.TemporaryCollection ignored = minecraft.levelRenderer.collectPerFrameGizmos()) {
-            minecraft.levelRenderer.extractLevel(deltaTracker, mainCamera, worldPartialTicks);
+        try (Gizmos.TemporaryCollection ignored = minecraft.levelExtractor.collectPerFrameMainThreadGizmos()) {
+            minecraft.levelExtractor.extract(deltaTracker, mainCamera, worldPartialTicks);
         }
         
-        ((GameRenderer) (Object) this).renderLevel(deltaTracker);
+        ((GameRenderer) (Object) this).renderLevel();
     }
     
     // The terrain update inside LevelRenderer.update reads the fog data of the view.
@@ -435,7 +478,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
             mainCamera,
             minecraft.options.getEffectiveRenderDistance(),
             deltaTracker,
-            ((GameRenderer) (Object) this).getBossOverlayWorldDarkening(worldPartialTicks),
+            ((GameRenderer) (Object) this).bossOverlayWorldDarkening(worldPartialTicks),
             minecraft.level
         );
     }
@@ -449,7 +492,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
             state.windowRenderState.height,
             state.optionsRenderState.glintStrength,
             minecraft.level == null ? 0L : minecraft.level.getGameTime(),
-            deltaTracker,
+            deltaTracker.getGameTimeDeltaPartialTick(false),
             state.optionsRenderState.menuBackgroundBlurriness,
             state.levelRenderState.cameraRenderState.pos,
             state.optionsRenderState.textureFiltering == TextureFilteringMethod.RGSS
@@ -461,24 +504,6 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         ip_writeGlobalSettings(deltaTracker, outerState);
     }
     
-    // Vanilla updates the camera and extracts the render states before the frame starts.
-    // A teleportation happens after that, so the extracted state still belongs to the old view.
-    @Unique
-    private void ip_extractAgainAfterTeleport(DeltaTracker deltaTracker) {
-        float worldPartialTicks = deltaTracker.getGameTimeDeltaPartialTick(false);
-        float cameraEntityPartialTicks = mainCamera.getCameraEntityPartialTicks(deltaTracker);
-        LevelRenderState levelState = gameRenderState.levelRenderState;
-        
-        levelState.reset();
-        levelState.particlesRenderState.reset();
-        
-        mainCamera.update(deltaTracker);
-        ip_extractFogBeforeUpdate(deltaTracker, worldPartialTicks);
-        minecraft.levelRenderer.update(mainCamera);
-        lightmapRenderStateExtractor.extract(gameRenderState.lightmapRenderState, 1.0F);
-        extractCamera(deltaTracker, worldPartialTicks, cameraEntityPartialTicks);
-        minecraft.levelRenderer.extractLevel(deltaTracker, mainCamera, worldPartialTicks);
-    }
     
     @Override
     public boolean ip_getDoRenderHand() {
@@ -505,4 +530,13 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         // Vanilla no longer has a panorama mode flag in the game renderer.
     }
     
+    
+    // The improved transparency allocates many full screen targets, and a portal view is drawn many times per frame.
+    // Portal views use the classic transparency.
+    @Inject(method = "useImprovedTransparency", at = @At("RETURN"), cancellable = true)
+    private void ip_classicTransparencyInPortalView(CallbackInfoReturnable<Boolean> cir) {
+        if (PortalRendering.isRendering()) {
+            cir.setReturnValue(false);
+        }
+    }
 }

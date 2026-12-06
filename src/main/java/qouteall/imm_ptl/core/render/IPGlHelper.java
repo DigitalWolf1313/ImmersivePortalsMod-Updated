@@ -1,17 +1,20 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.opengl.GlDevice;
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.opengl.GlTexture;
-import com.mojang.blaze3d.opengl.GlTextureView;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.backend.opengl.FrameBufferAttachment;
+import com.mojang.renderpearl.frontend.FrontendGpuDevice;
+import com.mojang.renderpearl.backend.opengl.GlDevice;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
+import com.mojang.renderpearl.backend.opengl.GlTextureView;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -23,12 +26,17 @@ public class IPGlHelper {
     /**
      * Returns the framebuffer object that has the target's color and depth textures attached.
      * It is the one that a vanilla render pass into the target binds, so binding it after such a pass is free.
-     * The framebuffer is owned by the color texture view and is deleted together with it.
+     * The framebuffer comes from the device's framebuffer cache, which deletes it together with its attachments.
      */
     public static int getFbo(RenderTarget target) {
         GpuTextureView color = Objects.requireNonNull(target.getColorTextureView(), "no color texture");
-        GlDevice device = (GlDevice) RenderSystem.getDevice().backend;
-        return ((GlTextureView) color).getFbo(device.directStateAccess(), target.getDepthTexture());
+        GlDevice device = (GlDevice) ((FrontendGpuDevice) RenderSystem.getDevice()).backend;
+        GpuTextureView depth = target.getDepthTextureView();
+        return device.frameBufferCache().getFbo(
+            device.directStateAccess(),
+            List.<FrameBufferAttachment>of((GlTextureView) color),
+            depth == null ? null : (GlTextureView) depth
+        );
     }
     
     public static int getColorTextureId(RenderTarget target) {
@@ -76,9 +84,9 @@ public class IPGlHelper {
         GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
         GL11.glClearColor(r, g, b, a);
         int mask = GL11.GL_COLOR_BUFFER_BIT;
-        if (clearDepth && target.useDepth) {
+        if (clearDepth && target.hasDepth()) {
             GlStateManager._depthMask(true);
-            GL11.glClearDepth(1.0);
+            GL11.glClearDepth(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
             mask |= GL11.GL_DEPTH_BUFFER_BIT;
         }
         GlStateManager._clear(mask);

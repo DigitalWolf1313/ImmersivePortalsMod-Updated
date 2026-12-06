@@ -14,7 +14,7 @@ configs:
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
         replacement: |-
-          uniform vec4 iportal_ClippingEquation;
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
               gl_ClipDistance[0] = dot(Position.xyz + (ChunkPosition - CameraBlockPos) + CameraOffset, iportal_ClippingEquation.xyz) +
                   iportal_ClippingEquation.w;
@@ -44,9 +44,23 @@ configs:
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
         replacement: |-
-          uniform vec4 iportal_ClippingEquation;
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
               gl_ClipDistance[0] = dot(Position.xyz, iportal_ClippingEquation.xyz) + 
+                  iportal_ClippingEquation.w;
+    debugOutput: false
+  - comment: For the vanilla block shader, which offsets its position by ModelOffset
+    type: vs
+    affectedShaders:
+      - block
+    transformations:
+      - pattern: |-
+          void ( )*main( )*\(( )*( )*\)( )*(
+          )*\{
+        replacement: |-
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
+          void main() {
+              gl_ClipDistance[0] = dot(Position + ModelOffset, iportal_ClippingEquation.xyz) +
                   iportal_ClippingEquation.w;
     debugOutput: false
   - comment: For iris entity rendering
@@ -82,7 +96,7 @@ configs:
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
         replacement: |-
-          uniform vec4 iportal_ClippingEquation;
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
               gl_ClipDistance[0] = dot(iris_Position, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
@@ -96,7 +110,7 @@ configs:
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
         replacement: |-
-          uniform vec4 iportal_ClippingEquation;
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
               gl_ClipDistance[0] = dot(Position + ModelOffset, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
@@ -111,7 +125,7 @@ configs:
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
         replacement: |-
-          uniform vec4 iportal_ClippingEquation;
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
       - pattern: "\\}(?![\\S\\s]*\\})"
         # match the last } ([\S\s] matches any character). use the modelview-transformed coordinate
@@ -121,22 +135,21 @@ configs:
           ) + iportal_ClippingEquation.w;
           }
     debugOutput: false
-  - comment: For sodium
+  - comment: For sodium. The position is camera relative and before the model view matrix.
     type: vs
     affectedShaders:
+      - sodium:blocks/block_layer_opaque
       - sodium:blocks/block_layer_opaque.vsh
     transformations:
       - pattern: |-
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
-        replacement:
-          uniform vec4 iportal_ClippingEquation;
+        replacement: |-
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
       - pattern: "\\}(?![\\S\\s]*\\})"
-        # match the last } ([\S\s] matches any character). use the modelview-transformed coordinate
+        # match the last } ([\S\s] matches any character)
         replacement: |-
-          gl_ClipDistance[0] = dot(
-              (u_ModelViewMatrix * vec4(position, 1.0)).xyz, iportal_ClippingEquation.xyz
-          ) + iportal_ClippingEquation.w;
+          gl_ClipDistance[0] = dot(position, iportal_ClippingEquation.xyz) + iportal_ClippingEquation.w;
           }
     debugOutput: false

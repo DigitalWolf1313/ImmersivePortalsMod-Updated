@@ -2,7 +2,7 @@ package qouteall.imm_ptl.core.compat.mixin.iris;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
 import net.irisshaders.iris.gl.texture.DepthBufferFormat;
 import net.irisshaders.iris.pipeline.CompositeRenderer;
@@ -87,7 +87,7 @@ public class MixinIrisRenderingPipeline implements IEIrisNewWorldRenderingPipeli
         method = "<init>",
         at = @At(
             value = "NEW",
-            target = "(IILcom/mojang/blaze3d/textures/GpuTexture;ILnet/irisshaders/iris/gl/texture/DepthBufferFormat;Ljava/util/Map;Lnet/irisshaders/iris/shaderpack/properties/PackDirectives;)Lnet/irisshaders/iris/targets/RenderTargets;"
+            target = "(IILcom/mojang/renderpearl/api/textures/GpuTexture;ILnet/irisshaders/iris/gl/texture/DepthBufferFormat;Ljava/util/Map;Lnet/irisshaders/iris/shaderpack/properties/PackDirectives;)Lnet/irisshaders/iris/targets/RenderTargets;"
         )
     )
     private RenderTargets ip_shareRenderTargets(
@@ -123,7 +123,7 @@ public class MixinIrisRenderingPipeline implements IEIrisNewWorldRenderingPipeli
         method = "beginLevelRendering",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/irisshaders/iris/targets/RenderTargets;resizeIfNeeded(ILcom/mojang/blaze3d/textures/GpuTexture;IILnet/irisshaders/iris/gl/texture/DepthBufferFormat;Lnet/irisshaders/iris/shaderpack/properties/PackDirectives;)Z"
+            target = "Lnet/irisshaders/iris/targets/RenderTargets;resizeIfNeeded(ILcom/mojang/renderpearl/api/textures/GpuTexture;IILnet/irisshaders/iris/gl/texture/DepthBufferFormat;Lnet/irisshaders/iris/shaderpack/properties/PackDirectives;)Z"
         )
     )
     private boolean ip_reportSharedResize(

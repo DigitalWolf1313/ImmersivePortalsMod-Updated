@@ -8,13 +8,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.render.StencilTargetHelper;
 
-@Mixin(targets = "com.mojang.blaze3d.opengl.DirectStateAccess$Core")
+@Mixin(targets = "com.mojang.renderpearl.backend.opengl.DirectStateAccess$Core")
 public class MixinDirectStateAccess_Core {
     // Vanilla reuses one framebuffer for clears and copies,
     // so the stencil attachment must be detached when the depth texture has no stencil.
     @Inject(method = "bindFrameBufferTextures", at = @At("TAIL"))
     private void ip_attachStencil(
-        int frameBuffer, int colorTexture, int depthTexture, int level, int target, CallbackInfo ci
+        int frameBuffer, int[] colorTextures, int[] colorMipLevels, int depthTexture, int level, int target,
+        CallbackInfo ci
     ) {
         if (StencilTargetHelper.isDepthStencilTexture(depthTexture)) {
             ARBDirectStateAccess.glNamedFramebufferTexture(

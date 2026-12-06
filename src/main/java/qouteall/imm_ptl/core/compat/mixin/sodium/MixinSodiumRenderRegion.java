@@ -2,8 +2,7 @@ package qouteall.imm_ptl.core.compat.mixin.sodium;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
-import net.caffeinemc.mods.sodium.client.gl.device.CommandList;
-import net.caffeinemc.mods.sodium.client.gl.device.MultiDrawBatch;
+import net.caffeinemc.mods.sodium.client.gpu.device.batch.MultiDrawBatch;
 import net.caffeinemc.mods.sodium.client.model.quad.properties.ModelQuadFacing;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderList;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
@@ -85,7 +84,7 @@ public class MixinSodiumRenderRegion {
         Map<TerrainRenderPass, MultiDrawBatch> map = getPortalCachedBatches();
         MultiDrawBatch batch = map.get(pass);
         if (batch == null) {
-            batch = new MultiDrawBatch((ModelQuadFacing.COUNT * RenderRegion.REGION_SIZE) + 1);
+            batch = MultiDrawBatch.newBatch((ModelQuadFacing.COUNT * RenderRegion.REGION_SIZE) + 1);
             map.put(pass, batch);
         }
         cir.setReturnValue(batch);
@@ -127,7 +126,7 @@ public class MixinSodiumRenderRegion {
     }
     
     @Inject(method = "delete", at = @At("HEAD"))
-    private void onDelete(CommandList commandList, CallbackInfo ci) {
+    private void onDelete(CallbackInfo ci) {
         if (cachedBatchesForPortalRendering != null) {
             for (Map<TerrainRenderPass, MultiDrawBatch> map : cachedBatchesForPortalRendering) {
                 if (map == null) {

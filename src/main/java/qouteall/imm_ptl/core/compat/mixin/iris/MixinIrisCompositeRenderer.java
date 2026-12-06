@@ -20,7 +20,7 @@ public class MixinIrisCompositeRenderer {
         method = "renderAll",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/opengl/GlStateManager;_drawElements(IIIJ)V"
+            target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_drawElements(IIIJ)V"
         )
     )
     private void iPortals$skipScaledPortalCompositePass(
@@ -32,7 +32,7 @@ public class MixinIrisCompositeRenderer {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 IntBuffer viewport = stack.mallocInt(4);
                 GL11C.glGetIntegerv(GL11C.GL_VIEWPORT, viewport);
-                var mainTarget = Minecraft.getInstance().getMainRenderTarget();
+                var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
                 if (viewport.get(2) != mainTarget.width || viewport.get(3) != mainTarget.height) {
                     return;
                 }

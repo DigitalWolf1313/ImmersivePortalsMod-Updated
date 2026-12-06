@@ -1,6 +1,7 @@
-#version 150
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <minecraft:fog.glsl>
+#include <minecraft:fog.glsl>
 
 // The fog of the world seen through the portal, which already fogs the distance from the camera.
 layout(std140) uniform DestFog {
@@ -13,9 +14,9 @@ layout(std140) uniform DestFog {
     float DestCloudEnd;
 };
 
-in vec3 cameraRelativePosition;
+layout(location = 0) in vec3 cameraRelativePosition;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 void main() {
     float sphericalDistance = fog_spherical_distance(cameraRelativePosition);

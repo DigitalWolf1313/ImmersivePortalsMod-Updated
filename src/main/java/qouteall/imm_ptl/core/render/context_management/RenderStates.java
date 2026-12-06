@@ -120,7 +120,7 @@ public class RenderStates {
         
         updateViewBobbingFactor(cameraEntity);
         
-        originalCamera = MyRenderHelper.client.gameRenderer.getMainCamera();
+        originalCamera = MyRenderHelper.client.gameRenderer.mainCamera();
         
         updateIsLaggy();
         
@@ -151,7 +151,7 @@ public class RenderStates {
         else {
             if (lastPortalRenderInfos.size() > 10) {
                 if (ClientPerformanceMonitor.getAverageFps() < 8 || ClientPerformanceMonitor.getMinimumFps() < 6) {
-                    MyRenderHelper.client.gui.setOverlayMessage(
+                    MyRenderHelper.client.gui.hud.setOverlayMessage(
                         Component.translatable("imm_ptl.laggy"),
                         false
                     );
@@ -215,7 +215,7 @@ public class RenderStates {
         IEGameRenderer gameRenderer = (IEGameRenderer) Minecraft.getInstance().gameRenderer;
         gameRenderer.ip_setLightmapOf(ClientWorldLoader.getDimensionRenderHelper(client.level.dimension()));
         
-        Vec3 currCameraPos = client.gameRenderer.getMainCamera().position();
+        Vec3 currCameraPos = client.gameRenderer.mainCamera().position();
         cameraPosDelta = currCameraPos.subtract(lastCameraPos);
         if (cameraPosDelta.lengthSqr() > 1) {
             cameraPosDelta = Vec3.ZERO;

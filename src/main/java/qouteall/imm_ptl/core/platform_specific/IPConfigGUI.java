@@ -51,7 +51,7 @@ public class IPConfigGUI {
             y = 6;
         }
         
-        Button button = Button.builder(label, b -> client.setScreen(new WikiScreen(screen, null, null)))
+        Button button = Button.builder(label, b -> client.gui.setScreen(new WikiScreen(screen, null, null)))
             .bounds(x, y, buttonWidth, 20)
             .build();
         

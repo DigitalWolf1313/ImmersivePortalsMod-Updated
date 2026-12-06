@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.wiki;
 
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.api.EnvType;

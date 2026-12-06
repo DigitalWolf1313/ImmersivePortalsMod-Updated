@@ -512,7 +512,7 @@ public class ClientTeleportationManager {
         
         // The main camera and its attribute probe must follow the player's dimension.
         // Otherwise the fog, sky and clouds keep coming from the previous dimension.
-        Camera mainCamera = client.gameRenderer.getMainCamera();
+        Camera mainCamera = client.gameRenderer.mainCamera();
         mainCamera.setLevel(toWorld);
         mainCamera.attributeProbe().reset();
         mainCamera.attributeProbe().tick(toWorld, player.getEyePosition());

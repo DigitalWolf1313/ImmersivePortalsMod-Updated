@@ -39,6 +39,8 @@ import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
 
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 @IPVanillaCopy
@@ -56,14 +58,16 @@ public abstract class DelegatedChunkGenerator extends ChunkGenerator {
         this.biomeSource_ = biomeSource;
     }
     
-    @Override
-    public void applyCarvers(WorldGenRegion worldGenRegion, long l, RandomState randomState, BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunkAccess) {
-        delegate.applyCarvers(worldGenRegion, l, randomState, biomeManager, structureManager, chunkAccess);
-    }
+    
     
     @Override
-    public void buildSurface(WorldGenRegion worldGenRegion, StructureManager structureManager, RandomState randomState, ChunkAccess chunkAccess) {
-        delegate.buildSurface(worldGenRegion, structureManager, randomState, chunkAccess);
+    public CompletableFuture<ChunkAccess> buildTerrain(
+        ChunkAccess chunk, Blender blender, RandomState randomState, StructureManager structureManager,
+        BiomeManager biomeManager, @Nullable WorldGenRegion carverBiomeRegion, Set<Holder<Biome>> possibleBiomes
+    ) {
+        return delegate.buildTerrain(
+            chunk, blender, randomState, structureManager, biomeManager, carverBiomeRegion, possibleBiomes
+        );
     }
     
     @Override
@@ -76,10 +80,6 @@ public abstract class DelegatedChunkGenerator extends ChunkGenerator {
         return delegate.getGenDepth();
     }
     
-    @Override
-    public @NotNull CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState randomState, StructureManager structureManager, ChunkAccess chunkAccess) {
-        return delegate.fillFromNoise(blender, randomState, structureManager, chunkAccess);
-    }
     
     @Override
     public int getSeaLevel() {
@@ -102,8 +102,8 @@ public abstract class DelegatedChunkGenerator extends ChunkGenerator {
     }
     
     @Override
-    public void addDebugScreenInfo(List<String> list, RandomState randomState, BlockPos blockPos) {
-        delegate.addDebugScreenInfo(list, randomState, blockPos);
+    public void addDebugScreenInfo(List<String> list, RandomState randomState, BlockPos blockPos, SamplerContext samplerContext) {
+        delegate.addDebugScreenInfo(list, randomState, blockPos, samplerContext);
     }
     
     @Override
@@ -148,8 +148,8 @@ public abstract class DelegatedChunkGenerator extends ChunkGenerator {
     }
     
     @Override
-    public WeightedList<MobSpawnSettings.SpawnerData> getMobsAt(Holder<Biome> holder, StructureManager structureManager, MobCategory mobCategory, BlockPos blockPos) {
-        return delegate.getMobsAt(holder, structureManager, mobCategory, blockPos);
+    public WeightedList<MobSpawnSettings.SpawnerData> getMobsAt(Level level, StructureManager structureManager, MobCategory mobCategory, BlockPos blockPos) {
+        return delegate.getMobsAt(level, structureManager, mobCategory, blockPos);
     }
     
     @Override

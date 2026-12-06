@@ -2,7 +2,7 @@ package qouteall.imm_ptl.core.mixin.client.render;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
@@ -44,7 +44,7 @@ public class MixinLevelRenderer_Fog {
         method = "updateBuffer(Lnet/minecraft/client/renderer/fog/FogData;)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/MappableRingBuffer;currentBuffer()Lcom/mojang/blaze3d/buffers/GpuBuffer;"
+            target = "Lnet/minecraft/client/renderer/MappableRingBuffer;currentBuffer()Lcom/mojang/renderpearl/api/buffers/GpuBuffer;"
         )
     )
     private GpuBuffer ip_useOwnBufferForPortalViewSetup(MappableRingBuffer instance, Operation<GpuBuffer> original) {
@@ -58,7 +58,7 @@ public class MixinLevelRenderer_Fog {
         method = "getBuffer",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/MappableRingBuffer;currentBuffer()Lcom/mojang/blaze3d/buffers/GpuBuffer;"
+            target = "Lnet/minecraft/client/renderer/MappableRingBuffer;currentBuffer()Lcom/mojang/renderpearl/api/buffers/GpuBuffer;"
         )
     )
     private GpuBuffer ip_useOwnBufferForPortalView(MappableRingBuffer instance, Operation<GpuBuffer> original) {

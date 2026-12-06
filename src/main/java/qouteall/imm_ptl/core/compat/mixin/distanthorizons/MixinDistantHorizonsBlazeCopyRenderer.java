@@ -2,7 +2,7 @@ package qouteall.imm_ptl.core.compat.mixin.distanthorizons;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.seibel.distanthorizons.common.render.blaze.wrappers.RenderPassWrapper;
 import com.seibel.distanthorizons.common.render.blaze.wrappers.texture.BlazeTextureViewWrapper;
 import com.seibel.distanthorizons.common.render.blaze.wrappers.texture.IDhBlazeTexture;
@@ -57,7 +57,7 @@ public abstract class MixinDistantHorizonsBlazeCopyRenderer {
             return null;
         }
         
-        if (!(Minecraft.getInstance().getMainRenderTarget().getDepthTexture() instanceof GlTexture depthTexture)) {
+        if (!(Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTexture() instanceof GlTexture depthTexture)) {
             return null;
         }
         if (!StencilTargetHelper.isDepthStencilTexture(depthTexture.glId())) {

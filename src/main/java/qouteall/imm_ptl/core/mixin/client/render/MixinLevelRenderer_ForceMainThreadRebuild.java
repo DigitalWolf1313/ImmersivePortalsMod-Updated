@@ -1,29 +1,56 @@
 package qouteall.imm_ptl.core.mixin.client.render;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.chunk.RenderSectionRegion;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import qouteall.imm_ptl.core.render.ForceMainThreadRebuild;
 
 @Mixin(LevelRenderer.class)
 public class MixinLevelRenderer_ForceMainThreadRebuild {
-    // The boolean locals at this point are isNearby (ordinal 0) and rebuildSync (ordinal 1).
-    @ModifyVariable(
+    // Sections that are not rebuilt synchronously by vanilla are rebuilt on the main thread while the flag is set.
+    @WrapOperation(
         method = "compileSections",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;setWasPreviouslyEmpty(Z)V",
-            ordinal = 0
-        ),
-        ordinal = 1
+            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;compileAsync(Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;)V"
+        )
     )
-    private boolean modifyShouldImmediatelyRebuild(boolean originalValue) {
+    private void ip_compileOnMainThreadWhenForced(
+        SectionRenderDispatcher.RenderSection section, RenderSectionRegion region, Operation<Void> original
+    ) {
+        // The view area returns null for sections outside of it.
+        if (section == null) {
+            return;
+        }
+        
         if (ForceMainThreadRebuild.isCurrentFrameForceMainThreadRebuild()) {
-            return true;
+            section.compileSync(region);
         }
         else {
-            return originalValue;
+            original.call(section, region);
         }
+    }
+
+    
+    // The synchronous compile call in the same loop has the same null section case.
+    @WrapOperation(
+        method = "compileSections",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;compileSync(Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;)V"
+        )
+    )
+    private void ip_skipNullSectionSyncCompile(
+        SectionRenderDispatcher.RenderSection section, RenderSectionRegion region, Operation<Void> original
+    ) {
+        if (section == null) {
+            return;
+        }
+        
+        original.call(section, region);
     }
 }

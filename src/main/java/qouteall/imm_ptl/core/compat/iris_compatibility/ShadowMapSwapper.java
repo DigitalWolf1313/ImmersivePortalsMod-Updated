@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.irisshaders.iris.gl.IrisRenderSystem;
 import net.irisshaders.iris.gl.texture.DepthBufferFormat;
 import net.irisshaders.iris.gl.texture.InternalTextureFormat;
@@ -33,10 +33,10 @@ public class ShadowMapSwapper {
         
         public Storage(int resolution, ShadowMapSwapper shadowMapSwapper) {
             depthTexture = new DepthTexture(
-                "ip_shadowtex0_backup", resolution, resolution, DepthBufferFormat.DEPTH
+                "ip_shadowtex0_backup", resolution, resolution, DepthBufferFormat.DEPTH32F
             );
             noTranslucents = new DepthTexture(
-                "ip_shadowtex1_backup", resolution, resolution, DepthBufferFormat.DEPTH
+                "ip_shadowtex1_backup", resolution, resolution, DepthBufferFormat.DEPTH32F
             );
             this.resolution = resolution;
             this.shadowMapSwapper = shadowMapSwapper;

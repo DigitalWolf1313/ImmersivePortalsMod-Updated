@@ -6,7 +6,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.BlockPos;
@@ -41,6 +40,11 @@ import qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff;
 import qouteall.q_misc_util.Helper;
 import qouteall.q_misc_util.my_util.Plane;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
+import net.minecraft.client.renderer.SubmitNodeCollection;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.WeakHashMap;
 
 @Environment(EnvType.CLIENT)
@@ -133,7 +137,7 @@ public class CrossPortalEntityRenderer {
             Mth.lerp(partialTick, entity.zOld, entity.getZ())
         );
         Vec3 destPos = portal.transformPoint(sourcePos);
-        Vec3 cameraPos = client.gameRenderer.getMainCamera().position();
+        Vec3 cameraPos = client.gameRenderer.mainCamera().position();
         
         // The shadow strength fades with distance, so it is measured from the destination position.
         float pow = (float) ((1.0 - cameraPos.distanceToSqr(destPos) / 256.0) * strength);
@@ -183,6 +187,7 @@ public class CrossPortalEntityRenderer {
     private static void cleanUp() {
         collidedEntities.clear();
         collidedEntityStates.clear();
+        deferredBatches.clear();
     }
     
     private static void onClientTick() {
@@ -227,6 +232,28 @@ public class CrossPortalEntityRenderer {
             return;
         }
         
+        if (!PortalRendering.isRendering() && projectionsDrawnEarly) {
+            projectionsDrawnEarly = false;
+        }
+        else {
+            renderEntityProjections(matrixStack);
+        }
+    }
+    
+    // The depth buffer is changed by the improved transparency composite, which breaks the later draws of flat shadows.
+    // So with improved transparency the projections are drawn before it, with the other opaque draws.
+    private static boolean projectionsDrawnEarly = false;
+    
+    /**
+     * Draws the projections of the main view before the improved transparency pass.
+     * The end of the entity draws then skips them.
+     */
+    public static void renderProjectionsEarly(PoseStack matrixStack) {
+        if (!isCrossPortalRenderingEnabled() || PortalRendering.isRendering()) {
+            return;
+        }
+        
+        projectionsDrawnEarly = true;
         renderEntityProjections(matrixStack);
     }
     
@@ -279,6 +306,30 @@ public class CrossPortalEntityRenderer {
         return result;
     }
     
+    /**
+     * The submitted nodes of an entity that intersects a portal, with the portal whose outer plane clips them.
+     */
+    public record DeferredBatch(Portal portal, Int2ObjectAVLTreeMap<SubmitNodeCollection> submits) {}
+    
+    // The entities are submitted before the main render target is cleared, so their draws wait for the main pass.
+    private static final ArrayList<DeferredBatch> deferredBatches = new ArrayList<>();
+    
+    public static void deferBatch(Portal portal, Int2ObjectAVLTreeMap<SubmitNodeCollection> submits) {
+        deferredBatches.add(new DeferredBatch(portal, submits));
+    }
+    
+    /**
+     * Returns the deferred batches and forgets them.
+     */
+    public static List<DeferredBatch> takeDeferredBatches() {
+        if (deferredBatches.isEmpty()) {
+            return List.of();
+        }
+        List<DeferredBatch> result = new ArrayList<>(deferredBatches);
+        deferredBatches.clear();
+        return result;
+    }
+    
     public static void setupOuterClipping(Portal portal) {
         FrontClipping.setupOuterClipping(entityModelView, portal);
     }
@@ -315,7 +366,7 @@ public class CrossPortalEntityRenderer {
      * The shadow view matrix is camera relative, so the clipping planes work the same as in the main pass.
      */
     public static void renderProjectionsInIrisShadowPass(
-        Matrix4f shadowModelView, @Nullable Frustum frustum, MultiBufferSource.BufferSource consumers
+        Matrix4f shadowModelView, @Nullable Frustum frustum
     ) {
         if (!isCrossPortalRenderingEnabled() || client.level == null || collidedEntities.isEmpty()) {
             return;
@@ -339,15 +390,10 @@ public class CrossPortalEntityRenderer {
                     if (!frustum.isVisible(box)) continue;
                 }
                 
-                // Flush the geometry that must not be clipped.
-                consumers.endBatch();
                 FrontClipping.setupInnerClipping(portal.getInnerClipping(), shadowModelView, 0);
                 try {
-                    renderEntity(entity, portal, poseStack, consumers, true);
+                    renderEntity(entity, portal, poseStack, true);
                     
-                    // The entity is submitted through the level renderer's feature dispatcher, which buffers into the main buffer source.
-                    // Left unflushed, its vertices carry the shadow view and would be drawn later in the main pass.
-                    client.renderBuffers().bufferSource().endBatch();
                 }
                 finally {
                     FrontClipping.disableClipping();
@@ -378,27 +424,24 @@ public class CrossPortalEntityRenderer {
                 if (!Portal.isFlippedPortal(((Portal) renderingPortal), collidingPortal)
                     && !Portal.isReversePortal(((Portal) renderingPortal), collidingPortal)
                 ) {
-                    Vec3 cameraPos = client.gameRenderer.getMainCamera().position();
+                    Vec3 cameraPos = client.gameRenderer.mainCamera().position();
                     
                     Plane innerClipping = collidingPortal.getInnerClipping();
                     
                     boolean isHidden = innerClipping != null &&
                         !innerClipping.isPointOnPositiveSide(cameraPos);
                     if (renderingPortal == collidingPortal || !isHidden) {
-                        renderEntity(entity, collidingPortal, matrixStack, client.renderBuffers().bufferSource(), false);
+                        renderEntity(entity, collidingPortal, matrixStack, false);
                     }
                 }
             }
         }
         else {
             FrontClipping.disableClipping();
-            // don't draw the existing triangles with culling enabled
-            client.renderBuffers().bufferSource().endBatch();
-            
             FrontClipping.setupInnerClipping(
-                collidingPortal.getInnerClipping(), matrixStack.last().pose(), 0
+                collidingPortal.getInnerClipping(), entityModelView, 0
             );
-            renderEntity(entity, collidingPortal, matrixStack, client.renderBuffers().bufferSource(), false);
+            renderEntity(entity, collidingPortal, matrixStack, false);
             FrontClipping.disableClipping();
         }
     }
@@ -407,10 +450,9 @@ public class CrossPortalEntityRenderer {
         Entity entity,
         Portal transformingPortal,
         PoseStack matrixStack,
-        MultiBufferSource.BufferSource consumers,
         boolean isShadowMapPass
     ) {
-        Vec3 cameraPos = client.gameRenderer.getMainCamera().position();
+        Vec3 cameraPos = client.gameRenderer.mainCamera().position();
         
         ClientLevel newWorld = ClientWorldLoader.getWorld(transformingPortal.getDestDim());
         
@@ -496,11 +538,8 @@ public class CrossPortalEntityRenderer {
             ((IEWorldRenderer) client.levelRenderer).ip_myRenderEntity(
                 entity,
                 newCameraPos.x, newCameraPos.y, newCameraPos.z,
-                RenderStates.getPartialTick(), matrixStack,
-                consumers
+                RenderStates.getPartialTick(), matrixStack
             );
-            //immediately invoke draw call
-            consumers.endBatch();
         }
         finally {
             matrixStack.popPose();
@@ -528,7 +567,7 @@ public class CrossPortalEntityRenderer {
         matrixStack.scale(scaling, scaling, scaling);
         
         if (portal.getRotation() != null) {
-            matrixStack.mulPose(portal.getRotation().toMcQuaternion());
+            matrixStack.rotate(portal.getRotation().toMcQuaternion());
         }
         
         matrixStack.translate(-anchor.x, -anchor.y, -anchor.z);
@@ -581,7 +620,7 @@ public class CrossPortalEntityRenderer {
             if (collidingPortal != null && !(entity instanceof LocalPlayer)) {
                 if (renderingPortal instanceof Portal) {
                     if (!Portal.isReversePortal(collidingPortal, ((Portal) renderingPortal))) {
-                        Vec3 cameraPos = PortalRenderer.client.gameRenderer.getMainCamera().position();
+                        Vec3 cameraPos = PortalRenderer.client.gameRenderer.mainCamera().position();
                         
                         boolean isHidden = cameraPos.subtract(collidingPortal.getOriginPos())
                             .dot(collidingPortal.getNormal()) < 0;
@@ -624,7 +663,7 @@ public class CrossPortalEntityRenderer {
         
         double distanceToCamera =
             getRenderingCameraPos(entity)
-                .distanceTo(client.gameRenderer.getMainCamera().position());
+                .distanceTo(client.gameRenderer.mainCamera().position());
         //avoid rendering player too near and block view except mirror
         return distanceToCamera > 1 || PortalRendering.isRenderingOddNumberOfMirrors();
     }

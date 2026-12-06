@@ -102,7 +102,7 @@ public class EndPortalEntity extends Portal {
      */
     private static void doCreateEndPlatform(ServerLevel world) {
         EndPlatformFeature.createEndPlatform(
-            world, BlockPos.containing(ServerLevel.END_SPAWN_POINT.getBottomCenter()).below(),
+            world, BlockPos.containing(Vec3.atBottomCenterOf(ServerLevel.END_SPAWN_POINT)).below(),
             true
         );
     }

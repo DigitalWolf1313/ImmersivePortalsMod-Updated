@@ -3,10 +3,10 @@ package qouteall.imm_ptl.core.render;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection;
@@ -21,7 +21,6 @@ import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPGlobal;
-import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlClientChunkMap;
 import qouteall.imm_ptl.core.ducks.IERenderSection;
 import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
@@ -31,7 +30,6 @@ import qouteall.q_misc_util.Helper;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Queue;
 import java.util.Set;
 import java.util.function.LongConsumer;
 
@@ -63,13 +61,18 @@ public class ImmPtlViewArea extends ViewArea {
     private final Long2ObjectOpenHashMap<Preset> presets = new Long2ObjectOpenHashMap<>();
     private Preset currentPreset = null;
     
-    // Recycled sections. A RenderSection owns 4 VertexBuffers (4 VAO + 4 VBO) created eagerly in its
-    // constructor, so creating one is expensive. Vanilla never creates sections after load (it just
-    // setOrigin()s them). Reusing them here keeps portal view areas from hitting glGenVertexArrays.
-    private final ArrayDeque<RenderSection> sectionPool = new ArrayDeque<>();
-    
     public final int minSectionY;
     public final int endSectionY;
+    
+    private final SectionOcclusionGraph occlusionGraph;
+    private final int renderDistance;
+    private final int gridXZ;
+    private final int gridY;
+    
+    // Read by the section occlusion graph thread.
+    private volatile RenderSection[] activeSections = null;
+    private volatile SectionPos cameraSectionPos =
+        SectionPos.of(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
     
     private boolean isAlive = true;
     
@@ -103,96 +106,79 @@ public class ImmPtlViewArea extends ViewArea {
     
     public ImmPtlViewArea(
         SectionRenderDispatcher sectionBuilder,
-        Level world,
-        int r,
-        LevelRenderer worldRenderer
+        int minY, int maxY, int minSectionY, int maxSectionY,
+        int renderDistance,
+        SectionOcclusionGraph occlusionGraph
     ) {
-        super(sectionBuilder, world, r, worldRenderer);
+        // Radius 0 stops the vanilla storage from eagerly creating every section.
+        super(sectionBuilder, minY, maxY, minSectionY, maxSectionY, 0, occlusionGraph);
         factory = sectionBuilder;
-        
-        int cacheSize = this.sectionGridSizeX * this.sectionGridSizeY * this.sectionGridSizeZ;
-        if (IPGlobal.cacheGlBuffer) {
-            cacheSize = cacheSize / 10;
-        }
-        
-        minSectionY = McHelper.getMinSectionY(world);
-        endSectionY = McHelper.getMaxSectionYExclusive(world);
-    }
-    
-    @Override
-    protected void createSections(SectionRenderDispatcher sectionBuilder_1) {
-        // WorldRenderer#reload() reads its size
-        int num = this.sectionGridSizeX * this.sectionGridSizeY * this.sectionGridSizeZ;
-        sections = new RenderSection[num];
+        this.occlusionGraph = occlusionGraph;
+        this.renderDistance = renderDistance;
+        this.gridXZ = renderDistance * 2 + 1;
+        this.gridY = maxSectionY - minSectionY + 1;
+        this.minSectionY = minSectionY;
+        this.endSectionY = maxSectionY + 1;
     }
     
     @Override
     public void releaseAllBuffers() {
-        Set<RenderSection> allActiveBuiltChunks = getAllActiveBuiltChunks();
-        allActiveBuiltChunks.forEach(
-            RenderSection::reset
-        );
+        getAllActiveBuiltChunks().forEach(RenderSection::reset);
         columnMap.clear();
         presets.clear();
-        
-        sectionPool.forEach(RenderSection::reset);
-        sectionPool.clear();
-        
+        activeSections = null;
         isAlive = false;
     }
     
-    /**
-     * It will only be called during vanilla outer world rendering
-     * Won't be called in portal rendering
-     * In {@link net.minecraft.client.renderer.SectionOcclusionGraph#initializeQueueForFullUpdate(Camera, Queue)} it reads the RenderChunks in another thread.
-     */
     @Override
-    public void repositionCamera(SectionPos newSectionPos) {
-        repositionCamera(newSectionPos.x() * 16.0, newSectionPos.z() * 16.0);
-        super.repositionCamera(newSectionPos);
-    }
-
-    public void repositionCamera(double playerX, double playerZ) {
-        Profiler.get().push("built_section_storage");
-        
-        int cameraBlockX = Mth.floor(playerX);
-        int cameraBlockZ = Mth.floor(playerZ);
-        
-        int cameraChunkX = cameraBlockX >> 4;
-        int cameraChunkZ = cameraBlockZ >> 4;
-        ChunkPos cameraChunkPos = new ChunkPos(
-            cameraChunkX, cameraChunkZ
-        );
-        
-        Preset preset = presets.computeIfAbsent(
-            cameraChunkPos.pack(),
-            whatever -> {
-                return createPresetByChunkPos(cameraChunkX, cameraChunkZ);
-            }
-        );
-        preset.lastActiveTime = System.nanoTime();
-        
-        this.sections = preset.data;
-        this.currentPreset = preset;
-        Profiler.get().pop();
-        
+    public int size() {
+        return gridXZ * gridXZ * gridY;
     }
     
     @Override
-    public void setDirty(int cx, int cy, int cz, boolean isImportant) {
-        // RenderSections are created dirty, so a column that does not exist yet needs no marking.
-        // Creating the column here would allocate its GL objects for every light or chunk update.
-        int clampedCy = Mth.clamp(cy, minSectionY, endSectionY - 1);
-        RenderSection builtChunk = rawGet(cx, clampedCy, cz);
-        if (builtChunk != null) {
-            builtChunk.setDirty(isImportant);
+    public int getViewDistance() {
+        return renderDistance;
+    }
+    
+    @Override
+    public SectionPos getCameraSectionPos() {
+        return cameraSectionPos;
+    }
+    
+    /**
+     * Called only during vanilla outer world rendering, never during portal rendering.
+     * The section occlusion graph reads the sections from another thread.
+     */
+    @Override
+    public boolean repositionCamera(SectionPos newSectionPos) {
+        if (newSectionPos.equals(cameraSectionPos)) {
+            return false;
         }
+        
+        Profiler.get().push("built_section_storage");
+        
+        int cameraChunkX = newSectionPos.x();
+        int cameraChunkZ = newSectionPos.z();
+        
+        Preset preset = presets.computeIfAbsent(
+            ChunkPos.pack(cameraChunkX, cameraChunkZ),
+            whatever -> createPresetByChunkPos(cameraChunkX, cameraChunkZ)
+        );
+        preset.lastActiveTime = System.nanoTime();
+        
+        this.activeSections = preset.data;
+        this.currentPreset = preset;
+        this.cameraSectionPos = newSectionPos;
+        Profiler.get().pop();
+        
+        occlusionGraph.invalidate();
+        return true;
     }
     
     public RenderSection provideBuiltChunkByChunkPos(int cx, int cy, int cz) {
         Column column = provideColumn(ChunkPos.pack(cx, cz));
         int offsetChunkY = Mth.clamp(
-            cy - McHelper.getMinSectionY(level), 0, McHelper.getYSectionNumber(level) - 1
+            cy - minSectionY, 0, gridY - 1
         );
         return column.sections[offsetChunkY];
     }
@@ -202,15 +188,15 @@ public class ImmPtlViewArea extends ViewArea {
      */
     private Preset createPresetByChunkPos(int sectionX, int sectionZ) {
         RenderSection[] sections1 =
-            new RenderSection[this.sectionGridSizeX * this.sectionGridSizeY * this.sectionGridSizeZ];
+            new RenderSection[this.gridXZ * this.gridY * this.gridXZ];
         
-        for (int cx = 0; cx < this.sectionGridSizeX; ++cx) {
-            int xBlockSize = this.sectionGridSizeX * 16;
+        for (int cx = 0; cx < this.gridXZ; ++cx) {
+            int xBlockSize = this.gridXZ * 16;
             int xStart = (sectionX << 4) - xBlockSize / 2;
             int px = xStart + Math.floorMod(cx * 16 - xStart, xBlockSize);
             
-            for (int cz = 0; cz < this.sectionGridSizeZ; ++cz) {
-                int zBlockSize = this.sectionGridSizeZ * 16;
+            for (int cz = 0; cz < this.gridXZ; ++cz) {
+                int zBlockSize = this.gridXZ * 16;
                 int zStart = (sectionZ << 4) - zBlockSize / 2;
                 int pz = zStart + Math.floorMod(cz * 16 - zStart, zBlockSize);
                 
@@ -219,7 +205,7 @@ public class ImmPtlViewArea extends ViewArea {
                 
                 Column column = provideColumn(ChunkPos.pack(px >> 4, pz >> 4));
                 
-                for (int offsetCy = 0; offsetCy < this.sectionGridSizeY; ++offsetCy) {
+                for (int offsetCy = 0; offsetCy < this.gridY; ++offsetCy) {
                     int index = this.getChunkIndex(cx, offsetCy, cz);
                     sections1[index] = column.sections[offsetCy];
                 }
@@ -237,15 +223,15 @@ public class ImmPtlViewArea extends ViewArea {
         LongConsumer func
     ) {
         RenderSection[] sections1 =
-            new RenderSection[this.sectionGridSizeX * this.sectionGridSizeY * this.sectionGridSizeZ];
+            new RenderSection[this.gridXZ * this.gridY * this.gridXZ];
         
-        for (int cx = 0; cx < this.sectionGridSizeX; ++cx) {
-            int xBlockSize = this.sectionGridSizeX * 16;
+        for (int cx = 0; cx < this.gridXZ; ++cx) {
+            int xBlockSize = this.gridXZ * 16;
             int xStart = (centerChunkX << 4) - xBlockSize / 2;
             int px = xStart + Math.floorMod(cx * 16 - xStart, xBlockSize);
             
-            for (int cz = 0; cz < this.sectionGridSizeZ; ++cz) {
-                int zBlockSize = this.sectionGridSizeZ * 16;
+            for (int cz = 0; cz < this.gridXZ; ++cz) {
+                int zBlockSize = this.gridXZ * 16;
                 int zStart = (centerChunkZ << 4) - zBlockSize / 2;
                 int pz = zStart + Math.floorMod(cz * 16 - zStart, zBlockSize);
                 
@@ -261,7 +247,7 @@ public class ImmPtlViewArea extends ViewArea {
     
     //copy because private
     private int getChunkIndex(int x, int y, int z) {
-        return (z * this.sectionGridSizeY + y) * this.sectionGridSizeX + x;
+        return (z * this.gridY + y) * this.gridXZ + x;
     }
     
     public Column provideColumn(long sectionPos) {
@@ -269,31 +255,19 @@ public class ImmPtlViewArea extends ViewArea {
     }
     
     private Column createColumn(long sectionPos) {
-        RenderSection[] array = new RenderSection[sectionGridSizeY];
+        RenderSection[] array = new RenderSection[gridY];
         
         int sectionX = ChunkPos.getX(sectionPos);
         int sectionZ = ChunkPos.getZ(sectionPos);
         
-        int minY = McHelper.getMinY(level);
-        int gridX = Mth.positiveModulo(sectionX, sectionGridSizeX);
-        int gridZ = Mth.positiveModulo(sectionZ, sectionGridSizeZ);
+        int gridX = Mth.positiveModulo(sectionX, gridXZ);
+        int gridZ = Mth.positiveModulo(sectionZ, gridXZ);
         
-        for (int offsetCY = 0; offsetCY < sectionGridSizeY; offsetCY++) {
-            int sectionY = SectionPos.blockToSectionCoord((offsetCY << 4) + minY);
+        for (int offsetCY = 0; offsetCY < gridY; offsetCY++) {
+            int sectionY = minSectionY + offsetCY;
             int chunkIndex = getChunkIndex(gridX, offsetCY, gridZ);
             long sectionNode = SectionPos.asLong(sectionX, sectionY, sectionZ);
-            
-            RenderSection builtChunk = sectionPool.pollLast();
-            if (builtChunk != null) {
-                // This cancels tasks, marks the section uncompiled and dirty, and keeps its GL buffers.
-                builtChunk.setSectionNode(sectionNode);
-                ((IERenderSection) builtChunk).portal_setIndex(chunkIndex);
-            }
-            else {
-                builtChunk = factory.new RenderSection(chunkIndex, sectionNode);
-            }
-            
-            array[offsetCY] = builtChunk;
+            array[offsetCY] = factory.new RenderSection(chunkIndex, sectionNode);
         }
         
         return new Column(array);
@@ -351,23 +325,12 @@ public class ImmPtlViewArea extends ViewArea {
         
         ArrayDeque<RenderSection> toDelete = new ArrayDeque<>();
         
-        int maxPoolSize = GcMonitor.isMemoryNotEnough() ? 0 :
-            sectionGridSizeX * sectionGridSizeY * 3;
-        
         columnMap.long2ObjectEntrySet().removeIf(entry -> {
             Column column = entry.getValue();
             
             boolean shouldRemove = currentTime - column.mark > timeThreshold;
             if (shouldRemove) {
-                for (RenderSection section : column.sections) {
-                    if (sectionPool.size() < maxPoolSize) {
-                        ((IERenderSection) section).portal_fullyReset();
-                        sectionPool.addLast(section);
-                    }
-                    else {
-                        toDelete.add(section);
-                    }
-                }
+                toDelete.addAll(Arrays.asList(column.sections));
             }
             
             return shouldRemove;
@@ -394,7 +357,7 @@ public class ImmPtlViewArea extends ViewArea {
     }
     
     private boolean shouldDropPreset(long dropTime, long currentTime, Preset preset) {
-        if (preset.data == this.sections) {
+        if (preset.data == this.activeSections) {
             return false;
         }
         return currentTime - preset.lastActiveTime > dropTime;
@@ -407,18 +370,19 @@ public class ImmPtlViewArea extends ViewArea {
             result.addAll(Arrays.asList(preset.data));
         });
         
-        if (sections != null) {
-            result.addAll(Arrays.asList(sections));
+        RenderSection[] active = activeSections;
+        if (active != null) {
+            result.addAll(Arrays.asList(active));
         }
         
-        // if this.sections are all null, it will have a null
+        // if the active sections are all null, it will have a null
         result.remove(null);
         
         return result;
     }
     
     public int getManagedSectionNum() {
-        return columnMap.size() * sectionGridSizeY;
+        return columnMap.size() * gridY;
     }
     
     public String getDebugString() {
@@ -429,7 +393,7 @@ public class ImmPtlViewArea extends ViewArea {
     }
     
     public int getRadius() {
-        return (sectionGridSizeX - 1) / 2;
+        return renderDistance;
     }
     
     public boolean isRegionActive(int cxStart, int czStart, int cxEnd, int czEnd) {
@@ -458,11 +422,11 @@ public class ImmPtlViewArea extends ViewArea {
         BlockPos sectionOrigin, RenderSection[] sections
     ) {
         int i = Mth.floorDiv(sectionOrigin.getX(), 16);
-        int j = Mth.floorDiv(sectionOrigin.getY() - McHelper.getMinY(level), 16);
+        int j = Mth.floorDiv(sectionOrigin.getY(), 16) - minSectionY;
         int k = Mth.floorDiv(sectionOrigin.getZ(), 16);
-        if (j >= 0 && j < this.sectionGridSizeY) {
-            i = Mth.positiveModulo(i, this.sectionGridSizeX);
-            k = Mth.positiveModulo(k, this.sectionGridSizeZ);
+        if (j >= 0 && j < this.gridY) {
+            i = Mth.positiveModulo(i, this.gridXZ);
+            k = Mth.positiveModulo(k, this.gridXZ);
             return sections[this.getChunkIndex(i, j, k)];
         }
         else {
@@ -470,30 +434,61 @@ public class ImmPtlViewArea extends ViewArea {
         }
     }
     
-    // NOTE it may be accessed from another thread
     @Nullable
     @Override
-    protected RenderSection getRenderSectionAt(BlockPos pos) {
-        int i = Mth.floorDiv(pos.getX(), 16);
-        int j = Mth.floorDiv(pos.getY() - McHelper.getMinY(level), 16);
-        int k = Mth.floorDiv(pos.getZ(), 16);
-        if (j >= 0 && j < this.sectionGridSizeY) {
-            i = Mth.positiveModulo(i, this.sectionGridSizeX);
-            k = Mth.positiveModulo(k, this.sectionGridSizeZ);
-            int sectionIndex = this.getChunkIndex(i, j, k);
-            RenderSection result = this.sections[sectionIndex];
-            
-            if (result == null) {
-                Helper.err("Null RenderChunk " + pos);
-                return null;
-            }
-            
-            ((IERenderSection) result).portal_setIndex(sectionIndex);
-            return result;
+    public RenderSection getRenderSectionAt(BlockPos pos) {
+        return getActiveSection(
+            SectionPos.blockToSectionCoord(pos.getX()),
+            SectionPos.blockToSectionCoord(pos.getY()),
+            SectionPos.blockToSectionCoord(pos.getZ())
+        );
+    }
+    
+    @Nullable
+    @Override
+    protected RenderSection getRenderSection(long sectionNode) {
+        int sectionX = SectionPos.x(sectionNode);
+        int sectionY = SectionPos.y(sectionNode);
+        int sectionZ = SectionPos.z(sectionNode);
+        
+        RenderSection section = getActiveSection(sectionX, sectionY, sectionZ);
+        if (section == null && Minecraft.getInstance().isSameThread()) {
+            // A portal view does not reposition the view area, so its sections can be outside of the active preset.
+            // The column map is only safe to read on the main thread.
+            return rawGet(sectionX, sectionY, sectionZ);
         }
-        else {
+        return section;
+    }
+    
+    // It may be accessed from another thread.
+    @Nullable
+    private RenderSection getActiveSection(int sectionX, int sectionY, int sectionZ) {
+        RenderSection[] active = this.activeSections;
+        SectionPos center = this.cameraSectionPos;
+        if (active == null) {
             return null;
         }
+        
+        int j = sectionY - minSectionY;
+        if (j < 0 || j >= gridY
+            || Math.abs(sectionX - center.x()) > renderDistance
+            || Math.abs(sectionZ - center.z()) > renderDistance
+        ) {
+            return null;
+        }
+        
+        int x = Mth.positiveModulo(sectionX, gridXZ);
+        int z = Mth.positiveModulo(sectionZ, gridXZ);
+        int sectionIndex = this.getChunkIndex(x, j, z);
+        RenderSection result = active[sectionIndex];
+        
+        if (result == null) {
+            Helper.err("Null RenderSection " + sectionX + " " + sectionY + " " + sectionZ);
+            return null;
+        }
+        
+        ((IERenderSection) result).portal_setIndex(sectionIndex);
+        return result;
     }
     
     @Nullable

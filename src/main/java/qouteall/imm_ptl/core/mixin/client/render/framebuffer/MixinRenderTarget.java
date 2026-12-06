@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.mixin.client.render.framebuffer;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,10 +26,6 @@ public abstract class MixinRenderTarget implements IEFrameBuffer {
     public int height;
     
     @Shadow
-    @Final
-    public boolean useDepth;
-    
-    @Shadow
     protected GpuTexture depthTexture;
     
     @Shadow
@@ -39,7 +35,7 @@ public abstract class MixinRenderTarget implements IEFrameBuffer {
     // The framebuffer attachment is handled by MixinDirectStateAccess_Core and MixinDirectStateAccess_Emulated.
     @Inject(method = "createBuffers", at = @At("RETURN"))
     private void onCreatedBuffers(int width, int height, CallbackInfo ci) {
-        if (isStencilBufferEnabled && useDepth) {
+        if (isStencilBufferEnabled && depthTexture != null) {
             StencilTargetHelper.convertToDepthStencil(depthTexture);
         }
     }

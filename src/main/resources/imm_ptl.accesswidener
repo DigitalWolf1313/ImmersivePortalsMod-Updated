@@ -36,14 +36,14 @@ transitive-accessible class net/minecraft/util/datafix/fixes/ItemStackComponenti
 
 accessible class net/minecraft/client/renderer/CloudRenderer$RelativeCameraPos
 
-transitive-accessible class com/mojang/blaze3d/opengl/GlDevice
+transitive-accessible class com/mojang/renderpearl/backend/opengl/GlDevice
 
-transitive-accessible class com/mojang/blaze3d/opengl/GlRenderPass
+transitive-accessible class com/mojang/renderpearl/backend/opengl/GlRenderPass
 
-transitive-accessible class com/mojang/blaze3d/opengl/GlCommandEncoder
+transitive-accessible class com/mojang/renderpearl/backend/opengl/GlCommandEncoder
 
-transitive-accessible class com/mojang/blaze3d/opengl/GlRenderPipeline
+transitive-accessible class com/mojang/renderpearl/backend/opengl/GlRenderPipeline
 
-transitive-accessible field com/mojang/blaze3d/systems/GpuDevice backend Lcom/mojang/blaze3d/systems/GpuDeviceBackend;
+transitive-accessible field com/mojang/renderpearl/frontend/FrontendGpuDevice backend Lcom/mojang/renderpearl/backend/api/GpuDeviceBackend;
 
 transitive-accessible method net/minecraft/client/multiplayer/ClientLevel getSkyFlashTime ()I

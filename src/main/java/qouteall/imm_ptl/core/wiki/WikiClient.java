@@ -13,7 +13,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.q_misc_util.my_util.MyTaskList;
 
@@ -29,13 +28,13 @@ public class WikiClient {
     
     public static void init() {
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.imm_ptl.open_wiki", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, PortalWandKeys.CATEGORY
+            "key.imm_ptl.open_wiki", InputConstants.Type.KEYBOARD, 0, PortalWandKeys.CATEGORY
         ));
         
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
-                if (client.screen == null) {
-                    client.setScreen(new WikiScreen(null, null, null));
+                if (client.gui.screen() == null) {
+                    client.gui.setScreen(new WikiScreen(null, null, null));
                 }
             }
         });
@@ -85,7 +84,7 @@ public class WikiClient {
                     anchor = target.substring(hash + 1);
                 }
             }
-            client.setScreen(new WikiScreen(client.screen, slug, anchor));
+            client.gui.setScreen(new WikiScreen(client.gui.screen(), slug, anchor));
         }));
     }
 }

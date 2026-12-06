@@ -16,9 +16,10 @@ import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.client.renderer.PostChain;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.extract.LevelExtractor;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
@@ -44,6 +45,7 @@ import qouteall.imm_ptl.core.ducks.IEFeatureRenderDispatcher;
 import qouteall.imm_ptl.core.ducks.IEGameRenderer;
 import qouteall.imm_ptl.core.ducks.IEMinecraftClient;
 import qouteall.imm_ptl.core.ducks.IEParticleManager;
+import qouteall.imm_ptl.core.ducks.IELevelExtractor;
 import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
 import qouteall.imm_ptl.core.mixin.client.render.IERenderSystem;
@@ -79,9 +81,29 @@ public class MyGameRenderer {
     
     public static void init() {
         IPCGlobal.CLIENT_CLEANUP_EVENT.register(() -> {
+            secondaryRenderBuffers.forEach(RenderBuffers::close);
             secondaryRenderBuffers.clear();
             IPSubmitNodePool.clearPool();
         });
+    }
+    
+    // Vanilla ends the frame of its own render buffers only, and that call reaches this class again through the mixin.
+    public static boolean endingSecondaryFrames = false;
+    
+    /**
+     * Ends the frame of every pooled render buffers object.
+     * Their staged vertex buffers otherwise never recycle the GPU buffers that portal views acquire.
+     */
+    public static void endFrameOfSecondaryRenderBuffers() {
+        endingSecondaryFrames = true;
+        try {
+            for (RenderBuffers renderBuffers : secondaryRenderBuffers) {
+                renderBuffers.endFrame();
+            }
+        }
+        finally {
+            endingSecondaryFrames = false;
+        }
     }
     
     @Nullable
@@ -172,10 +194,10 @@ public class MyGameRenderer {
         Camera newCamera = new Camera();
         newCamera.setLevel(newWorld);
         newCamera.setEntity(client.getCameraEntity());
-        ((IECamera) newCamera).ip_copyFovModifiers(client.gameRenderer.getMainCamera());
+        ((IECamera) newCamera).ip_copyFovModifiers(client.gameRenderer.mainCamera());
         ((IECamera) newCamera).ip_setCameraY(
-            ((IECamera) client.gameRenderer.getMainCamera()).ip_getCameraY(),
-            ((IECamera) client.gameRenderer.getMainCamera()).ip_getLastCameraY()
+            ((IECamera) client.gameRenderer.mainCamera()).ip_getCameraY(),
+            ((IECamera) client.gameRenderer.mainCamera()).ip_getLastCameraY()
         );
         
         // store old state
@@ -192,12 +214,15 @@ public class MyGameRenderer {
         ObjectArrayList<SectionRenderDispatcher.RenderSection> oldChunkInfoList =
             ((IEWorldRenderer) oldWorldRenderer).portal_getChunkInfoList();
         HitResult oldCrosshairTarget = client.hitResult;
-        Camera oldCamera = client.gameRenderer.getMainCamera();
+        Camera oldCamera = client.gameRenderer.mainCamera();
         RenderBuffers oldRenderBuffers = ((IEWorldRenderer) worldRenderer).ip_getRenderBuffers();
-        RenderBuffers oldClientRenderBuffers = client.renderBuffers();
-        SectionBufferBuilderPack oldSectionRenderDispatcherFixedBuffers =
-            ((IESectionRenderDispatcher) worldRenderer.getSectionRenderDispatcher())
-                .ip_getFixedBuffers();
+        RenderBuffers oldClientRenderBuffers = client.gameRenderer.renderBuffers();
+        // The section dispatcher of a level renderer is created on its first extraction,
+        // so a level renderer that has never been drawn does not have one yet.
+        SectionRenderDispatcher oldSectionDispatcher = worldRenderer.sectionRenderDispatcher();
+        SectionBufferBuilderPack oldSectionRenderDispatcherFixedBuffers = oldSectionDispatcher != null ?
+            ((IESectionRenderDispatcher) oldSectionDispatcher).ip_getFixedBuffers() :
+            oldRenderBuffers.fixedBufferPack();
         Frustum oldFrustum = ((IEWorldRenderer) worldRenderer).portal_getFrustum();
         FrustumCuller oldFrustumCuller = SodiumInterface.frustumCuller;
         
@@ -221,6 +246,14 @@ public class MyGameRenderer {
         ieGameRenderer.ip_setLightmapOf(helper);
         ieGameRenderer.ip_setGameRenderState(newGameRenderState);
         ((IEWorldRenderer) worldRenderer).ip_setLevelRenderState(newGameRenderState.levelRenderState);
+        
+        // The extractor of the destination world fills the state that the level renderer draws from.
+        LevelExtractor portalExtractor = ClientWorldLoader.getExtractorOfRenderer(worldRenderer);
+        LevelRenderState oldExtractorState = null;
+        if (portalExtractor != null) {
+            oldExtractorState = ((IELevelExtractor) portalExtractor).ip_getLevelRenderState();
+            ((IELevelExtractor) portalExtractor).ip_setLevelRenderState(newGameRenderState.levelRenderState);
+        }
         
         // A portal view of the same dimension shares the level renderer with the outer view.
         // Without a separate collector, the portal view would take the gizmos of the outer view.
@@ -252,14 +285,10 @@ public class MyGameRenderer {
                   Reusing that may cause "Already Building" error in Buffer Builder when doing main-thread chunk rebuilding.
                   This does not occur in vanilla because vanilla does main-thread chunk rebuilding before entity rendering. With portal rendering it could do chunk rebuilding after some entity rendering.
                  */
-                ((IESectionRenderDispatcher) worldRenderer.getSectionRenderDispatcher())
-                    .ip_setFixedBuffers(newRenderBuffers.fixedBufferPack());
-            }
-            else{
-                // draw the content in the buffers,
-                // to avoid messing with content in the portals
-                // TODO it may draw with wrong stencil func here
-                client.renderBuffers().bufferSource().endBatch();
+                if (oldSectionDispatcher != null) {
+                    ((IESectionRenderDispatcher) oldSectionDispatcher)
+                        .ip_setFixedBuffers(newRenderBuffers.fixedBufferPack());
+                }
             }
         }
         
@@ -268,22 +297,19 @@ public class MyGameRenderer {
         
         IERenderSystem.ip_setModelViewStack(new Matrix4fStack(16));
         
-        // The submit storage and the feature dispatcher are shared by every level renderer.
-        // The portal view gets its own submitted nodes and the buffer sources of its own render buffers.
-        SubmitNodeStorage submitNodeStorage = client.gameRenderer.getSubmitNodeStorage();
-        IEFeatureRenderDispatcher ieFeatureDispatcher =
-            (IEFeatureRenderDispatcher) client.gameRenderer.getFeatureRenderDispatcher();
-        MultiBufferSource.BufferSource oldFeatureBufferSource = ieFeatureDispatcher.ip_getBufferSource();
-        OutlineBufferSource oldFeatureOutlineSource = ieFeatureDispatcher.ip_getOutlineBufferSource();
-        MultiBufferSource.BufferSource oldFeatureCrumblingSource = ieFeatureDispatcher.ip_getCrumblingBufferSource();
+        // A portal view of the same dimension shares the level renderer with the outer view.
+        // So the portal view gets its own submitted nodes and the staged vertex buffer of its own render buffers.
+        SubmitNodeStorage submitNodeStorage = ((IEWorldRenderer) worldRenderer).ip_getSubmitNodeStorage();
+        FeatureRenderDispatcher oldFeatureDispatcher = ((IEWorldRenderer) worldRenderer).ip_getFeatureRenderDispatcher();
+        // The game renderer may hold the dispatcher of an outer portal view instead of the one of this level renderer.
+        // A nested portal view must give back the one it found, or the outer view's hand would use a dispatcher that is in use.
+        FeatureRenderDispatcher oldGameFeatureDispatcher = ieGameRenderer.ip_getFeatureRenderDispatcher();
+        FeatureRenderDispatcher portalFeatureDispatcher = IPFeatureDispatcherPool.acquire(
+            oldFeatureDispatcher, ((IEWorldRenderer) worldRenderer).ip_getRenderBuffers()
+        );
+        ((IEWorldRenderer) worldRenderer).ip_setFeatureRenderDispatcher(portalFeatureDispatcher);
+        ieGameRenderer.ip_setFeatureRenderDispatcher(portalFeatureDispatcher);
         IPSubmitNodePool.push(submitNodeStorage);
-        if (newRenderBuffers != null) {
-            ieFeatureDispatcher.ip_setBufferSources(
-                newRenderBuffers.bufferSource(),
-                newRenderBuffers.outlineBufferSource(),
-                newRenderBuffers.crumblingBufferSource()
-            );
-        }
         
         IrisInterface.invoker.setPipeline(worldRenderer, null);
         
@@ -307,6 +333,9 @@ public class MyGameRenderer {
             ieGameRenderer.ip_setLightmap(oldLightmap, oldLightmapExtractor);
             ieGameRenderer.ip_setGameRenderState(oldGameRenderState);
             ((IEWorldRenderer) worldRenderer).ip_setLevelRenderState(oldLevelRenderState);
+            if (portalExtractor != null) {
+                ((IELevelExtractor) portalExtractor).ip_setLevelRenderState(oldExtractorState);
+            }
             ((IEWorldRenderer) worldRenderer).ip_setCollectedGizmos(oldGizmoCollector);
             returnGameRenderState(newGameRenderState);
             client.player.noPhysics = oldNoClip;
@@ -324,8 +353,12 @@ public class MyGameRenderer {
         
             ((IEWorldRenderer) worldRenderer).ip_setRenderBuffers(oldRenderBuffers);
             ((IEMinecraftClient) client).ip_setRenderBuffers(oldClientRenderBuffers);
-            ((IESectionRenderDispatcher) worldRenderer.getSectionRenderDispatcher())
-                .ip_setFixedBuffers(oldSectionRenderDispatcherFixedBuffers);
+            // The dispatcher may have been created during the portal render with the buffers of the portal view.
+            SectionRenderDispatcher currentSectionDispatcher = worldRenderer.sectionRenderDispatcher();
+            if (currentSectionDispatcher != null) {
+                ((IESectionRenderDispatcher) currentSectionDispatcher)
+                    .ip_setFixedBuffers(oldSectionRenderDispatcherFixedBuffers);
+            }
             if (newRenderBuffers != null) {
                 returnRenderBuffersObject(newRenderBuffers);
             }
@@ -337,9 +370,9 @@ public class MyGameRenderer {
             ieGameRenderer.ip_restoreGlobalSettings(client.getDeltaTracker(), oldGameRenderState);
             SodiumInterface.frustumCuller = oldFrustumCuller;
             
-            ieFeatureDispatcher.ip_setBufferSources(
-                oldFeatureBufferSource, oldFeatureOutlineSource, oldFeatureCrumblingSource
-            );
+            ((IEWorldRenderer) worldRenderer).ip_setFeatureRenderDispatcher(oldFeatureDispatcher);
+            ieGameRenderer.ip_setFeatureRenderDispatcher(oldGameFeatureDispatcher);
+            IPFeatureDispatcherPool.release(portalFeatureDispatcher);
             IPSubmitNodePool.pop(submitNodeStorage);
         
             IrisInterface.invoker.setPipeline(worldRenderer, irisPipeline);
@@ -362,7 +395,7 @@ public class MyGameRenderer {
     public static void resetDiffuseLighting() {
         ClientLevel world = client.level;
         assert world != null;
-        Lighting lighting = client.gameRenderer.getLighting();
+        Lighting lighting = client.gameRenderer.lighting();
         lighting.updateLevel(world.dimensionType().cardinalLightType());
         lighting.setupFor(Lighting.Entry.LEVEL);
     }

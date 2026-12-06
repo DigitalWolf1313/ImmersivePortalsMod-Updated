@@ -10,7 +10,6 @@ import net.caffeinemc.mods.sodium.client.render.chunk.occlusion.SectionTree;
 import net.caffeinemc.mods.sodium.client.render.chunk.storage.SectionStorage;
 import net.caffeinemc.mods.sodium.client.render.viewport.Viewport;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
-import net.minecraft.client.Camera;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -161,7 +160,7 @@ public class MixinSodiumRenderSectionManager implements IESodiumRenderSectionMan
     // The read phase is therefore ended whenever no task of any view of this manager is running.
     @Inject(method = "prepareRenderTrees", at = @At("HEAD"))
     private void ip_endReadPhaseIfNoTaskRunning(
-        Camera camera, Viewport viewport, FogParameters fogParameters, boolean spectator, CallbackInfo ci
+        Viewport viewport, FogParameters fogParameters, boolean useOcclusionCulling, CallbackInfo ci
     ) {
         ip_orphanedTasks.removeIf(task -> !ip_isTaskRunning(task));
         
@@ -192,7 +191,7 @@ public class MixinSodiumRenderSectionManager implements IESodiumRenderSectionMan
     // Holding back new tasks lets the running ones finish, which ends the read phase.
     @Inject(method = "scheduleAsyncWork", at = @At("HEAD"), cancellable = true)
     private void ip_holdBackTaskWhileDraining(
-        Camera camera, Viewport viewport, FogParameters fogParameters, boolean spectator, CallbackInfo ci
+        Viewport viewport, FogParameters fogParameters, boolean useOcclusionCulling, CallbackInfo ci
     ) {
         if (ip_drainingTasks) {
             ci.cancel();

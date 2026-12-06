@@ -6,7 +6,7 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.util.Tuple;
+import qouteall.q_misc_util.my_util.Tuple;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
@@ -140,10 +140,10 @@ public class BlockPortalShape {
         ).collect(Collectors.toSet());
         
         BlockPos[] cornerOffsets = {
-            new BlockPos(directions[0].getUnitVec3i()).offset(directions[1].getUnitVec3i()),
-            new BlockPos(directions[1].getUnitVec3i()).offset(directions[2].getUnitVec3i()),
-            new BlockPos(directions[2].getUnitVec3i()).offset(directions[3].getUnitVec3i()),
-            new BlockPos(directions[3].getUnitVec3i()).offset(directions[0].getUnitVec3i())
+            BlockPos.ZERO.offset(directions[0].getUnitVec3i()).offset(directions[1].getUnitVec3i()),
+            BlockPos.ZERO.offset(directions[1].getUnitVec3i()).offset(directions[2].getUnitVec3i()),
+            BlockPos.ZERO.offset(directions[2].getUnitVec3i()).offset(directions[3].getUnitVec3i()),
+            BlockPos.ZERO.offset(directions[3].getUnitVec3i()).offset(directions[0].getUnitVec3i())
         };
         
         frameAreaWithCorner = area.stream().flatMap(

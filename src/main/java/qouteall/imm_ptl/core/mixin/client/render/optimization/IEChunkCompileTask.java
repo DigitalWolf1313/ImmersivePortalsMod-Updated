@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-@Mixin(SectionRenderDispatcher.RenderSection.CompileTask.class)
+@Mixin(SectionRenderDispatcher.RenderSection.SectionTask.class)
 public interface IEChunkCompileTask {
     @Accessor("isCancelled")
     AtomicBoolean getIsCancelled();

@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
@@ -73,7 +73,6 @@ public class ExperimentalIrisPortalRenderer extends PortalRenderer {
     public void onBeginIrisTranslucentRendering(Matrix4f modelView) {
         // Iris's buffers are deferred, changing a render layer won't cause it to draw
         // TODO switch to a separate buffer source for Iris
-        client.renderBuffers().bufferSource().endBatch();
         
         doPortalRendering(modelView);
         
@@ -90,11 +89,11 @@ public class ExperimentalIrisPortalRenderer extends PortalRenderer {
     
     @Override
     public void prepareRendering() {
-        if (!IPPortingLibCompat.getIsStencilEnabled(client.getMainRenderTarget())) {
-            IPPortingLibCompat.setIsStencilEnabled(client.getMainRenderTarget(), true);
+        if (!IPPortingLibCompat.getIsStencilEnabled(client.gameRenderer.mainRenderTarget())) {
+            IPPortingLibCompat.setIsStencilEnabled(client.gameRenderer.mainRenderTarget(), true);
         }
         
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), false);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
         
         GL11.glClearStencil(0);
         GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
@@ -113,7 +112,7 @@ public class ExperimentalIrisPortalRenderer extends PortalRenderer {
         Portal portal, Matrix4f modelView,
         int portalStencilValue
     ) {
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), false);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
         
         setStencilLimitation(portalStencilValue);
         
@@ -401,10 +400,10 @@ public class ExperimentalIrisPortalRenderer extends PortalRenderer {
         //always passes depth test
         GL11.glDepthFunc(GL_ALWAYS);
         
-        //the pixel's depth will be 1, which is the furthest
-        GL11.glDepthRange(1, 1);
+        // The depth is reversed, so a depth of 0 is the furthest.
+        GL11.glDepthRange(0, 0);
         
-        MyRenderHelper.renderScreenTriangle(false, true, true);
+        MyRenderHelper.renderScreenTriangle(false, true, false);
         
         //retrieve the state
         GlStateManager._colorMask(ColorTargetState.WRITE_ALL);

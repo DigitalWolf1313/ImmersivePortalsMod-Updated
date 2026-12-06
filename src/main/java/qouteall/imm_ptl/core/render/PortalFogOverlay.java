@@ -1,9 +1,9 @@
 package qouteall.imm_ptl.core.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.MeshData;
 import net.minecraft.client.Minecraft;
@@ -149,7 +149,7 @@ public class PortalFogOverlay {
             
             PortalDraw.drawMesh(
                 "portal fog", PortalPipelines.portalFog(),
-                mesh, Minecraft.getInstance().getMainRenderTarget(),
+                mesh, Minecraft.getInstance().gameRenderer.mainRenderTarget(),
                 modelView, null,
                 pass -> {
                     pass.setUniform("Fog", fogBuffer);
@@ -169,8 +169,8 @@ public class PortalFogOverlay {
             if (cull) GlStateManager._enableCull();
             else GlStateManager._disableCull();
             GlStateManager._blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
-            if (blend) GlStateManager._enableBlend();
-            else GlStateManager._disableBlend();
+            if (blend) GlStateManager._enableBlend(0);
+            else GlStateManager._disableBlend(0);
             FrontClipping.disableClipping();
         }
     }

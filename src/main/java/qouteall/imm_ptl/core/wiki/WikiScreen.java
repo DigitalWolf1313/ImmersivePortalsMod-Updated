@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.wiki;
 
+import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -20,7 +22,6 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import qouteall.q_misc_util.Helper;
 
 import java.util.ArrayList;
@@ -533,12 +534,12 @@ public class WikiScreen extends Screen {
             navigate(target[0], target[1], true);
         }
         else if (link.startsWith("http://") || link.startsWith("https://")) {
-            minecraft.setScreen(new ConfirmLinkScreen(confirmed -> {
+            minecraft.gui.setScreen(new ConfirmLinkScreen(confirmed -> {
                 if (confirmed) {
-                    Util.getPlatform().openUri(link);
+                    Blaze3D.openUri(java.net.URI.create(link));
                 }
-                minecraft.setScreen(this);
-            }, link, true));
+                minecraft.gui.setScreen(this);
+            }, java.net.URI.create(link), true));
         }
         else {
             Helper.err("Unsupported wiki link: " + link);
@@ -659,20 +660,20 @@ public class WikiScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int keyCode = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
-        if (zoomedImage != null && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (zoomedImage != null && keyCode == InputConstants.KEY_ESCAPE) {
             zoomedImage = null;
             return true;
         }
         if (super.keyPressed(event)) {
             return true;
         }
-        if (event.hasAltDown() && keyCode == GLFW.GLFW_KEY_LEFT) {
+        if (event.hasAltDown() && keyCode == InputConstants.KEY_LEFT) {
             goBack();
             return true;
         }
-        if (event.hasAltDown() && keyCode == GLFW.GLFW_KEY_RIGHT) {
+        if (event.hasAltDown() && keyCode == InputConstants.KEY_RIGHT) {
             goForward();
             return true;
         }
@@ -682,12 +683,12 @@ public class WikiScreen extends Screen {
         
         double page = viewHeight() * 0.9;
         switch (keyCode) {
-            case GLFW.GLFW_KEY_PAGE_DOWN -> scroll += page;
-            case GLFW.GLFW_KEY_PAGE_UP -> scroll -= page;
-            case GLFW.GLFW_KEY_DOWN -> scroll += 20;
-            case GLFW.GLFW_KEY_UP -> scroll -= 20;
-            case GLFW.GLFW_KEY_HOME -> scroll = 0;
-            case GLFW.GLFW_KEY_END -> scroll = maxScroll();
+            case InputConstants.KEY_PAGEDOWN -> scroll += page;
+            case InputConstants.KEY_PAGEUP -> scroll -= page;
+            case InputConstants.KEY_DOWN -> scroll += 20;
+            case InputConstants.KEY_UP -> scroll -= 20;
+            case InputConstants.KEY_HOME -> scroll = 0;
+            case InputConstants.KEY_END -> scroll = maxScroll();
             default -> {
                 return false;
             }
@@ -708,7 +709,7 @@ public class WikiScreen extends Screen {
     
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
     
     @Override

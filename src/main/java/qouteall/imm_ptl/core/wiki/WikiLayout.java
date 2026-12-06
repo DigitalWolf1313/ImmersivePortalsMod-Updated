@@ -414,7 +414,7 @@ public class WikiLayout {
         String title = container.title();
         if (title.isEmpty()) {
             String key = "imm_ptl.wiki.container." + (details ? "details" : container.kind());
-            title = I18n.exists(key) ? I18n.get(key) : container.kind().toUpperCase(Locale.ROOT);
+            title = net.minecraft.locale.Language.getInstance().has(key) ? I18n.get(key) : container.kind().toUpperCase(Locale.ROOT);
         }
         
         if (details) {

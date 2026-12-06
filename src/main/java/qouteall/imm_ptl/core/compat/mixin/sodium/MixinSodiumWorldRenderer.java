@@ -1,6 +1,11 @@
 package qouteall.imm_ptl.core.compat.mixin.sodium;
 
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
+import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderMatrices;
+import net.minecraft.client.renderer.oit.OitStage;
+import org.jetbrains.annotations.Nullable;
 import net.caffeinemc.mods.sodium.client.render.chunk.UniformBufferManager;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
 import net.caffeinemc.mods.sodium.client.render.viewport.Viewport;
@@ -89,6 +94,21 @@ public class MixinSodiumWorldRenderer {
     private void ip_refreshTerrainUniforms(CallbackInfo ci, @Local(argsOnly = true) ChunkSectionLayerGroup group) {
         if (WorldRenderInfo.isRendering() || RenderStates.portalsRenderedThisFrame > 0) {
             ((IESodiumUniformBufferManager) uniformBufferManager).ip_setHasUpdatedThisFrame(false);
+        }
+    }
+    
+    // Sodium fills the draw batches of the translucent layer once, before any portal view is rendered.
+    // A portal view then clears the batches of the regions it touches, because the batches are shared by all views.
+    // It also overwrites the renderer's per-pass draw flags.
+    // Without filling them again, the cleared regions of the outer view draw no translucent geometry.
+    @Inject(method = "drawChunkLayer", at = @At("HEAD"))
+    private void ip_prepareTranslucentBatchesAgain(
+        RenderPass pass, ChunkSectionLayerGroup group, ChunkRenderMatrices matrices,
+        double x, double y, double z, GpuSampler terrainSampler, @Nullable OitStage stage,
+        CallbackInfo ci
+    ) {
+        if (group == ChunkSectionLayerGroup.TRANSLUCENT && RenderStates.portalsRenderedThisFrame > 0) {
+            ((SodiumWorldRenderer) (Object) this).prepareChunkRendering(matrices, x, y, z);
         }
     }
     

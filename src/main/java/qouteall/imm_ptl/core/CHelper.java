@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -91,7 +92,7 @@ public class CHelper {
     }
     
     public static void printChat(Component text) {
-        Minecraft.getInstance().gui.getChat().addClientSystemMessage(text);
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(text);
     }
     
     public static void openLinkConfirmScreen(
@@ -99,24 +100,24 @@ public class CHelper {
         String link
     ) {
         Minecraft client = Minecraft.getInstance();
-        client.setScreen(new ConfirmLinkScreen(
+        client.gui.setScreen(new ConfirmLinkScreen(
             (result) -> {
                 if (result) {
                     try {
-                        Util.getPlatform().openUri(new URI(link));
+                        Blaze3D.openUri(new URI(link));
                     }
                     catch (URISyntaxException e) {
                         e.printStackTrace();
                     }
                 }
-                client.setScreen(parent);
+                client.gui.setScreen(parent);
             },
-            link, true
+            java.net.URI.create(link), true
         ));
     }
     
     public static Vec3 getCurrentCameraPos() {
-        return Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        return Minecraft.getInstance().gameRenderer.mainCamera().position();
     }
     
     public static Iterable<Entity> getWorldEntityList(Level world) {

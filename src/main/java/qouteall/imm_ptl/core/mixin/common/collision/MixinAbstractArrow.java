@@ -10,7 +10,7 @@ public class MixinAbstractArrow {
 //        method = "tick",
 //        at = @At(
 //            value = "INVOKE",
-//            target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;onHit(Lnet/minecraft/world/phys/HitResult;)V"
+//            target = "Lnet/minecraft/world/entity/projectile/arrow/AbstractArrow;onHit(Lnet/minecraft/world/phys/HitResult;)V"
 //        )
 //    )
 //    private boolean onOnHitWrap(AbstractArrow abstractArrow, HitResult hitResult) {

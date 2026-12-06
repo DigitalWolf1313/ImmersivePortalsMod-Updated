@@ -8,6 +8,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.PositionAndRotation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
@@ -283,30 +284,33 @@ public class ClientEntityPortalHandoff {
     
     public static void setInterpolationTarget(Entity entity, Vec3 target, float yaw, float pitch, int steps) {
         InterpolationHandler interpolation = entity.getInterpolation();
-        if (interpolation != null) {
-            ((IEInterpolationHandler) interpolation).ip_interpolateTo(target, yaw, pitch, steps);
+        if (interpolation instanceof IEInterpolationHandler duck) {
+            duck.ip_interpolateTo(target, yaw, pitch, steps);
         }
     }
     
     static float getLerpTargetYRot(Entity entity) {
         InterpolationHandler interpolation = entity.getInterpolation();
-        return interpolation != null ? interpolation.yRot() : entity.getYRot();
+        PositionAndRotation target = interpolation != null ? interpolation.target() : null;
+        return target != null ? target.yRot() : entity.getYRot();
     }
     
     static float getLerpTargetXRot(Entity entity) {
         InterpolationHandler interpolation = entity.getInterpolation();
-        return interpolation != null ? interpolation.xRot() : entity.getXRot();
+        PositionAndRotation target = interpolation != null ? interpolation.target() : null;
+        return target != null ? target.xRot() : entity.getXRot();
     }
     
     static Vec3 getLerpTarget(Entity entity) {
         InterpolationHandler interpolation = entity.getInterpolation();
-        return interpolation != null ? interpolation.position() : entity.position();
+        PositionAndRotation target = interpolation != null ? interpolation.target() : null;
+        return target != null ? target.position() : entity.position();
     }
     
     static int getRemainingInterpolationSteps(Entity entity) {
         InterpolationHandler interpolation = entity.getInterpolation();
-        if (interpolation != null) {
-            return ((IEInterpolationHandler) interpolation).ip_getRemainingSteps();
+        if (interpolation instanceof IEInterpolationHandler duck) {
+            return duck.ip_getRemainingSteps();
         }
         return getLerpTarget(entity).distanceToSqr(entity.position()) > LERP_TARGET_EPSILON_SQR ?
             INTERPOLATION_STEPS : 0;

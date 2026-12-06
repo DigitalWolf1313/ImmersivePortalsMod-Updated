@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.world.phys.Vec3;
@@ -103,10 +103,10 @@ public class IrisPortalRenderer extends PortalRenderer {
             IPGlHelper.unbindWrite();
         }
     
-        IPPortingLibCompat.setIsStencilEnabled(client.getMainRenderTarget(), false);
+        IPPortingLibCompat.setIsStencilEnabled(client.gameRenderer.mainRenderTarget(), false);
         
         // Iris now use vanilla framebuffer's depth
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), false);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
     }
     
     private void updateNeedsPortalRendering() {
@@ -122,7 +122,7 @@ public class IrisPortalRenderer extends PortalRenderer {
     private void doMainRenderings(Matrix4f modelView) {
         CHelper.checkGlError();
         
-        RenderTarget mcFrameBuffer = client.getMainRenderTarget();
+        RenderTarget mcFrameBuffer = client.gameRenderer.mainRenderTarget();
         int portalLayer = PortalRendering.getPortalLayer();
         
         if (portalRenderingNeeded) {
@@ -224,7 +224,7 @@ public class IrisPortalRenderer extends PortalRenderer {
             return;
         }
         
-        RenderTarget mainFrameBuffer = client.getMainRenderTarget();
+        RenderTarget mainFrameBuffer = client.gameRenderer.mainRenderTarget();
         IPGlHelper.bindWrite(mainFrameBuffer, true);
         
         MyRenderHelper.drawScreenFrameBuffer(deferredFbs[0].fb, false, true);
@@ -250,7 +250,7 @@ public class IrisPortalRenderer extends PortalRenderer {
         PortalRendering.pushPortalLayer(portal);
         
         // this is important
-        IPGlHelper.bindWrite(client.getMainRenderTarget(), true);
+        IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), true);
         
         renderPortalContent(portal);
         

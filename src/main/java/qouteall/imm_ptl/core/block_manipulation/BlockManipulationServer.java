@@ -18,9 +18,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Tuple;
+import qouteall.q_misc_util.my_util.Tuple;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -297,7 +296,7 @@ public class BlockManipulationServer {
             Validate.notNull(world, "missing %s", dimension.identifier());
             
             withRedirect(
-                new Context(world, packet.getHitResult()),
+                new Context(world, packet.hitResult()),
                 () -> {
                     doProcessUseItemOn(world, player, packet);
                 }
@@ -454,8 +453,8 @@ public class BlockManipulationServer {
                     return;
                 }
                 if (player.interactOn(target, hand, location) instanceof InteractionResult.Success success) {
-                    if (success.swingSource() == InteractionResult.SwingSource.SERVER) {
-                        player.swing(hand, true);
+                    if (success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY) {
+                        player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), true);
                     }
                 }
             }
@@ -615,9 +614,9 @@ public class BlockManipulationServer {
     private static void doProcessUseItemOn(
         ServerLevel world, ServerPlayer player, ServerboundUseItemOnPacket packet
     ) {
-        player.connection.ackBlockChangesUpTo(packet.getSequence());
-        InteractionHand hand = packet.getHand();
-        BlockHitResult blockHitResult = packet.getHitResult();
+        player.connection.ackBlockChangesUpTo(packet.sequence());
+        InteractionHand hand = packet.hand();
+        BlockHitResult blockHitResult = packet.hitResult();
         ResourceKey<Level> dimension = world.dimension();
         
         ItemStack itemStack = player.getItemInHand(hand);
@@ -644,7 +643,7 @@ public class BlockManipulationServer {
             );
             if (actionResult instanceof InteractionResult.Success success &&
                 success.swingSource() != InteractionResult.SwingSource.NONE) {
-                player.swing(hand, true);
+                player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), true);
             }
         }
         
@@ -671,8 +670,8 @@ public class BlockManipulationServer {
     private static void doProcessUseItem(
         ServerLevel world, ServerPlayer player, ServerboundUseItemPacket packet
     ) {
-        player.connection.ackBlockChangesUpTo(packet.getSequence());
-        InteractionHand hand = packet.getHand();
+        player.connection.ackBlockChangesUpTo(packet.sequence());
+        InteractionHand hand = packet.hand();
         ItemStack itemStack = player.getItemInHand(hand);
         player.resetLastActionTime();
         
@@ -680,8 +679,8 @@ public class BlockManipulationServer {
             return;
         }
         
-        float yRot = Mth.wrapDegrees(packet.getYRot());
-        float xRot = Mth.wrapDegrees(packet.getXRot());
+        float yRot = Mth.wrapDegrees(packet.yRot());
+        float xRot = Mth.wrapDegrees(packet.xRot());
         if (xRot != player.getXRot() || yRot != player.getYRot()) {
             player.setYRot(yRot);
             player.setXRot(xRot);
@@ -710,7 +709,7 @@ public class BlockManipulationServer {
         InteractionResult actionResult = player.gameMode.useItem(player, world, itemStack, hand);
         if (actionResult instanceof InteractionResult.Success success
             && success.swingSource() != InteractionResult.SwingSource.NONE) {
-            player.swing(hand, true);
+            player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), true);
         }
     }
     
