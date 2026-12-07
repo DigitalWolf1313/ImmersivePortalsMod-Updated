@@ -52,7 +52,8 @@ public class PortalDraw {
      * @param projection  the projection uniform, or null to use the currently bound one
      * @param setup       binds extra uniforms and samplers, and may change the viewport, before the draw
      * @param clip        whether the portal clipping plane is applied to this draw
-     * @param depthAlways whether the depth test always passes while the depth write still follows the pipeline
+     * @param depthAlways whether the depth test always passes while the depth write still follows the pipeline,
+     *                    which is ignored on Vulkan
      */
     public static void drawMesh(
         String label, RenderPipeline pipeline, MeshData meshData, RenderTarget target,
@@ -138,7 +139,7 @@ public class PortalDraw {
             if (ownedIndexBuffer != null) {
                 ownedIndexBuffer.close();
             }
-            if (depthAlways) {
+            if (depthAlways && !IPBackend.isVulkan()) {
                 GlStateManager._depthFunc(GL11.GL_GEQUAL);
             }
             suppressUnbind = false;

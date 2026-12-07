@@ -37,12 +37,48 @@ public class ViewAreaRenderer {
         );
     }
     
+    /**
+     * Draws into the main render target.
+     * The depth-always mode and the stencil mode only apply on Vulkan.
+     */
+    public static void renderPortalArea(
+        Portal portal, Vec3 fogColor,
+        Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
+        boolean doFaceCulling, boolean doModifyColor,
+        boolean doModifyDepth, boolean doClip,
+        boolean depthAlways, IPVulkanStencil.StencilMode stencilMode
+    ) {
+        renderPortalArea(
+            portal, fogColor, modelViewMatrix, projectionMatrix,
+            doFaceCulling, doModifyColor, doModifyDepth, doClip,
+            Minecraft.getInstance().gameRenderer.mainRenderTarget(), depthAlways, stencilMode
+        );
+    }
+    
     public static void renderPortalArea(
         Portal portal, Vec3 fogColor,
         Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
         boolean doFaceCulling, boolean doModifyColor,
         boolean doModifyDepth, boolean doClip,
         RenderTarget target
+    ) {
+        renderPortalArea(
+            portal, fogColor, modelViewMatrix, projectionMatrix,
+            doFaceCulling, doModifyColor, doModifyDepth, doClip,
+            target, false, IPVulkanStencil.StencilMode.NONE
+        );
+    }
+    
+    /**
+     * The depth-always mode and the stencil mode only apply on Vulkan.
+     * OpenGL code sets those states itself.
+     */
+    public static void renderPortalArea(
+        Portal portal, Vec3 fogColor,
+        Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
+        boolean doFaceCulling, boolean doModifyColor,
+        boolean doModifyDepth, boolean doClip,
+        RenderTarget target, boolean depthAlways, IPVulkanStencil.StencilMode stencilMode
     ) {
         MeshData mesh = buildViewAreaMesh(fogColor, portal, CHelper.getCurrentCameraPos());
         if (mesh == null) {
@@ -51,6 +87,7 @@ public class ViewAreaRenderer {
         
         boolean writeColor = doModifyColor && !(portal.isFuseView() && IPGlobal.maxPortalLayer != 0);
         boolean writeDepth = doModifyDepth && !portal.isFuseView();
+        boolean vulkan = IPBackend.isVulkan();
         
         boolean shouldReverseCull = PortalRendering.isRenderingOddNumberOfMirrors();
         if (shouldReverseCull) {
@@ -74,7 +111,10 @@ public class ViewAreaRenderer {
         try {
             PortalDraw.drawMesh(
                 "portal area",
-                PortalPipelines.portalArea(doFaceCulling, writeColor, writeDepth),
+                PortalPipelines.portalArea(
+                    doFaceCulling, writeColor, writeDepth,
+                    vulkan && depthAlways, vulkan ? stencilMode : IPVulkanStencil.StencilMode.NONE
+                ),
                 mesh, target,
                 modelViewMatrix, IPRenderSystem.uploadProjectionMatrix(projectionMatrix),
                 null, doClip, false

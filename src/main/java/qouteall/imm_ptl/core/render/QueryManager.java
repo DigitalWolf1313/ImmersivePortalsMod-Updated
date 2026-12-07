@@ -13,6 +13,13 @@ public class QueryManager {
     private static int idQueryObject = -1;
     
     public static boolean renderAndGetDoesAnySamplePass(Runnable renderingFunc) {
+        // Vulkan records commands, so the result of a query is not available during the frame.
+        // The area is drawn anyway and counted as visible.
+        if (IPBackend.isVulkan()) {
+            renderingFunc.run();
+            return true;
+        }
+        
         if (idQueryObject == -1) {
             idQueryObject = GL15.glGenQueries();
             CHelper.checkGlError();
@@ -42,6 +49,11 @@ public class QueryManager {
     }
     
     public static int renderAndGetSampleCountPassed(Runnable renderingFunc) {
+        if (IPBackend.isVulkan()) {
+            renderingFunc.run();
+            return 1;
+        }
+        
         assert (!isQuerying);
         
         if (idQueryObject == -1) {

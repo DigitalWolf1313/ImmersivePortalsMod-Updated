@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core;
 
+import qouteall.imm_ptl.core.render.IPBackend;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -84,7 +85,8 @@ public class IPModMainClient {
             IPCGlobal.rendererUsingStencil = new RendererUsingStencil();
             IPCGlobal.rendererUsingFrameBuffer = new RendererUsingFrameBuffer();
             
-            IPCGlobal.renderer = IPCGlobal.rendererUsingStencil;
+            IPCGlobal.renderer = IPBackend.isVulkan() ?
+                IPCGlobal.rendererUsingFrameBuffer : IPCGlobal.rendererUsingStencil;
         });
         
         DubiousThings.init();

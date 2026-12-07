@@ -14,7 +14,9 @@ import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalRenderInfo;
 import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.GuiPortalRendering;
+import qouteall.imm_ptl.core.render.IPBackend;
 import qouteall.imm_ptl.core.render.IPGlHelper;
+import qouteall.imm_ptl.core.render.IPVulkanStencil;
 import qouteall.imm_ptl.core.render.IPRenderSystem;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.PortalFogOverlay;
@@ -42,9 +44,14 @@ public class RendererUsingStencil extends PortalRenderer {
         boolean skipClearing = PortalRendering.isRendering() || GuiPortalRendering.isRendering();
         if (skipClearing) {
             if (WorldRenderInfo.getTopRenderInfo().doRenderSky) {
-                GlStateManager._depthMask(false);
-                MyRenderHelper.renderScreenTriangle(FogRendererContext.getCurrentFogColor.get());
-                GlStateManager._depthMask(true);
+                if (IPBackend.isVulkan()) {
+                    MyRenderHelper.renderScreenTriangle(FogRendererContext.getCurrentFogColor.get());
+                }
+                else {
+                    GlStateManager._depthMask(false);
+                    MyRenderHelper.renderScreenTriangle(FogRendererContext.getCurrentFogColor.get());
+                    GlStateManager._depthMask(true);
+                }
             }
         }
         return skipClearing;
@@ -60,8 +67,10 @@ public class RendererUsingStencil extends PortalRenderer {
         // use GlStateManager.disableDepthTest() instead
         // because GlStateManager will cache its state.
         // Do not make its cache not synchronized
-        GlStateManager._enableDepthTest();
-        GlStateManager._depthMask(true);
+        if (!IPBackend.isVulkan()) {
+            GlStateManager._enableDepthTest();
+            GlStateManager._depthMask(true);
+        }
         
         Profiler.get().popPush("render_portal_total");
         renderPortals(modelView);
@@ -95,6 +104,12 @@ public class RendererUsingStencil extends PortalRenderer {
             IPPortingLibCompat.setIsStencilEnabled(client.gameRenderer.mainRenderTarget(), true);
         }
         
+        if (IPBackend.isVulkan()) {
+            IPVulkanStencil.clearStencil(client.gameRenderer.mainRenderTarget());
+            IPVulkanStencil.disable();
+            return;
+        }
+        
         IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
         
         GL11.glClearStencil(0);
@@ -111,6 +126,11 @@ public class RendererUsingStencil extends PortalRenderer {
     }
     
     private void myFinishRendering() {
+        if (IPBackend.isVulkan()) {
+            IPVulkanStencil.disable();
+            return;
+        }
+        
         GL11.glStencilFunc(GL_ALWAYS, 2333, 0xFF);
         GL11.glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
         
@@ -177,6 +197,23 @@ public class RendererUsingStencil extends PortalRenderer {
     ) {
         int outerPortalStencilValue = PortalRendering.getPortalLayer();
         
+        if (IPBackend.isVulkan()) {
+            // The stencil increment is baked into the pipeline, only the reference is dynamic.
+            IPVulkanStencil.setLimitation(outerPortalStencilValue);
+            
+            FrontClipping.updateInnerClipping(modelView);
+            
+            ViewAreaRenderer.renderPortalArea(
+                portal, Vec3.ZERO,
+                modelView,
+                IPRenderSystem.getProjectionMatrix(),
+                true, true,
+                true, true,
+                false, IPVulkanStencil.StencilMode.INCREMENT
+            );
+            return;
+        }
+        
         //is the mask here different from the mask of glStencilMask?
         GL11.glStencilFunc(GL_EQUAL, outerPortalStencilValue, 0xFF);
         
@@ -203,6 +240,14 @@ public class RendererUsingStencil extends PortalRenderer {
     private void clearDepthOfThePortalViewArea(
         Portal portal
     ) {
+        if (IPBackend.isVulkan()) {
+            setStencilStateForWorldRendering();
+            
+            // The triangle has a clip depth of zero, which is the farthest depth because the depth is reversed.
+            MyRenderHelper.renderScreenTriangle(false, true, false);
+            return;
+        }
+        
         GlStateManager._enableDepthTest();
         GlStateManager._depthMask(true);
         
@@ -234,6 +279,18 @@ public class RendererUsingStencil extends PortalRenderer {
     ) {
         setStencilLimitation(portalStencilValue);
         
+        if (IPBackend.isVulkan()) {
+            ViewAreaRenderer.renderPortalArea(
+                portal, Vec3.ZERO,
+                modelView,
+                IPRenderSystem.getProjectionMatrix(),
+                false, false,
+                true, true,
+                true, IPVulkanStencil.StencilMode.NONE
+            );
+            return;
+        }
+        
         int originalDepthFunc = GL11.glGetInteger(GL_DEPTH_FUNC);
         
         GL11.glDepthFunc(GL_ALWAYS);
@@ -253,6 +310,13 @@ public class RendererUsingStencil extends PortalRenderer {
     public static void clampStencilValue(
         int maximumValue
     ) {
+        if (IPBackend.isVulkan()) {
+            // The replace operation is baked into the pipeline, and it writes the reference.
+            IPVulkanStencil.setLimitation(maximumValue);
+            MyRenderHelper.renderScreenTriangle(false, false, false, IPVulkanStencil.StencilMode.CLAMP);
+            return;
+        }
+        
         GlStateManager._depthMask(true);
         
         //NOTE GL_GREATER means ref > stencil
@@ -288,6 +352,11 @@ public class RendererUsingStencil extends PortalRenderer {
     }
     
     public static void setStencilLimitation(int stencilValue) {
+        if (IPBackend.isVulkan()) {
+            IPVulkanStencil.setLimitation(stencilValue);
+            return;
+        }
+        
         //draw content in the mask
         GL11.glStencilFunc(GL_EQUAL, stencilValue, 0xFF);
         

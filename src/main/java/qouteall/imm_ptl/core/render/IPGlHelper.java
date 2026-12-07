@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.render;
 
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.backend.opengl.FrameBufferAttachment;
 import com.mojang.renderpearl.frontend.FrontendGpuDevice;
@@ -11,6 +12,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
@@ -21,6 +23,7 @@ import java.util.Objects;
  * Bridges the pre-1.21.5 framebuffer-style calls to the GpuTexture-based render targets.
  * Vanilla binds a framebuffer only for the lifetime of a render pass and unbinds it afterwards,
  * so code that mixes raw GL calls with render targets must bind the framebuffer itself.
+ * The bind and unbind methods do nothing on Vulkan, as render passes name their attachments.
  */
 public class IPGlHelper {
     /**
@@ -56,6 +59,10 @@ public class IPGlHelper {
      * The caller is responsible for unbinding when a later vanilla render pass is not going to rebind.
      */
     public static void bindWrite(RenderTarget target, boolean setViewport) {
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, getFbo(target));
         if (setViewport) {
             GlStateManager._viewport(0, 0, target.width, target.height);
@@ -63,22 +70,49 @@ public class IPGlHelper {
     }
     
     public static void unbindWrite() {
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
     }
     
     public static void bindRead(RenderTarget target) {
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, getFbo(target));
     }
     
     public static void bindDraw(RenderTarget target) {
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, getFbo(target));
     }
     
     /**
      * Clears the color and depth of the target with the given color.
-     * Leaves the target bound as the write framebuffer.
+     * Leaves the target bound as the write framebuffer on OpenGL.
      */
     public static void clear(RenderTarget target, float r, float g, float b, float a, boolean clearDepth) {
+        if (IPBackend.isVulkan()) {
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            Vector4f color = new Vector4f(r, g, b, a);
+            if (clearDepth && target.hasDepth()) {
+                encoder.clearColorAndDepthTextures(
+                    target.getColorTexture(), color,
+                    target.getDepthTexture(), RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE
+                );
+            }
+            else {
+                encoder.clearColorTexture(target.getColorTexture(), color);
+            }
+            return;
+        }
+        
         bindWrite(target, true);
         GlStateManager._disableScissorTest();
         GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
@@ -93,9 +127,32 @@ public class IPGlHelper {
     }
     
     /**
+     * Clears the framebuffer of a portal view to magenta and clears its depth.
+     * The target must already be bound on OpenGL.
+     */
+    public static void clearPortalView(RenderTarget target) {
+        if (IPBackend.isVulkan()) {
+            clear(target, 1, 0, 1, 1, true);
+            return;
+        }
+        
+        GL11.glClearColor(1, 0, 1, 1);
+        GL11.glClearDepth(1);
+        GlStateManager._clear(
+            GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT
+        );
+        GL11.glDisable(GL11.GL_STENCIL_TEST);
+    }
+    
+    /**
      * Clears only the alpha channel of the target's color attachment.
+     * Vulkan has no clear that skips color channels, so it does nothing there.
      */
     public static void clearAlpha(RenderTarget target, float alpha) {
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         bindWrite(target, true);
         GlStateManager._disableScissorTest();
         GlStateManager._colorMask(ColorTargetState.WRITE_ALPHA);

@@ -70,16 +70,33 @@ public class PortalPipelines {
      * The fragment color is the fog color when the area is used as a placeholder for a not-yet-rendered portal.
      */
     public static RenderPipeline portalArea(boolean cull, boolean writeColor, boolean writeDepth) {
-        int key = (cull ? 1 : 0) | (writeColor ? 2 : 0) | (writeDepth ? 4 : 0);
-        return portalAreaPipelines.computeIfAbsent(key, k -> withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
-            .withLocation(id("pipeline/portal_area_" + k))
-            .withVertexShader(id("core/portal_area"))
-            .withFragmentShader(id("core/portal_area"))
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, writeDepth))
-            .withCull(cull)
-            .withColorTargetState(colorState(null, writeColor, writeColor))
-            .build()
-        );
+        return portalArea(cull, writeColor, writeDepth, false, IPVulkanStencil.StencilMode.NONE);
+    }
+    
+    /**
+     * Draws the portal view area with a depth test that always passes and a stencil operation.
+     * Both are only used on Vulkan, where they cannot be changed outside the pipeline.
+     */
+    public static RenderPipeline portalArea(
+        boolean cull, boolean writeColor, boolean writeDepth,
+        boolean depthAlways, IPVulkanStencil.StencilMode stencilMode
+    ) {
+        int key = (cull ? 1 : 0) | (writeColor ? 2 : 0) | (writeDepth ? 4 : 0)
+            | (depthAlways ? 8 : 0) | (stencilMode.ordinal() << 4);
+        return portalAreaPipelines.computeIfAbsent(key, k -> {
+            Identifier location = id("pipeline/portal_area_" + k);
+            IPVulkanStencil.register(location.toString(), stencilMode);
+            return withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
+                .withLocation(location)
+                .withVertexShader(id("core/portal_area"))
+                .withFragmentShader(id("core/portal_area"))
+                .withDepthStencilState(new DepthStencilState(
+                    depthAlways ? CompareOp.ALWAYS_PASS : CompareOp.GREATER_THAN_OR_EQUAL, writeDepth
+                ))
+                .withCull(cull)
+                .withColorTargetState(colorState(null, writeColor, writeColor))
+                .build();
+        });
     }
     
     private static RenderPipeline portalShadowAreaPipeline;
@@ -240,17 +257,29 @@ public class PortalPipelines {
      * The depth is reversed, so the greater-or-equal function lets nearer fragments pass.
      */
     public static RenderPipeline screenTriangle(boolean writeColor, boolean writeDepth, boolean depthTest) {
-        int key = (writeColor ? 1 : 0) | (writeDepth ? 2 : 0) | (depthTest ? 4 : 0);
-        return screenTrianglePipelines.computeIfAbsent(key, k -> withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
-            .withLocation(id("pipeline/screen_triangle_" + k))
-            .withVertexShader(Identifier.withDefaultNamespace("core/position_color"))
-            .withFragmentShader(Identifier.withDefaultNamespace("core/position_color"))
-            .withDepthStencilState(new DepthStencilState(
-                depthTest ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, writeDepth
-            ))
-            .withCull(false)
-            .withColorTargetState(colorState(null, writeColor, writeColor))
-            .build()
-        );
+        return screenTriangle(writeColor, writeDepth, depthTest, IPVulkanStencil.StencilMode.NONE);
+    }
+    
+    /**
+     * The stencil operation is only used on Vulkan.
+     */
+    public static RenderPipeline screenTriangle(
+        boolean writeColor, boolean writeDepth, boolean depthTest, IPVulkanStencil.StencilMode stencilMode
+    ) {
+        int key = (writeColor ? 1 : 0) | (writeDepth ? 2 : 0) | (depthTest ? 4 : 0) | (stencilMode.ordinal() << 3);
+        return screenTrianglePipelines.computeIfAbsent(key, k -> {
+            Identifier location = id("pipeline/screen_triangle_" + k);
+            IPVulkanStencil.register(location.toString(), stencilMode);
+            return withPositionColorTriangles(withMatrices(RenderPipeline.builder()))
+                .withLocation(location)
+                .withVertexShader(Identifier.withDefaultNamespace("core/position_color"))
+                .withFragmentShader(Identifier.withDefaultNamespace("core/position_color"))
+                .withDepthStencilState(new DepthStencilState(
+                    depthTest ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, writeDepth
+                ))
+                .withCull(false)
+                .withColorTargetState(colorState(null, writeColor, writeColor))
+                .build();
+        });
     }
 }

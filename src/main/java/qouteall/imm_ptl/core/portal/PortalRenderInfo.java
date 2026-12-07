@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.portal;
 
+import qouteall.imm_ptl.core.render.IPBackend;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -210,6 +211,10 @@ public class PortalRenderInfo implements AutoCloseable {
     }
     
     public static boolean renderAndDecideVisibility(Portal portal, Runnable queryRendering) {
+        if (IPBackend.isVulkan()) {
+            return QueryManager.renderAndGetDoesAnySamplePass(queryRendering);
+        }
+        
         ProfilerFiller profiler = Profiler.get();
         
         boolean decision;

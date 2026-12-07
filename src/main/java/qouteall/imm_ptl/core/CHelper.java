@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core;
 
+import qouteall.imm_ptl.core.render.IPBackend;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
@@ -68,7 +69,7 @@ public class CHelper {
     }
     
     public static void checkGlError() {
-        if (!IPGlobal.doCheckGlError) {
+        if (!IPGlobal.doCheckGlError || IPBackend.isVulkan()) {
             return;
         }
         if (reportedErrorNum > 100) {
@@ -137,13 +138,14 @@ public class CHelper {
     }
     
     public static void disableDepthClamp() {
-        if (IPGlobal.enableClippingMechanism) {
+        if (IPGlobal.enableClippingMechanism && !IPBackend.isVulkan()) {
             GL11.glDisable(GL32.GL_DEPTH_CLAMP);
         }
     }
     
     public static void enableDepthClamp() {
-        if (IPGlobal.enableClippingMechanism) {
+        // Depth clamp is part of the pipeline state on Vulkan, so there is nothing to toggle there.
+        if (IPGlobal.enableClippingMechanism && !IPBackend.isVulkan()) {
             GL11.glEnable(GL32.GL_DEPTH_CLAMP);
         }
     }

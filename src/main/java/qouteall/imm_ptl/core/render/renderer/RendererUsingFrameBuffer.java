@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.render.renderer;
 
+import qouteall.imm_ptl.core.render.IPBackend;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -76,10 +77,12 @@ public class RendererUsingFrameBuffer extends PortalRenderer {
         secondaryFrameBuffers[0].prepare();
         
         IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
-        
-        GlStateManager._enableDepthTest();
-        
-        GL11.glDisable(GL11.GL_STENCIL_TEST);
+
+        if (!IPBackend.isVulkan()) {
+            GlStateManager._enableDepthTest();
+            
+            GL11.glDisable(GL11.GL_STENCIL_TEST);
+        }
         
         IPPortingLibCompat.setIsStencilEnabled(client.gameRenderer.mainRenderTarget(), false);
 //        ((IEFrameBuffer) client.gameRenderer.mainRenderTarget()).setIsStencilBufferEnabledAndReload(false);
@@ -119,12 +122,7 @@ public class RendererUsingFrameBuffer extends PortalRenderer {
         ((IEMinecraftClient) client).ip_setFrameBuffer(secondaryFrameBuffer.fb);
         IPGlHelper.bindWrite(secondaryFrameBuffer.fb, true);
         
-        GL11.glClearColor(1, 0, 1, 1);
-        GL11.glClearDepth(1);
-        GlStateManager._clear(
-            GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT
-        );
-        GL11.glDisable(GL11.GL_STENCIL_TEST);
+        IPGlHelper.clearPortalView(secondaryFrameBuffer.fb);
         
         renderPortalContent(portal);
         

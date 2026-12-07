@@ -122,15 +122,17 @@ public class PortalFogOverlay {
             return;
         }
         
-        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
-        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-        boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-        int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-        int srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
-        int dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
-        int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
-        int dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        // Vulkan has no global render state to save, as the pipeline of the draw carries it.
+        boolean vulkan = IPBackend.isVulkan();
+        boolean blend = !vulkan && GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean cull = !vulkan && GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean depthTest = !vulkan && GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean depthMask = !vulkan && GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        int depthFunc = vulkan ? 0 : GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+        int srcRgb = vulkan ? 0 : GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
+        int dstRgb = vulkan ? 0 : GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        int srcAlpha = vulkan ? 0 : GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+        int dstAlpha = vulkan ? 0 : GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         
         GpuBuffer fogBuffer = createFogBuffer(fog);
         GpuBuffer destFogBuffer = createFogBuffer(portalViewFog);
@@ -162,15 +164,17 @@ public class PortalFogOverlay {
             CHelper.disableDepthClamp();
             fogBuffer.close();
             destFogBuffer.close();
-            GlStateManager._depthFunc(depthFunc);
-            GlStateManager._depthMask(depthMask);
-            if (depthTest) GlStateManager._enableDepthTest();
-            else GlStateManager._disableDepthTest();
-            if (cull) GlStateManager._enableCull();
-            else GlStateManager._disableCull();
-            GlStateManager._blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
-            if (blend) GlStateManager._enableBlend(0);
-            else GlStateManager._disableBlend(0);
+            if (!vulkan) {
+                GlStateManager._depthFunc(depthFunc);
+                GlStateManager._depthMask(depthMask);
+                if (depthTest) GlStateManager._enableDepthTest();
+                else GlStateManager._disableDepthTest();
+                if (cull) GlStateManager._enableCull();
+                else GlStateManager._disableCull();
+                GlStateManager._blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+                if (blend) GlStateManager._enableBlend(0);
+                else GlStateManager._disableBlend(0);
+            }
             FrontClipping.disableClipping();
         }
     }

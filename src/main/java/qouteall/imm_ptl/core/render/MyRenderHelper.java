@@ -212,6 +212,21 @@ public class MyRenderHelper {
     }
     
     /**
+     * Fills the whole main render target with a white triangle that applies a Vulkan stencil operation.
+     */
+    public static void renderScreenTriangle(
+        boolean writeColor, boolean writeDepth, boolean depthTest, IPVulkanStencil.StencilMode stencilMode
+    ) {
+        PortalDraw.drawMesh(
+            "screen triangle",
+            PortalPipelines.screenTriangle(writeColor, writeDepth, depthTest, stencilMode),
+            buildScreenTriangleMesh(255, 255, 255, 255), client.gameRenderer.mainRenderTarget(),
+            new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(new Matrix4f()),
+            null, false, false
+        );
+    }
+    
+    /**
      * Fills the whole main render target with a triangle in clip space.
      * The depth range, the stencil state and the cull face mode come from the raw GL state.
      */
@@ -364,16 +379,21 @@ public class MyRenderHelper {
                     "InSampler", textureProvider.getColorTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                 );
-                GlStateManager._viewport(x, viewportY, viewportWidth, viewportHeight);
+                // Vulkan passes cannot change the viewport, so only blits of the whole target are correct there.
+                if (!IPBackend.isVulkan()) {
+                    GlStateManager._viewport(x, viewportY, viewportWidth, viewportHeight);
+                }
             },
             false, false
         );
         
-        GlStateManager._depthMask(true);
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
-        
-        GlStateManager._enableBlend(0);
-        GlStateManager._blendFuncSeparate(770, 771, 1, 0);
+        if (!IPBackend.isVulkan()) {
+            GlStateManager._depthMask(true);
+            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+            
+            GlStateManager._enableBlend(0);
+            GlStateManager._blendFuncSeparate(770, 771, 1, 0);
+        }
         
         CHelper.checkGlError();
     }
@@ -426,14 +446,23 @@ public class MyRenderHelper {
     }
     
     public static void applyMirrorFaceCulling() {
-        glCullFace(GL_FRONT);
+        // The cull mode is baked into Vulkan pipelines, so there is no equivalent switch.
+        if (!IPBackend.isVulkan()) {
+            glCullFace(GL_FRONT);
+        }
     }
     
     public static void recoverFaceCulling() {
-        glCullFace(GL_BACK);
+        if (!IPBackend.isVulkan()) {
+            glCullFace(GL_BACK);
+        }
     }
     
     public static void clearAlphaTo1(RenderTarget mcFrameBuffer) {
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         IPGlHelper.bindWrite(mcFrameBuffer, true);
         GlStateManager._colorMask(ColorTargetState.WRITE_ALPHA);
         GL11.glClearColor(0, 0, 0, 1.0f);
@@ -442,6 +471,11 @@ public class MyRenderHelper {
     }
     
     public static void restoreViewPort() {
+        // Vulkan takes the viewport from the render area of each pass.
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         Minecraft client = Minecraft.getInstance();
         GlStateManager._viewport(
             0,

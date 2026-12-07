@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.render.renderer;
 
+import qouteall.imm_ptl.core.render.IPBackend;
+import qouteall.imm_ptl.core.render.IPVulkanStencil;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -247,8 +249,10 @@ public abstract class PortalRenderer {
         PortalRendering.onEndPortalWorldRendering();
         
         PortalFogOverlay.restoreWorldFog(outerFog, outerFogSlice);
-        
-        GlStateManager._enableDepthTest();
+
+        if (!IPBackend.isVulkan()) {
+            GlStateManager._enableDepthTest();
+        }
         
         MyRenderHelper.restoreViewPort();
         
@@ -373,7 +377,11 @@ public abstract class PortalRenderer {
         }
         
         switch (IPGlobal.renderMode) {
-            case normal -> switchRenderer(IPCGlobal.rendererUsingStencil);
+            // The Vulkan backend needs a depth-stencil format for the stencil renderer.
+            case normal -> switchRenderer(
+                IPBackend.isVulkan() && !IPVulkanStencil.isSupported() ?
+                    IPCGlobal.rendererUsingFrameBuffer : IPCGlobal.rendererUsingStencil
+            );
             case compatibility -> switchRenderer(IPCGlobal.rendererUsingFrameBuffer);
             case debug -> switchRenderer(IPCGlobal.rendererDebug);
             case none -> switchRenderer(IPCGlobal.rendererDummy);

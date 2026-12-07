@@ -1,5 +1,12 @@
 package qouteall.imm_ptl.core.render;
 
+import java.util.Map;
+import java.util.HashMap;
+import java.nio.ByteBuffer;
+import org.lwjgl.system.MemoryStack;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
@@ -32,7 +39,9 @@ public class FrontClipping {
     public static void disableClipping() {
         if (IPGlobal.enableClippingMechanism) {
             if (isClippingEnabled) {
-                GL11.glDisable(GL11.GL_CLIP_PLANE0);
+                if (!IPBackend.isVulkan()) {
+                    GL11.glDisable(GL11.GL_CLIP_PLANE0);
+                }
                 isClippingEnabled = false;
             }
         }
@@ -41,7 +50,10 @@ public class FrontClipping {
     private static void enableClipping() {
         if (IPGlobal.enableClippingMechanism) {
             if (!isClippingEnabled) {
-                GL11.glEnable(GL11.GL_CLIP_PLANE0);
+                // Vulkan has no switch for clip distances, so the equation is bound as a uniform instead.
+                if (!IPBackend.isVulkan()) {
+                    GL11.glEnable(GL11.GL_CLIP_PLANE0);
+                }
                 isClippingEnabled = true;
             }
         }
@@ -214,29 +226,8 @@ public class FrontClipping {
             return;
         }
         
-        boolean shouldClip = IPGlobal.enableClippingMechanism && isClippingEnabled && (
-            forceApplyClipping ||
-                isRenderingTerrain ||
-                isRenderingParticles ||
-                CrossPortalEntityRenderer.isRenderingEntityNormally ||
-                CrossPortalEntityRenderer.isRenderingEntityProjection ||
-                RenderStates.isRenderingPortalWeather
-        );
-        
-        if (shouldClip && activeClipPlaneEquationBeforeModelView != null) {
-            double[] equation = activeClipPlaneEquationBeforeModelView;
-            equationScratch[0] = (float) equation[0];
-            equationScratch[1] = (float) equation[1];
-            equationScratch[2] = (float) equation[2];
-            equationScratch[3] = (float) equation[3];
-        }
-        else {
-            equationScratch[0] = 0;
-            equationScratch[1] = 0;
-            equationScratch[2] = 0;
-            equationScratch[3] = 1;
-        }
-        
+        fillEquationScratch();
+
         bindClippingBuffer(binding);
     }
     
@@ -262,5 +253,76 @@ public class FrontClipping {
         }
         
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, binding, clippingBuffer);
+    }
+    
+    /**
+     * Writes the equation that the next draw clips with into the scratch array.
+     * Draws that the plane is not meaningful for get an equation that clips nothing.
+     */
+    private static void fillEquationScratch() {
+        boolean shouldClip = IPGlobal.enableClippingMechanism && isClippingEnabled && (
+            forceApplyClipping ||
+                isRenderingTerrain ||
+                isRenderingParticles ||
+                CrossPortalEntityRenderer.isRenderingEntityNormally ||
+                CrossPortalEntityRenderer.isRenderingEntityProjection ||
+                RenderStates.isRenderingPortalWeather
+        );
+        
+        if (shouldClip && activeClipPlaneEquationBeforeModelView != null) {
+            double[] equation = activeClipPlaneEquationBeforeModelView;
+            equationScratch[0] = (float) equation[0];
+            equationScratch[1] = (float) equation[1];
+            equationScratch[2] = (float) equation[2];
+            equationScratch[3] = (float) equation[3];
+        }
+        else {
+            equationScratch[0] = 0;
+            equationScratch[1] = 0;
+            equationScratch[2] = 0;
+            equationScratch[3] = 1;
+        }
+    }
+    
+    private record VulkanClippingKey(float x, float y, float z, float w) {}
+    
+    // A multiple of every uniform offset alignment that Vulkan devices report.
+    private static final long VULKAN_UNIFORM_ALIGNMENT = 256L;
+    
+    private static final Map<VulkanClippingKey, GpuBufferSlice> vulkanClippingSlices = new HashMap<>();
+    private static int vulkanClippingFrame = -1;
+    
+    /**
+     * Returns a uniform slice that holds the equation for the draw that is about to happen.
+     * Transient slices expire when the frame is submitted, so the cache is dropped every frame.
+     */
+    public static GpuBufferSlice getVulkanClippingSlice() {
+        fillEquationScratch();
+        
+        if (vulkanClippingFrame != RenderStates.frameIndex) {
+            vulkanClippingSlices.clear();
+            vulkanClippingFrame = RenderStates.frameIndex;
+        }
+        
+        VulkanClippingKey key = new VulkanClippingKey(
+            equationScratch[0], equationScratch[1], equationScratch[2], equationScratch[3]
+        );
+        GpuBufferSlice slice = vulkanClippingSlices.get(key);
+        if (slice != null && !slice.buffer().isClosed()) {
+            return slice;
+        }
+        
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            ByteBuffer data = stack.malloc(16);
+            data.putFloat(key.x()).putFloat(key.y()).putFloat(key.z()).putFloat(key.w());
+            data.flip();
+            
+            slice = RenderSystem.getDevice().createCommandEncoder().transientMemory().uploadGpu(
+                data, VULKAN_UNIFORM_ALIGNMENT, GpuBuffer.USAGE_UNIFORM
+            );
+        }
+        
+        vulkanClippingSlices.put(key, slice);
+        return slice;
     }
 }
