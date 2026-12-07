@@ -556,18 +556,18 @@ public class WikiScreen extends Screen {
             zoomedImage = null;
             return true;
         }
-        if (button == 3) {
+        if (button == 4) {
             goBack();
             return true;
         }
-        if (button == 4) {
+        if (button == 5) {
             goForward();
             return true;
         }
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
-        if (button != 0) {
+        if (button != 1) {
             return false;
         }
         
