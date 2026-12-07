@@ -398,6 +398,51 @@ public class MyRenderHelper {
         CHelper.checkGlError();
     }
     
+    /**
+     * Copies the depth of the source into the destination with a draw.
+     * Unlike a blit, a draw works between different depth formats, such as float depth and float depth-stencil.
+     * Unlike a texture copy, it keeps the hardware depth metadata of the destination valid.
+     * Both targets must have the same size. The raw GL stencil test is turned off.
+     */
+    public static void copyDepth(RenderTarget source, RenderTarget destination) {
+        CHelper.checkGlError();
+        
+        BufferBuilder bufferBuilder = IPTesselator.getInstance().begin(PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION);
+        bufferBuilder.addVertex(0.0f, 0.0f, 0.0f);
+        bufferBuilder.addVertex(1.0f, 0.0f, 0.0f);
+        bufferBuilder.addVertex(1.0f, 1.0f, 0.0f);
+        bufferBuilder.addVertex(0.0f, 1.0f, 0.0f);
+        
+        GL11.glDisable(GL11.GL_STENCIL_TEST);
+        
+        PortalDraw.drawMesh(
+            "copy depth",
+            PortalPipelines.copyDepth(),
+            bufferBuilder.buildOrThrow(), destination,
+            new Matrix4f(), null,
+            pass -> {
+                pass.setUniform(
+                    "InSampler", source.getDepthTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                );
+                if (!IPBackend.isVulkan()) {
+                    GlStateManager._viewport(0, 0, destination.width, destination.height);
+                }
+            },
+            false, false
+        );
+        
+        if (!IPBackend.isVulkan()) {
+            GlStateManager._depthMask(true);
+            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+            
+            GlStateManager._enableBlend(0);
+            GlStateManager._blendFuncSeparate(770, 771, 1, 0);
+        }
+        
+        CHelper.checkGlError();
+    }
+    
     // it will remove the light sections that are marked to be removed
     // if not, light data will cause minor memory leak
     // and wrongly remove the light data when the chunks get reloaded to client

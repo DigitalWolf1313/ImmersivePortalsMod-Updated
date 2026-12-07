@@ -113,7 +113,7 @@ public class CHelper {
                 }
                 client.gui.setScreen(parent);
             },
-            java.net.URI.create(link), true
+            URI.create(link), true
         ));
     }
     

@@ -6,6 +6,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.Lightmap;
 import net.minecraft.client.renderer.LightmapRenderStateExtractor;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import qouteall.imm_ptl.core.render.context_management.DimensionRenderHelper;
@@ -25,9 +26,9 @@ public interface IEGameRenderer {
     
     void ip_setGameRenderState(GameRenderState state);
     
-    void ip_setFeatureRenderDispatcher(net.minecraft.client.renderer.feature.FeatureRenderDispatcher dispatcher);
+    void ip_setFeatureRenderDispatcher(FeatureRenderDispatcher dispatcher);
     
-    net.minecraft.client.renderer.feature.FeatureRenderDispatcher ip_getFeatureRenderDispatcher();
+    FeatureRenderDispatcher ip_getFeatureRenderDispatcher();
     
     /**
      * Updates the camera, extracts the render states and renders the level.

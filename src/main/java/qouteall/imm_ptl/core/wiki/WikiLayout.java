@@ -4,6 +4,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -414,7 +415,7 @@ public class WikiLayout {
         String title = container.title();
         if (title.isEmpty()) {
             String key = "imm_ptl.wiki.container." + (details ? "details" : container.kind());
-            title = net.minecraft.locale.Language.getInstance().has(key) ? I18n.get(key) : container.kind().toUpperCase(Locale.ROOT);
+            title = Language.getInstance().has(key) ? I18n.get(key) : container.kind().toUpperCase(Locale.ROOT);
         }
         
         if (details) {

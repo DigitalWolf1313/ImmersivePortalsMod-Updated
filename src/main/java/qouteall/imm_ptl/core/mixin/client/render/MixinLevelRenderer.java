@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import qouteall.imm_ptl.core.ducks.IESubmitNodeStorage;
 import java.util.ArrayDeque;
@@ -318,11 +319,23 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     private void ip_renderPortalsBeforeClassicTransparency(
         LevelRenderer instance, ChunkSectionsToRender sections, FeatureRenderDispatcher.PreparedFrame featureFrame,
         RenderPass renderPass, Operation<Void> original,
-        @Local(argsOnly = true) GpuBufferSlice terrainFog
+        @Local(argsOnly = true) GpuBufferSlice terrainFog,
+        @Local(name = "renderPass") RenderPass lambdaPass
     ) {
         renderPass.close();
         
         ip_renderPortalsBeforeTranslucent(terrainFog);
+        
+        // Iris wraps the same call, and the order of the two wrappers can differ between launches.
+        // When this wrapper is the outer one, the pass is still the main pass of the lambda.
+        // Iris then closes it and opens its own pass after drawing the hand, so a pass opened here would still be open.
+        // Iris ignores the pass argument, so the closed pass is passed through.
+        // When Iris is the outer one, the pass is the one Iris opened, and a new pass is opened here as usual.
+        if (renderPass == lambdaPass
+            && qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface.invoker.isIrisPresent()) {
+            original.call(instance, sections, featureFrame, renderPass);
+            return;
+        }
         
         RenderTarget mainTarget = targets.main.get();
         try (RenderPass newPass = RenderSystem.getDevice()
@@ -374,6 +387,8 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         
         // The nested views reset the entity state, so it is set up again for the translucent entity draws.
         CrossPortalEntityRenderer.onBeginRenderingEntitiesAndBlockEntities(modelView);
+        
+        ip_ensureWeatherPrepared(weatherEffectRenderer, levelRenderState.weatherRenderState);
     }
     
     // This runs when no render pass is open, as the entity projections are drawn in render passes of their own.
@@ -389,6 +404,46 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         
         // The draws apply the model view matrix themselves, so the pose must not contain it again.
         CrossPortalEntityRenderer.onEndRenderingEntitiesAndBlockEntities(new PoseStack());
+    }
+    
+    // The weather vertex buffer is shared by every view that uses this renderer.
+    // Its positions are relative to the camera of the latest prepare.
+    // A same-dimension portal view prepares it with the portal camera while the outer view is still drawing.
+    @Unique
+    private WeatherRenderState ip_preparedWeatherState;
+    
+    @Unique
+    private Vec3 ip_preparedWeatherCameraPos;
+    
+    @WrapOperation(
+        method = "prepareTranslucents",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;prepare(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/client/renderer/state/level/WeatherRenderState;)V"
+        )
+    )
+    private void ip_trackPreparedWeather(
+        WeatherEffectRenderer instance, Vec3 cameraPos, WeatherRenderState state, Operation<Void> original
+    ) {
+        original.call(instance, cameraPos, state);
+        ip_preparedWeatherState = state;
+        ip_preparedWeatherCameraPos = cameraPos;
+    }
+    
+    @Shadow
+    @Final
+    private WeatherEffectRenderer weatherEffectRenderer;
+    
+    // Uploads the weather vertices again when a nested view has replaced them with its own camera's positions.
+    // The upload needs the encoder to have no open render pass.
+    @Unique
+    private void ip_ensureWeatherPrepared(WeatherEffectRenderer renderer, WeatherRenderState state) {
+        Vec3 cameraPos = levelRenderState.cameraRenderState.pos;
+        if (ip_preparedWeatherState != state || !cameraPos.equals(ip_preparedWeatherCameraPos)) {
+            renderer.prepare(cameraPos, state);
+            ip_preparedWeatherState = state;
+            ip_preparedWeatherCameraPos = cameraPos;
+        }
     }
     
     @WrapOperation(
@@ -517,7 +572,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     )
     private ViewArea redirectConstructingBuildChunkStorage(
         SectionRenderDispatcher dispatcher, int minY, int maxY, int minSectionY, int maxSectionY,
-        int renderDistance, net.minecraft.client.renderer.SectionOcclusionGraph occlusionGraph
+        int renderDistance, SectionOcclusionGraph occlusionGraph
     ) {
         if (IPCGlobal.useHackedChunkRenderDispatcher) {
             return new ImmPtlViewArea(

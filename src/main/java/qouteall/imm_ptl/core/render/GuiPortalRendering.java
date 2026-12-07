@@ -9,6 +9,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector4f;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
@@ -62,7 +63,7 @@ public class GuiPortalRendering {
         if (!worldRenderInfo.doRenderSky) {
             // Pre-clears the framebuffer with zero alpha because the sky is not rendered.
             RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
-                framebuffer.getColorTexture(), new org.joml.Vector4f(0, 0, 0, 0),
+                framebuffer.getColorTexture(), new Vector4f(0, 0, 0, 0),
                 framebuffer.getDepthTexture(), RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE
             );
         }

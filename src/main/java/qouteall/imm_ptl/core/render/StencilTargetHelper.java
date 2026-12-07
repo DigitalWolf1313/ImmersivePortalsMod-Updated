@@ -40,17 +40,23 @@ public class StencilTargetHelper {
     
     /**
      * Queries the GL storage format because GL ids get reused after a texture is deleted.
+     * It also reflects a reallocation by {@link #convertToDepthStencil}, which the texture's GpuFormat does not.
+     * Returns 0 when the id is 0.
      */
-    public static boolean isDepthStencilTexture(int textureId) {
+    public static int getInternalFormat(int textureId) {
         if (textureId == 0) {
-            return false;
+            return 0;
         }
         
         int oldBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureId);
         int format = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_INTERNAL_FORMAT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldBinding);
-        
+        return format;
+    }
+    
+    public static boolean isDepthStencilTexture(int textureId) {
+        int format = getInternalFormat(textureId);
         return format == GL30.GL_DEPTH24_STENCIL8 || format == GL30.GL_DEPTH32F_STENCIL8;
     }
 }

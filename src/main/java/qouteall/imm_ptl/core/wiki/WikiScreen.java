@@ -24,6 +24,7 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import qouteall.q_misc_util.Helper;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -536,10 +537,10 @@ public class WikiScreen extends Screen {
         else if (link.startsWith("http://") || link.startsWith("https://")) {
             minecraft.gui.setScreen(new ConfirmLinkScreen(confirmed -> {
                 if (confirmed) {
-                    Blaze3D.openUri(java.net.URI.create(link));
+                    Blaze3D.openUri(URI.create(link));
                 }
                 minecraft.gui.setScreen(this);
-            }, java.net.URI.create(link), true));
+            }, URI.create(link), true));
         }
         else {
             Helper.err("Unsupported wiki link: " + link);

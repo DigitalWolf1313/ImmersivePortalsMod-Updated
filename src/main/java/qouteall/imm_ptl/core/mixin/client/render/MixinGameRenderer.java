@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -23,8 +24,10 @@ import net.minecraft.client.renderer.Lightmap;
 import net.minecraft.client.renderer.LightmapRenderStateExtractor;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Mutable;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -307,7 +310,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     private static boolean portal_isRenderingHand = false;
     
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
-    private void onRenderHandBegins(CameraRenderState cameraState, net.minecraft.client.renderer.state.level.PlayerRenderState playerState, com.mojang.renderpearl.api.textures.GpuTextureView depthTextureView, CallbackInfo ci) {
+    private void onRenderHandBegins(CameraRenderState cameraState, PlayerRenderState playerState, GpuTextureView depthTextureView, CallbackInfo ci) {
         if (!ip_shouldRenderHand()) {
             ci.cancel();
             return;
@@ -316,7 +319,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     }
     
     @Inject(method = "renderItemInHand", at = @At("RETURN"))
-    private void onRenderHandEnds(CameraRenderState cameraState, net.minecraft.client.renderer.state.level.PlayerRenderState playerState, com.mojang.renderpearl.api.textures.GpuTextureView depthTextureView, CallbackInfo ci) {
+    private void onRenderHandEnds(CameraRenderState cameraState, PlayerRenderState playerState, GpuTextureView depthTextureView, CallbackInfo ci) {
         portal_isRenderingHand = false;
     }
     
@@ -425,15 +428,15 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     @Shadow
     @Final
     @Mutable
-    private net.minecraft.client.renderer.feature.FeatureRenderDispatcher featureRenderDispatcher;
+    private FeatureRenderDispatcher featureRenderDispatcher;
     
     @Override
-    public net.minecraft.client.renderer.feature.FeatureRenderDispatcher ip_getFeatureRenderDispatcher() {
+    public FeatureRenderDispatcher ip_getFeatureRenderDispatcher() {
         return featureRenderDispatcher;
     }
     
     @Override
-    public void ip_setFeatureRenderDispatcher(net.minecraft.client.renderer.feature.FeatureRenderDispatcher dispatcher) {
+    public void ip_setFeatureRenderDispatcher(FeatureRenderDispatcher dispatcher) {
         featureRenderDispatcher = dispatcher;
     }
     

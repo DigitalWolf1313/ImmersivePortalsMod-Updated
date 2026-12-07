@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.render;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.HashMap;
 import java.nio.ByteBuffer;
@@ -245,7 +246,7 @@ public class FrontClipping {
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, 0);
         }
         
-        if (!java.util.Arrays.equals(uploadedEquation, equationScratch)) {
+        if (!Arrays.equals(uploadedEquation, equationScratch)) {
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, clippingBuffer);
             GL15.glBufferSubData(GL31.GL_COPY_WRITE_BUFFER, 0L, equationScratch);
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, 0);

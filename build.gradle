@@ -218,8 +218,6 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     it.options.release = 25
-    it.options.compilerArgs.add("-Xmaxerrs")
-    it.options.compilerArgs.add("5000")
 }
 
 java {

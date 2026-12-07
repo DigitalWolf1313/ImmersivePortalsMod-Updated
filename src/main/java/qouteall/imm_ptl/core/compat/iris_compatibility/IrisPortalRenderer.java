@@ -71,9 +71,9 @@ public class IrisPortalRenderer extends PortalRenderer {
     public void prepareRendering() {
         Validate.isTrue(!PortalRendering.isRendering());
     
-        // As I tested, in Nvidia videocard, glCopyImageSubData can convert depth32 into depth24stencil8.
-        // but in AMD videocard it cannot. AMD videocard only supports converting depth32 into depth32stencil8.
-        IPCGlobal.useSeparatedStencilFormat = !IPMcHelper.isNvidiaVideocard();
+        // The main depth is copied into the deferred buffers with a draw, which works with any depth format.
+        // The float depth-stencil format keeps the precision of the reversed depth.
+        IPCGlobal.useSeparatedStencilFormat = true;
         
         if (deferredFbs.length != PortalRendering.getMaxPortalLayer() + 1) {
             for (SecondaryFrameBuffer fb : deferredFbs) {
@@ -128,14 +128,8 @@ public class IrisPortalRenderer extends PortalRenderer {
         if (portalRenderingNeeded) {
             CHelper.doCheckGlError();
             
-            // copy depth from mc fb to deferred fb
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, IPGlHelper.getFbo(mcFrameBuffer));
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, IPGlHelper.getFbo(deferredFbs[portalLayer].fb));
-            GL30.glBlitFramebuffer(
-                0, 0, mcFrameBuffer.width, mcFrameBuffer.height,
-                0, 0, mcFrameBuffer.width, mcFrameBuffer.height,
-                GL_DEPTH_BUFFER_BIT, GL_NEAREST
-            );
+            // The deferred buffer has stencil bits but the main target does not, so their depth formats differ.
+            IPIrisHelper.copyDepthAcrossFormats(mcFrameBuffer, deferredFbs[portalLayer].fb);
             
             int errorCode = GL11.glGetError();
             if (errorCode != GL_NO_ERROR) {

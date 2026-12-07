@@ -63,42 +63,63 @@ configs:
               gl_ClipDistance[0] = dot(Position + ModelOffset, iportal_ClippingEquation.xyz) +
                   iportal_ClippingEquation.w;
     debugOutput: false
-  - comment: For iris entity rendering
+  - comment: For iris programs that use the vanilla vertex format. The position is camera relative and before the model view matrix.
     type: vs
     affectedShaders:
+      - moving_block
+      - crumbling
       - entities_alpha
+      - entities_solid
+      - entities_solid_glint
+      - entities_solid_diffuse
+      - entities_solid_bright
       - entities_cutout
+      - entities_cutout_glint
+      - entities_cutout_glint_special
+      - entities_cutout_glint_armor
       - entities_cutout_diffuse
+      - entities_translucent
+      - entities_translucent_glint
+      - entities_translucent_glint_special
       - entities_eyes
       - entities_eyes_trans
-      - entities_solid
-      - entities_solid_bright
-      - entities_solid_diffuse
-      - entities_translucent
       - block_entity
       - block_entity_bright
       - block_entity_diffuse
       - be_translucent
       - beacon
       - glint
+      - lightning
+      - leash
+      - lines
+      - mekanism_flame
       - text
       - text_intensity
       - text_be
       - text_intensity_be
       - text_bg
-      - leash
+      - particles
+      - particles_trans
+      - weather
     transformations:
       # Shaders that do not declare iris_Position use Position.
       - pattern: '(?s)\A(#version[^\n]*\n)(?![\s\S]*\biris_Position\b)'
         replacement: |
           $1#define iris_Position Position
+      # Vanilla shaders that share a short id with an iris program have no iris_transforms.
+      - pattern: '(?s)\A(#version[^\n]*\n)(?![\s\S]*\biris_transforms\b)'
+        replacement: |
+          $1#define ip_ModelOffset vec3(0.0)
+      - pattern: '(?s)\A(#version[^\n]*\n)(?=[\s\S]*\biris_transforms\b)'
+        replacement: |
+          $1#define ip_ModelOffset iris_transforms.ModelOffset
       - pattern: |-
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
         replacement: |-
           layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
-              gl_ClipDistance[0] = dot(iris_Position, iportal_ClippingEquation.xyz) +
+              gl_ClipDistance[0] = dot(iris_Position + ip_ModelOffset, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
     debugOutput: false
   - comment: For iris fallback shaders, which are synthesized and never go through the iris transform patcher
@@ -115,25 +136,19 @@ configs:
               gl_ClipDistance[0] = dot(Position + ModelOffset, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
     debugOutput: false
-  - comment: For iris+sodium
+  - comment: >-
+      For iris programs that use the sodium chunk format.
+      The position only exists after the pack's main has run, so main is wrapped.
     type: vs
     affectedShaders:
-      - iris_gbuffers_terrain
-      - iris_gbuffers_water
+      - sodium_terrain_solid
+      - sodium_terrain_cutout
+      - sodium_terrain_translucent
     transformations:
-      - pattern: |-
-          void ( )*main( )*\(( )*( )*\)( )*(
-          )*\{
-        replacement: |-
-          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
-          void main() {
-      - pattern: "\\}(?![\\S\\s]*\\})"
-        # match the last } ([\S\s] matches any character). use the modelview-transformed coordinate
-        replacement: |-
-          gl_ClipDistance[0] = dot(
-              (u_ModelViewMatrix * getVertexPosition()).xyz, iportal_ClippingEquation.xyz
-          ) + iportal_ClippingEquation.w;
-          }
+      - pattern: 'void\s+main\s*\(\s*(void)?\s*\)'
+        replacement: 'void ip_packMain()'
+      - pattern: '\z'
+        replacement: "\nlayout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };\nvoid main() {\n    ip_packMain();\n    gl_ClipDistance[0] = dot(_vert_position + iris_RegionOffset + _get_draw_translation(_draw_id), iportal_ClippingEquation.xyz) + iportal_ClippingEquation.w;\n}\n"
     debugOutput: false
   - comment: For sodium. The position is camera relative and before the model view matrix.
     type: vs

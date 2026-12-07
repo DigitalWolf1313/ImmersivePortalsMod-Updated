@@ -70,13 +70,11 @@ public abstract class MixinLevelRenderer_Clouds {
             return;
         }
         
-        if (IPCloudMeshPool.texture != texture) {
-            ip_releasePool();
-            IPCloudMeshPool.texture = texture;
-        }
-        
         if (this.utb != null && !IPCloudMeshPool.owns(this.utb)) {
-            this.utb.close();
+            // A pool buffer that was removed from the pool is closed by the pool itself.
+            if (!IPCloudMeshPool.isPoolBuffer(this.utb)) {
+                this.utb.close();
+            }
             this.utb = null;
         }
         
@@ -106,7 +104,7 @@ public abstract class MixinLevelRenderer_Clouds {
         int cellZ = Mth.floor(cloudZ / 12.0);
         
         IPCloudMeshPool.Key key = new IPCloudMeshPool.Key(
-            relativeCameraPos, cloudStatus, cellX, cellZ, radiusCells
+            texture, relativeCameraPos, cloudStatus, cellX, cellZ, radiusCells
         );
         
         IPCloudMeshPool.Entry entry = IPCloudMeshPool.get(key);
@@ -167,7 +165,7 @@ public abstract class MixinLevelRenderer_Clouds {
     
     @Inject(method = "endFrame", at = @At("HEAD"))
     private void ip_onEndFrame(CallbackInfo ci) {
-        IPCloudMeshPool.clearViewMeshes();
+        IPCloudMeshPool.onEndFrame();
     }
     
     @Inject(method = "markForRebuild", at = @At("HEAD"))
@@ -180,12 +178,11 @@ public abstract class MixinLevelRenderer_Clouds {
         ip_releasePool();
     }
     
-    // Closes all pooled buffers and drops the renderer's reference when it is one of them.
+    // Retires the meshes that were built from this renderer's texture and drops its reference to a retired one.
     @Unique
     private void ip_releasePool() {
-        boolean pooled = this.utb != null && IPCloudMeshPool.owns(this.utb);
-        IPCloudMeshPool.clear();
-        if (pooled) {
+        IPCloudMeshPool.clearTexture(this.texture);
+        if (this.utb != null && IPCloudMeshPool.isPoolBuffer(this.utb)) {
             this.utb = null;
         }
     }

@@ -198,6 +198,30 @@ public class PortalPipelines {
         );
     }
     
+    private static RenderPipeline copyDepthPipeline;
+    
+    /**
+     * Copies the depth of a sampled depth texture into the depth attachment of the target.
+     * It writes no color and its depth test always passes.
+     */
+    public static RenderPipeline copyDepth() {
+        if (copyDepthPipeline == null) {
+            copyDepthPipeline = RenderPipeline.builder()
+                .withLocation(id("pipeline/copy_depth"))
+                .withVertexShader(id("core/blit_screen_noblend"))
+                .withFragmentShader(id("core/copy_depth"))
+                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
+                .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+                .withVertexBinding(0, DefaultVertexFormat.POSITION)
+                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
+                .withCull(false)
+                .withColorTargetState(colorState(null, false, false))
+                .build();
+        }
+        return copyDepthPipeline;
+    }
+    
     private static RenderPipeline portalOverlayPipeline;
     
     /**

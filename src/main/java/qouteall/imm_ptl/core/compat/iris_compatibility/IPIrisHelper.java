@@ -7,6 +7,9 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
 import qouteall.imm_ptl.core.render.IPGlHelper;
+import qouteall.imm_ptl.core.render.MyRenderHelper;
+import qouteall.imm_ptl.core.render.StencilTargetHelper;
+import qouteall.q_misc_util.Helper;
 
 import static org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT;
 import static org.lwjgl.opengl.GL11.GL_NEAREST;
@@ -53,6 +56,37 @@ public class IPIrisHelper {
     
     public static boolean isCopyImageSubDataSupported() {
         return GL.getCapabilities().glCopyImageSubData != 0;
+    }
+    
+    private static int lastLoggedFromFormat = -1;
+    private static int lastLoggedToFormat = -1;
+    
+    /**
+     * Copies the depth of one target into another whose depth format may differ.
+     * A blit needs identical formats, so a mismatch is copied with a draw instead.
+     */
+    public static void copyDepthAcrossFormats(RenderTarget from, RenderTarget to) {
+        int fromFormat = StencilTargetHelper.getInternalFormat(IPGlHelper.getDepthTextureId(from));
+        int toFormat = StencilTargetHelper.getInternalFormat(IPGlHelper.getDepthTextureId(to));
+        boolean sameFormat = fromFormat == toFormat;
+        
+        // Temporary debug log. It prints only when the format pair changes.
+        if (fromFormat != lastLoggedFromFormat || toFormat != lastLoggedToFormat) {
+            lastLoggedFromFormat = fromFormat;
+            lastLoggedToFormat = toFormat;
+            Helper.LOGGER.info(
+                "[IP-Iris] Depth copy from 0x{} to 0x{} uses {}",
+                Integer.toHexString(fromFormat), Integer.toHexString(toFormat),
+                sameFormat ? "blit" : "draw"
+            );
+        }
+        
+        if (sameFormat) {
+            copyDepthStencil(from, to, true, false);
+        }
+        else {
+            MyRenderHelper.copyDepth(from, to);
+        }
     }
     
     public static void newCopyDepthStencil(
