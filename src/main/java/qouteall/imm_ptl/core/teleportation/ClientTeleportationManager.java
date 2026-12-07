@@ -395,6 +395,8 @@ public class ClientTeleportationManager {
         
         McHelper.adjustVehicle(player);
         
+        updateMainCameraProbe();
+        
         //because the teleportation may happen before rendering
         //but after pre render info being updated
         RenderStates.updatePreRenderInfo(partialTick);
@@ -468,8 +470,19 @@ public class ClientTeleportationManager {
         
         lastPlayerEyePos = null;
         
+        updateMainCameraProbe();
+        
         RenderStates.updatePreRenderInfo(RenderStates.getPartialTick());
         MyGameRenderer.vanillaTerrainSetupOverride = 1;
+    }
+    
+    // The attribute probe caches the biome environment of the sampled position.
+    // Re-sampling it makes the fog and sky of the teleport frame use the destination.
+    private static void updateMainCameraProbe() {
+        Camera mainCamera = client.gameRenderer.getMainCamera();
+        mainCamera.setLevel(client.level);
+        mainCamera.attributeProbe().reset();
+        mainCamera.attributeProbe().tick(client.level, client.player.getEyePosition());
     }
     
     /**
@@ -510,12 +523,9 @@ public class ClientTeleportationManager {
             ClientWorldLoader.getWorldRenderer(toDimension)
         );
         
-        // The main camera and its attribute probe must follow the player's dimension.
-        // Otherwise the fog, sky and clouds keep coming from the previous dimension.
+        // The main camera follows the player's dimension.
         Camera mainCamera = client.gameRenderer.getMainCamera();
         mainCamera.setLevel(toWorld);
-        mainCamera.attributeProbe().reset();
-        mainCamera.attributeProbe().tick(toWorld, player.getEyePosition());
         
         if (client.particleEngine != null) {
             // avoid clearing all particles
