@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.compat.mixin.voxy;
 
 import it.unimi.dsi.fastutil.bytes.ByteArrayFIFOQueue;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
@@ -31,7 +32,7 @@ public class MixinVoxyMipGen {
         at = @At(
             value = "FIELD",
             target = "Lme/cortex/voxy/client/core/model/MipGen;SCRATCH:[S",
-            opcode = org.objectweb.asm.Opcodes.GETSTATIC
+            opcode = Opcodes.GETSTATIC
         ),
         require = 0
     )
@@ -44,7 +45,7 @@ public class MixinVoxyMipGen {
         at = @At(
             value = "FIELD",
             target = "Lme/cortex/voxy/client/core/model/MipGen;QUEUE:Lit/unimi/dsi/fastutil/bytes/ByteArrayFIFOQueue;",
-            opcode = org.objectweb.asm.Opcodes.GETSTATIC
+            opcode = Opcodes.GETSTATIC
         ),
         require = 0
     )

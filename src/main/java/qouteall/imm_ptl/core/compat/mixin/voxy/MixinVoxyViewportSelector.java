@@ -14,6 +14,8 @@ import qouteall.imm_ptl.core.portal.PortalManipulation;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.q_misc_util.Helper;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,10 +43,10 @@ public class MixinVoxyViewportSelector {
     // The field's erased type is Viewport rather than Object,
     // so @Shadow fails Mixin's exact descriptor match and reflection reads it instead.
     @Unique
-    private static final java.lang.reflect.Field iPortals$defaultViewportField =
+    private static final Field iPortals$defaultViewportField =
         Helper.noError(() -> {
             Class<?> clazz = Class.forName("me.cortex.voxy.client.core.rendering.ViewportSelector");
-            java.lang.reflect.Field field = clazz.getDeclaredField("defaultViewport");
+            Field field = clazz.getDeclaredField("defaultViewport");
             field.setAccessible(true);
             return field;
         });
@@ -190,13 +192,13 @@ public class MixinVoxyViewportSelector {
     // Caches the delete method per concrete viewport class,
     // so the reflection lookup happens at most once per class.
     @Unique
-    private static final Map<Class<?>, java.lang.reflect.Method> iPortals$deleteMethods =
+    private static final Map<Class<?>, Method> iPortals$deleteMethods =
         new ConcurrentHashMap<>();
     
     @Unique
     private static void iPortals$deleteViewport(Object viewport) {
         Class<?> clazz = viewport.getClass();
-        java.lang.reflect.Method deleteMethod = iPortals$deleteMethods.computeIfAbsent(
+        Method deleteMethod = iPortals$deleteMethods.computeIfAbsent(
             clazz,
             c -> Helper.noError(() -> c.getMethod("delete"))
         );

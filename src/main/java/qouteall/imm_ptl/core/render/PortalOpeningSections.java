@@ -9,6 +9,8 @@ import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.animation.UnilateralPortalState;
 import qouteall.imm_ptl.core.portal.shape.BoxPortalShape;
 
+import java.util.Arrays;
+
 /**
  * Finds the sections in the destination dimension that the opening of a flat portal touches.
  * The opening is treated as an oriented box that is padded along its normal.
@@ -142,6 +144,6 @@ public class PortalOpeningSections {
         if (resultCount == result.length) {
             return result;
         }
-        return java.util.Arrays.copyOf(result, resultCount);
+        return Arrays.copyOf(result, resultCount);
     }
 }

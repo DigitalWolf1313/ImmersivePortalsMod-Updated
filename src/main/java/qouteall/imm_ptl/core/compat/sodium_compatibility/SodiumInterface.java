@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
 
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.mixin.sodium.IESodiumWorldRenderer;
@@ -29,7 +30,7 @@ public class SodiumInterface {
             return false;
         }
         
-        public Object createNewContext(int renderDistance, org.joml.Vector3d initialCameraPos) {
+        public Object createNewContext(int renderDistance, Vector3d initialCameraPos) {
             return null;
         }
         
@@ -70,7 +71,7 @@ public class SodiumInterface {
         }
         
         @Override
-        public Object createNewContext(int renderDistance, org.joml.Vector3d initialCameraPos) {
+        public Object createNewContext(int renderDistance, Vector3d initialCameraPos) {
             return new SodiumRenderingContext(renderDistance, initialCameraPos);
         }
         

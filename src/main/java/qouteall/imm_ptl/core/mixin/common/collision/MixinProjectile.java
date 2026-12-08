@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+import java.util.UUID;
+
 @Mixin(Projectile.class)
 public abstract class MixinProjectile extends MixinEntity {
     
@@ -20,8 +22,8 @@ public abstract class MixinProjectile extends MixinEntity {
         )
     )
     private Entity redirectGetEntityFromUuid(
-        net.minecraft.server.level.ServerLevel serverLevel,
-        java.util.UUID uuid
+        ServerLevel serverLevel,
+        UUID uuid
     ) {
         MinecraftServer server = serverLevel.getServer();
         for (ServerLevel world : server.getAllLevels()) {

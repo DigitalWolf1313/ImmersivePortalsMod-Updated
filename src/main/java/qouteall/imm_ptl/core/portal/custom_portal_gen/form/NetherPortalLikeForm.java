@@ -5,8 +5,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.sable_compatibility.IPSableIntegration;
@@ -62,7 +64,7 @@ public abstract class NetherPortalLikeForm extends PortalGenForm {
         }
         
         // clear the area
-        net.minecraft.world.level.Level frameLevel =
+        Level frameLevel =
             IPSableIntegration.plotAwareLevel(fromWorld, fromShape.anchor);
         if (generateFrameIfNotFound) {
             for (BlockPos areaPos : fromShape.area) {
@@ -74,7 +76,7 @@ public abstract class NetherPortalLikeForm extends PortalGenForm {
         // position — the raw plot center (~20.4M) would land the other side millions
         // of blocks out.
         BlockPos fromCenter = fromShape.innerAreaBox.getCenter();
-        net.minecraft.world.phys.Vec3 shipWorldCenter =
+        Vec3 shipWorldCenter =
             IPSableIntegration.shipFrameWorldCenter(fromWorld, fromCenter);
         BlockPos toPos = cpg.mapPosition(
             shipWorldCenter != null ? BlockPos.containing(shipWorldCenter) : fromCenter,

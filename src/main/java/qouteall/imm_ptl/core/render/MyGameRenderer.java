@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
+import org.joml.Vector3d;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPCGlobal;
@@ -229,7 +230,7 @@ public class MyGameRenderer {
         }
         
         Object newSodiumContext = SodiumInterface.invoker.createNewContext(
-            renderDistance, new org.joml.Vector3d(thisTickCameraPos.x(), thisTickCameraPos.y(), thisTickCameraPos.z())
+            renderDistance, new Vector3d(thisTickCameraPos.x(), thisTickCameraPos.y(), thisTickCameraPos.z())
         );
         SodiumInterface.invoker.switchContextWithCurrentWorldRenderer(newSodiumContext);
         
