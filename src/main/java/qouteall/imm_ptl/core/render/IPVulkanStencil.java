@@ -201,7 +201,7 @@ public class IPVulkanStencil {
             applyStencilOp(depthStencil.front(), mode);
             applyStencilOp(depthStencil.back(), mode);
             
-            dynamicState.pDynamicStates(stack.ints(STENCIL_DYNAMIC_STATES));
+            dynamicState.pDynamicStates(stack.ints(IPVulkanFrontFace.withFrontFace(STENCIL_DYNAMIC_STATES)));
             
             LongBuffer handle = stack.callocLong(1);
             int result = VK12.vkCreateGraphicsPipelines(device, pipelineCache, createInfo, allocator, handle);

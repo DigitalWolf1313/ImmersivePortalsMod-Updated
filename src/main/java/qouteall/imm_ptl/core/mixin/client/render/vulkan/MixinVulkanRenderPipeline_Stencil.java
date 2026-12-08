@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.ducks.IEVulkanDevice;
 import qouteall.imm_ptl.core.ducks.IEVulkanRenderPipeline;
 import qouteall.imm_ptl.core.render.IPVulkanDepthClamp;
+import qouteall.imm_ptl.core.render.IPVulkanFrontFace;
 import qouteall.imm_ptl.core.render.IPVulkanStencil;
 
 import java.nio.LongBuffer;
@@ -71,6 +72,11 @@ public abstract class MixinVulkanRenderPipeline_Stencil implements IEVulkanRende
         ) {
             createInfo.pRasterizationState().depthClampEnable(true);
         }
+        
+        // The stencil variant and the pipeline without depth reuse this create info.
+        IPVulkanFrontFace.onPipelineCompile(
+            ((IEVulkanDevice) (Object) compileDevice).ip_isDynamicFrontFaceEnabled(), createInfo
+        );
         
         int result = original.call(vkDevice, pipelineCache, createInfo, allocator, pipelines);
         if (result == 0 && IPVulkanStencil.supportsDepthStencilFormat(vkDevice)) {

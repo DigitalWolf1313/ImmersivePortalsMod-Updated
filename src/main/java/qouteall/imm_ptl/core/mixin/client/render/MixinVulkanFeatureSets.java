@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.render.IPVulkanDepthClamp;
+import qouteall.imm_ptl.core.render.IPVulkanFrontFace;
 
 import java.util.Set;
 
@@ -28,6 +29,7 @@ public class MixinVulkanFeatureSets {
             Set.of(new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "shaderClipDistance"))
         ));
         featureSets.add(IPVulkanDepthClamp.FEATURE_SET);
+        featureSets.add(IPVulkanFrontFace.FEATURE_SET);
         cir.setReturnValue(featureSets);
     }
 }

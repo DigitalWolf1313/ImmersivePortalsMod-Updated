@@ -505,14 +505,20 @@ public class MyRenderHelper {
     }
     
     public static void applyMirrorFaceCulling() {
-        // The cull mode is baked into Vulkan pipelines, so there is no equivalent switch.
-        if (!IPBackend.isVulkan()) {
+        // On Vulkan the front face is dynamic state that is set when a pipeline is bound.
+        if (IPBackend.isVulkan()) {
+            IPVulkanFrontFace.setMirrored(true);
+        }
+        else {
             glCullFace(GL_FRONT);
         }
     }
     
     public static void recoverFaceCulling() {
-        if (!IPBackend.isVulkan()) {
+        if (IPBackend.isVulkan()) {
+            IPVulkanFrontFace.setMirrored(false);
+        }
+        else {
             glCullFace(GL_BACK);
         }
     }

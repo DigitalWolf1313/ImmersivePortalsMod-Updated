@@ -139,6 +139,7 @@
       "client.render.vulkan.MixinVulkanGpuTexture_Stencil",
       "client.render.vulkan.MixinVulkanGpuTextureView_Stencil",
       "client.render.vulkan.MixinVulkanRenderPass_Stencil",
+      "client.render.vulkan.MixinVulkanRenderPass_FrontFace",
       "client.render.vulkan.MixinVulkanRenderPipeline_Stencil",
     "client.render.MixinCloudRenderer_Buffers",
     "client.render.MixinGlStateManager_PortalDraw",
