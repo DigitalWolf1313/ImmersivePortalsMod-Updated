@@ -6,7 +6,7 @@ import qouteall.imm_ptl.core.portal.Portal;
 
 public class RendererDummy extends PortalRenderer {
     @Override
-    public void onBeforeTranslucentRendering(org.joml.Matrix4f modelView) {}
+    public void onBeforeTranslucentRendering(Matrix4f modelView) {}
     @Override
     public boolean replaceFrameBufferClearing() {
         return false;

@@ -7,6 +7,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -254,7 +255,7 @@ public class ScaleUtils {
         
         if (!entity.level().isClientSide() && isScaleIllegal(newScale)) {
             newScale = 1;
-            if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
+            if (entity instanceof ServerPlayer player) {
                 player.sendSystemMessage(Component.literal("Scale out of range"));
             }
         }

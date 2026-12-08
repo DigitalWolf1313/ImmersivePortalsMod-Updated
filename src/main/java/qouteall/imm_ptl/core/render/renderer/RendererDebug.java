@@ -17,7 +17,7 @@ import java.util.List;
 
 public class RendererDebug extends PortalRenderer {
     @Override
-    public void onBeforeTranslucentRendering(org.joml.Matrix4f modelView) {
+    public void onBeforeTranslucentRendering(Matrix4f modelView) {
         renderPortals(modelView);
     }
     @Override

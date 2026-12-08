@@ -436,7 +436,7 @@ public class McHelper {
     
     public static void invokeCommandAs(Entity commandSender, List<String> commandList) {
         CommandSourceStack commandSource = commandSender
-            .createCommandSourceStackForNameResolution((net.minecraft.server.level.ServerLevel) commandSender.level())
+            .createCommandSourceStackForNameResolution((ServerLevel) commandSender.level())
             .withPermission(LevelBasedPermissionSet.GAMEMASTER)
             .withSuppressedOutput();
         MinecraftServer server = commandSender.level().getServer();

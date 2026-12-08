@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -112,7 +113,7 @@ public class GlobalPortalStorage extends SavedData {
         );
 
         return new SavedDataType<>(
-            net.minecraft.resources.Identifier.withDefaultNamespace("global_portal"),
+            Identifier.withDefaultNamespace("global_portal"),
             () -> {
                 LOGGER.info("Global portal storage initialized {}", world.dimension().identifier());
                 return new GlobalPortalStorage(world);
@@ -261,7 +262,7 @@ public class GlobalPortalStorage extends SavedData {
         Identifier entityId = McHelper.newResourceLocation(compoundTag.getStringOr("entity_type", ""));
         EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(entityId).orElseThrow().value();
         
-        Entity e = entityType.create(currWorld, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+        Entity e = entityType.create(currWorld, EntitySpawnReason.LOAD);
         NbtBridge.loadEntity(e, compoundTag);
         
         ((Portal) e).isGlobalPortal = true;

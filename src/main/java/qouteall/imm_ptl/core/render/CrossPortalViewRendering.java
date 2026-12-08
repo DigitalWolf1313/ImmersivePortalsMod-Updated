@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.render;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -40,9 +41,9 @@ public class CrossPortalViewRendering {
         float lastCameraY = ((IECamera) RenderStates.originalCamera).ip_getLastCameraY();
         ((IECamera) camera1).ip_setCameraY(cameraY, lastCameraY);
         Camera camera = camera1;
-        camera.setLevel((net.minecraft.client.multiplayer.ClientLevel) client.level);
+        camera.setLevel((ClientLevel) client.level);
         camera.setEntity(cameraEntity);
-        camera.update(net.minecraft.client.Minecraft.getInstance().getDeltaTracker());
+        camera.update(Minecraft.getInstance().getDeltaTracker());
         
         Vec3 realCameraPos = camera.position();
         Vec3 isometricAdjustedOriginalCameraPos =

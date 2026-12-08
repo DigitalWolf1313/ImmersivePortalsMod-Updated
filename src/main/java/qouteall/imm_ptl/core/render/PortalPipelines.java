@@ -16,6 +16,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The render pipelines used for drawing portal view areas, portal fog and framebuffer blits.
@@ -34,7 +35,7 @@ public class PortalPipelines {
      */
     private static ColorTargetState colorState(@Nullable BlendFunction blend, boolean writeRgb, boolean writeAlpha) {
         int mask = (writeRgb ? ColorTargetState.WRITE_COLOR : 0) | (writeAlpha ? ColorTargetState.WRITE_ALPHA : 0);
-        return new ColorTargetState(java.util.Optional.ofNullable(blend), mask);
+        return new ColorTargetState(Optional.ofNullable(blend), mask);
     }
     
     private static RenderPipeline.Builder withMatrices(RenderPipeline.Builder builder) {
