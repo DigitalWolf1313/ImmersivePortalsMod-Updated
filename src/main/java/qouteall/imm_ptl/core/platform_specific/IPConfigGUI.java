@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.platform_specific;
 
 import me.shedaniel.autoconfig.AutoConfig;
+import me.shedaniel.autoconfig.AutoConfigClient;
 import me.shedaniel.autoconfig.gui.ConfigScreenProvider;
 import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
 import net.fabricmc.api.EnvType;
@@ -17,7 +18,7 @@ public class IPConfigGUI {
     @SuppressWarnings({"deprecation", "unchecked"})
     public static Screen createClothConfigScreen(Screen parent) {
         ConfigScreenProvider<IPConfig> provider =
-            (ConfigScreenProvider<IPConfig>) me.shedaniel.autoconfig.AutoConfigClient.getConfigScreen(IPConfig.class, parent);
+            (ConfigScreenProvider<IPConfig>) AutoConfigClient.getConfigScreen(IPConfig.class, parent);
         
         provider.setBuildFunction(builder -> {
             builder.setAfterInitConsumer(IPConfigGUI::addWikiButton);

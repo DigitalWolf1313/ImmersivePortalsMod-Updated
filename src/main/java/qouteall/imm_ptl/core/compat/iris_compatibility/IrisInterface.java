@@ -1,12 +1,14 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.pipeline.PipelineManager;
 import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.uniforms.SystemTimeUniforms;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.q_misc_util.Helper;
 
 import java.lang.reflect.Field;
@@ -93,7 +95,7 @@ public class IrisInterface {
         
         @Override
         public boolean isShaderPipeline(Object pipeline) {
-            return pipeline instanceof net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+            return pipeline instanceof IrisRenderingPipeline;
         }
         
         @Override
@@ -136,7 +138,7 @@ public class IrisInterface {
         @Override
         public void updatePerFrameUniforms() {
             // Skip the updates if the player disables it (Didn't Break any shaderpacks In my testing but just incase)
-            if (qouteall.imm_ptl.core.IPCGlobal.irisUniformUpdate) {
+            if (IPCGlobal.irisUniformUpdate) {
                 return;
             }
             SystemTimeUniforms.COUNTER.beginFrame();

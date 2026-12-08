@@ -13,6 +13,7 @@ import qouteall.q_misc_util.Helper;
 
 import java.nio.IntBuffer;
 import java.util.Arrays;
+import java.util.Set;
 
 /**
  * Flips the front face of every pipeline while rendering inside an odd number of mirrors.
@@ -26,8 +27,8 @@ public class IPVulkanFrontFace {
     
     public static final FeatureSet FEATURE_SET = new FeatureSet(
         "Immersive Portals dynamic front face",
-        java.util.Set.of("VK_EXT_extended_dynamic_state"),
-        java.util.Set.of(new VulkanFeature(FEATURES_STRUCT, "extendedDynamicState"))
+        Set.of("VK_EXT_extended_dynamic_state"),
+        Set.of(new VulkanFeature(FEATURES_STRUCT, "extendedDynamicState"))
     );
     
     private static final int DYNAMIC_STATE_FRONT_FACE = 1000267001;

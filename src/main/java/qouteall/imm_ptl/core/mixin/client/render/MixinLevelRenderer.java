@@ -18,6 +18,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.SubmitNodeCollection;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IESubmitNodeStorage;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -334,8 +335,8 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         // A new pass is opened here in that case.
         // When Iris is the outer one, the pass is the one Iris opened, and a new pass is opened here as usual.
         if (renderPass == lambdaPass
-            && qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface.invoker.isShaderPipeline(
-            qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface.invoker.getPipeline(instance))) {
+            && IrisInterface.invoker.isShaderPipeline(
+            IrisInterface.invoker.getPipeline(instance))) {
             original.call(instance, sections, featureFrame, renderPass);
             return;
         }

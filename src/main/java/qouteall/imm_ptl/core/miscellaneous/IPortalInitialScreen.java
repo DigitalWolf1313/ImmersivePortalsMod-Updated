@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.miscellaneous;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ImageWidget;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
@@ -32,7 +33,7 @@ public class IPortalInitialScreen extends Screen {
         super(Component.empty());
         this.onClose = onClose;
         
-        net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
+        Font font = Minecraft.getInstance().font;
         
         prevButton = Button.builder(
             Component.translatable("iportal.initial_screen.prev"),

@@ -5,6 +5,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import qouteall.q_misc_util.my_util.Tuple;
@@ -233,9 +234,9 @@ public class TransformationManager {
     
     private static void updateCamera(Minecraft client) {
         Camera camera = client.gameRenderer.mainCamera();
-        camera.setLevel((net.minecraft.client.multiplayer.ClientLevel) client.level);
+        camera.setLevel((ClientLevel) client.level);
         camera.setEntity(client.player);
-        camera.update(net.minecraft.client.Minecraft.getInstance().getDeltaTracker());
+        camera.update(Minecraft.getInstance().getDeltaTracker());
     }
     
     public static Matrix4f getMirrorTransformation(Vec3 normal) {
