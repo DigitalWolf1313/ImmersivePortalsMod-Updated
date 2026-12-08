@@ -1,35 +1,24 @@
 package qouteall.imm_ptl.core.compat.voxy_compatibility;
 
-import net.irisshaders.iris.gl.sampler.GlSampler;
 import net.irisshaders.iris.gl.sampler.SamplerHolder;
-import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+import qouteall.q_misc_util.Helper;
 
 /**
  * Registers Voxy's depth samplers with Iris.
- * The textures are looked up from the level renderer that is rendering when the sampler is read.
- * This keeps the samplers correct when Immersive Portals switches between dimensions.
+ * The Iris sampler API takes GpuTextureView suppliers, while Voxy exposes its depth textures as raw OpenGL ids.
+ * The samplers therefore cannot be registered until Voxy moves to the new Iris API.
  */
 public final class IPVoxyIrisSamplers {
+    private static boolean warned;
+    
     private IPVoxyIrisSamplers() {
     }
     
     public static void addSamplers(IrisRenderingPipeline pipeline, SamplerHolder samplers) {
-        if (!IPVoxyPipelineBridge.hasPatchData(pipeline)) {
-            return;
+        if (!warned && IPVoxyPipelineBridge.hasPatchData(pipeline)) {
+            warned = true;
+            Helper.LOGGER.warn("[iPortal] Voxy depth samplers are not registered because Voxy uses the old Iris sampler API");
         }
-        
-        samplers.addDynamicSampler(
-            TextureType.TEXTURE_2D,
-            () -> IPVoxyPipelineBridge.getVoxyDepthTexture(false),
-            () -> GlSampler.NEAREST,
-            "vxDepthTexOpaque"
-        );
-        samplers.addDynamicSampler(
-            TextureType.TEXTURE_2D,
-            () -> IPVoxyPipelineBridge.getVoxyDepthTexture(true),
-            () -> GlSampler.NEAREST,
-            "vxDepthTexTrans"
-        );
     }
 }

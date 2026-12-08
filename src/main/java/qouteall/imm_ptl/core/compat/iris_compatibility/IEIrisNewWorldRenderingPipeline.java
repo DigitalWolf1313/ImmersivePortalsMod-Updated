@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
+import net.irisshaders.iris.targets.RenderFramebuffer;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
 
 public interface IEIrisNewWorldRenderingPipeline {
@@ -12,5 +12,5 @@ public interface IEIrisNewWorldRenderingPipeline {
 
     void ip_refreshTemporalUniforms();
 
-    GlFramebuffer ip_getPortalFogFramebuffer();
+    RenderFramebuffer ip_getPortalFogFramebuffer();
 }

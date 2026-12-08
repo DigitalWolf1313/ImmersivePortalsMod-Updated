@@ -13,6 +13,7 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.IPPortingLibCompat;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalRenderInfo;
+import qouteall.imm_ptl.core.render.IPBackend;
 import qouteall.imm_ptl.core.render.IPGlHelper;
 import qouteall.imm_ptl.core.render.IPRenderSystem;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
@@ -75,12 +76,16 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
             passingModelViews[portalLayer] = modelView;
         }
         
-        GL11.glDisable(GL_STENCIL_TEST);
+        if (!IPBackend.isVulkan()) {
+            GL11.glDisable(GL_STENCIL_TEST);
+        }
     }
     
     @Override
     public void finishRendering() {
-        GL11.glDisable(GL_STENCIL_TEST);
+        if (!IPBackend.isVulkan()) {
+            GL11.glDisable(GL_STENCIL_TEST);
+        }
     }
     
     @Override
@@ -174,7 +179,9 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         
         CHelper.disableDepthClamp();
         
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        if (!IPBackend.isVulkan()) {
+            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        }
         
         IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), true);
     }

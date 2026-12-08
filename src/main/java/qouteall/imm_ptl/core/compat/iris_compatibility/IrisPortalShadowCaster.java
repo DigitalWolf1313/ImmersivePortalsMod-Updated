@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.compat.iris_compatibility;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -33,6 +34,7 @@ import org.lwjgl.opengl.GL30C;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.render.IPBackend;
 import qouteall.imm_ptl.core.render.IPRenderSystem;
 import qouteall.imm_ptl.core.render.PortalDraw;
 import qouteall.imm_ptl.core.render.PortalPipelines;
@@ -49,6 +51,7 @@ public class IrisPortalShadowCaster {
     private static int dummyColorResolution = 0;
     
     private static boolean disabledByError = false;
+    private static boolean loggedVulkanPath = false;
     
     // The pack's shadow program samples a texture, so a white one is bound to keep every fragment opaque.
     private static DynamicTexture whiteTexture;
@@ -107,15 +110,35 @@ public class IrisPortalShadowCaster {
         }
         
         // The render pass binds its own framebuffer, so the Iris shadow framebuffer is rebound afterwards.
-        int previousFramebuffer = GL11C.glGetInteger(GL30C.GL_FRAMEBUFFER_BINDING);
+        boolean vulkan = IPBackend.isVulkan();
+        int previousFramebuffer = vulkan ? 0 : GL11C.glGetInteger(GL30C.GL_FRAMEBUFFER_BINDING);
         
         GpuDevice device = RenderSystem.getDevice();
         GpuTextureView colorView = null;
         GpuTextureView depthView = null;
         
         try {
-            colorView = device.createTextureView(getDummyColorTexture(device, targets.getResolution()));
-            depthView = device.createTextureView(targets.getDepthTexture());
+            GpuTextureView drawColor;
+            GpuTextureView drawDepth;
+            
+            if (vulkan) {
+                // Iris only redirects a render pass to the shadow framebuffer when it targets the main render target.
+                // Iris then substitutes the shadow framebuffer's attachments, which the pack's shadow program needs.
+                RenderTarget main = client.gameRenderer.mainRenderTarget();
+                drawColor = main.getColorTextureView();
+                drawDepth = main.getDepthTextureView();
+                
+                if (!loggedVulkanPath) {
+                    loggedVulkanPath = true;
+                    Helper.LOGGER.info("[iPortal] Portal shadow casting uses the main render target on Vulkan");
+                }
+            }
+            else {
+                colorView = device.createTextureView(getDummyColorTexture(device, targets.getResolution()));
+                depthView = device.createTextureView(targets.getDepthTexture());
+                drawColor = colorView;
+                drawDepth = depthView;
+            }
             
             // The texture upload is a command, so it must happen before the render pass opens.
             DynamicTexture white = getWhiteTexture();
@@ -126,13 +149,17 @@ public class IrisPortalShadowCaster {
             // Vertices are already in shadow view space.
             PortalDraw.drawMeshToViews(
                 "iris shadow", getShadowPipeline(),
-                mesh, colorView, depthView,
+                mesh, drawColor, drawDepth,
                 new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(shadowProjection),
                 pass -> pass.setUniform(
                     "Sampler0", white.getTextureView(), white.getSampler()
                 ),
                 false, false,
-                () -> GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, previousFramebuffer)
+                () -> {
+                    if (!vulkan) {
+                        GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, previousFramebuffer);
+                    }
+                }
             );
         }
         catch (RuntimeException e) {
@@ -150,7 +177,9 @@ public class IrisPortalShadowCaster {
         }
         
         // Iris expects culling to remain disabled for the rest of the shadow pass.
-        GlStateManager._disableCull();
+        if (!vulkan) {
+            GlStateManager._disableCull();
+        }
     }
     
     // Iris replaces a pipeline with the shader pack's shadow program only for pipelines registered with it.

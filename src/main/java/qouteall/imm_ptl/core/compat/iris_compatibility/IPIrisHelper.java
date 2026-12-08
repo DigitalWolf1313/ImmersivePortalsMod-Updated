@@ -2,10 +2,12 @@ package qouteall.imm_ptl.core.compat.iris_compatibility;
 
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import org.lwjgl.opengl.GL;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
+import qouteall.imm_ptl.core.render.IPBackend;
 import qouteall.imm_ptl.core.render.IPGlHelper;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.StencilTargetHelper;
@@ -21,6 +23,11 @@ public class IPIrisHelper {
         RenderTarget from, RenderTarget to,
         boolean copyDepth, boolean copyStencil
     ) {
+        if (IPBackend.isVulkan()) {
+            copyDepthOnVulkan(from, to);
+            return;
+        }
+        
         IPGlHelper.unbindWrite();
         
         int mask = 0;
@@ -54,10 +61,6 @@ public class IPIrisHelper {
         IPGlHelper.unbindWrite();
     }
     
-    public static boolean isCopyImageSubDataSupported() {
-        return GL.getCapabilities().glCopyImageSubData != 0;
-    }
-    
     private static int lastLoggedFromFormat = -1;
     private static int lastLoggedToFormat = -1;
     
@@ -66,6 +69,11 @@ public class IPIrisHelper {
      * A blit needs identical formats, so a mismatch is copied with a draw instead.
      */
     public static void copyDepthAcrossFormats(RenderTarget from, RenderTarget to) {
+        if (IPBackend.isVulkan()) {
+            copyDepthOnVulkan(from, to);
+            return;
+        }
+        
         int fromFormat = StencilTargetHelper.getInternalFormat(IPGlHelper.getDepthTextureId(from));
         int toFormat = StencilTargetHelper.getInternalFormat(IPGlHelper.getDepthTextureId(to));
         boolean sameFormat = fromFormat == toFormat;
@@ -83,6 +91,25 @@ public class IPIrisHelper {
         
         if (sameFormat) {
             copyDepthStencil(from, to, true, false);
+        }
+        else {
+            MyRenderHelper.copyDepth(from, to);
+        }
+    }
+    
+    /**
+     * Copies the depth of one target into another.
+     * A texture copy needs identical formats and also copies the stencil aspect when there is one.
+     * A draw is used when the formats differ.
+     */
+    private static void copyDepthOnVulkan(RenderTarget from, RenderTarget to) {
+        GpuTexture source = from.getDepthTexture();
+        GpuTexture destination = to.getDepthTexture();
+        if (source.getFormat() == destination.getFormat()) {
+            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                source, destination, 0, 0, 0, 0, 0,
+                Math.min(from.width, to.width), Math.min(from.height, to.height)
+            );
         }
         else {
             MyRenderHelper.copyDepth(from, to);
@@ -114,6 +141,14 @@ public class IPIrisHelper {
     public static void copyColor(
         RenderTarget from, RenderTarget to
     ) {
+        if (IPBackend.isVulkan()) {
+            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                from.getColorTexture(), to.getColorTexture(), 0, 0, 0, 0, 0,
+                Math.min(from.width, to.width), Math.min(from.height, to.height)
+            );
+            return;
+        }
+        
         GL43C.glCopyImageSubData(
             IPGlHelper.getColorTextureId(from),
             GL43C.GL_TEXTURE_2D,
@@ -130,15 +165,6 @@ public class IPIrisHelper {
             from.width,
             from.height,
             1
-        );
-    }
-    
-    /** Copies level 0 of one 2D texture into another texture with a compatible format. */
-    public static void copyTexture2D(int from, int to, int width, int height) {
-        GL43C.glCopyImageSubData(
-            from, GL43C.GL_TEXTURE_2D, 0, 0, 0, 0,
-            to, GL43C.GL_TEXTURE_2D, 0, 0, 0, 0,
-            width, height, 1
         );
     }
     

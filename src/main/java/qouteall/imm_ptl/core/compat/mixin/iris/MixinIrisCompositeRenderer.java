@@ -2,7 +2,10 @@ package qouteall.imm_ptl.core.compat.mixin.iris;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.irisshaders.iris.gl.framebuffer.ViewportData;
 import net.irisshaders.iris.pipeline.CompositeRenderer;
+import net.irisshaders.iris.pipeline.programs.CompositeProgram;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.system.MemoryStack;
@@ -13,6 +16,7 @@ import qouteall.imm_ptl.core.compat.iris_compatibility.ExperimentalIrisPortalRen
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 
 import java.nio.IntBuffer;
+import java.util.List;
 
 @Mixin(value = CompositeRenderer.class, remap = false)
 public class MixinIrisCompositeRenderer {
@@ -20,11 +24,11 @@ public class MixinIrisCompositeRenderer {
         method = "renderAll",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_drawElements(IIIJ)V"
+            target = "Lnet/irisshaders/iris/pipeline/programs/CompositeProgram;draw(Ljava/util/List;Lnet/irisshaders/iris/gl/framebuffer/ViewportData;JJ)V"
         )
     )
     private void iPortals$skipScaledPortalCompositePass(
-        int mode, int count, int type, long indices,
+        CompositeProgram instance, List<GpuTextureView> targets, ViewportData passViewport, long tick, long frame,
         Operation<Void> original
     ) {
         if (IPCGlobal.renderer instanceof ExperimentalIrisPortalRenderer
@@ -38,6 +42,6 @@ public class MixinIrisCompositeRenderer {
                 }
             }
         }
-        original.call(mode, count, type, indices);
+        original.call(instance, targets, passViewport, tick, frame);
     }
 }

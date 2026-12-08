@@ -327,12 +327,15 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         ip_renderPortalsBeforeTranslucent(terrainFog);
         
         // Iris wraps the same call, and the order of the two wrappers can differ between launches.
-        // When this wrapper is the outer one, the pass is still the main pass of the lambda.
+        // When this wrapper is the outer one and Iris has a shader pipeline, the pass is still the main pass of the lambda.
         // Iris then closes it and opens its own pass after drawing the hand, so a pass opened here would still be open.
         // Iris ignores the pass argument, so the closed pass is passed through.
+        // Without a shader pipeline Iris does not touch the pass, which also happens when the pipeline failed to be created.
+        // A new pass is opened here in that case.
         // When Iris is the outer one, the pass is the one Iris opened, and a new pass is opened here as usual.
         if (renderPass == lambdaPass
-            && qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface.invoker.isIrisPresent()) {
+            && qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface.invoker.isShaderPipeline(
+            qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface.invoker.getPipeline(instance))) {
             original.call(instance, sections, featureFrame, renderPass);
             return;
         }

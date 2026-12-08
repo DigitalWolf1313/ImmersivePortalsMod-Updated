@@ -320,25 +320,8 @@ public class ExperimentalIrisPortalRenderer extends PortalRenderer {
             return;
         }
 
-        WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipeline().orElse(null);
-        if (!(pipeline instanceof IrisRenderingPipeline)) {
-            return;
-        }
-
-        int drawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        int readFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        try {
-            // The main framebuffer's color is replaced by Iris's final pass. Blend only
-            // into the shared scene color, keeping the other G-buffer attachments intact.
-            // The shared depth/stencil attachment retains this portal's visibility mask.
-            ((IEIrisNewWorldRenderingPipeline) pipeline).ip_getPortalFogFramebuffer().bindAsDrawBuffer();
-            PortalFogOverlay.render(portal, modelView, fog);
-        }
-        finally {
-            // Framebuffer creation can change both bindings.
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
-        }
+        // Iris render framebuffers cannot be bound as raw OpenGL framebuffers anymore.
+        // The experimental renderer therefore draws no fog overlay until it is ported.
     }
     
     public void onAfterIrisDeferredCompositeRendering() {

@@ -15,14 +15,15 @@ import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 public class MixinIrisShadowRenderer {
     // Inject before the depth copy so both shadow depth textures include portal surfaces.
     @Inject(
-        method = "renderShadows",
+        method = "renderShadowPass",
         at = @At(
             value = "INVOKE",
             target = "Lnet/irisshaders/iris/shadows/ShadowRenderer;copyPreTranslucentDepth(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;)V"
         )
     )
     private void ip_renderPortalShadows(
-        LevelRendererAccessor levelRenderer, Camera playerCamera, CameraRenderState renderState, CallbackInfo ci
+        LevelRendererAccessor levelRenderer, Camera playerCamera, CameraRenderState renderState,
+        boolean wasRenderingShadows, CallbackInfo ci
     ) {
         IrisPortalShadowCaster.render();
         // Iris has already switched the level renderer to its shadow buffers here.

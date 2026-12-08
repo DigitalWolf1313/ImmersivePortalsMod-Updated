@@ -91,6 +91,20 @@ public class ShaderCodeTransformation {
             result = result.replaceAll(entry.pattern, replacement);
         }
         
+        // Temporary debug logging.
+        if (result.contains("ip_ModelOffset") && !result.contains("#define ip_ModelOffset")) {
+            LOGGER.error("ip_ModelOffset is not defined after transforming {}, input head: [{}]",
+                shaderId, inputCode.substring(0, Math.min(200, inputCode.length())).replace("\n", "\\n"));
+        }
+        
+        if (shaderId.endsWith("crumbling")) {
+            LOGGER.error("Temporary debug: transformed {}, input head [{}], result head [{}], ip_ModelOffset lines {}",
+                shaderId,
+                inputCode.substring(0, Math.min(300, inputCode.length())).replace("\n", "\\n"),
+                result.substring(0, Math.min(500, result.length())).replace("\n", "\\n"),
+                result.lines().filter(l -> l.contains("ip_ModelOffset")).toList());
+        }
+        
         if (selected.debugOutput) {
             LOGGER.info("Shader Transformed {}\n{}", shaderId, result);
         }

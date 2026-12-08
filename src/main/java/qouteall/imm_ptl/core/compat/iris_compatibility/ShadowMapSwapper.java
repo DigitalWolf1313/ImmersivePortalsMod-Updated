@@ -1,90 +1,74 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import net.irisshaders.iris.gl.IrisRenderSystem;
-import net.irisshaders.iris.gl.texture.DepthBufferFormat;
-import net.irisshaders.iris.gl.texture.InternalTextureFormat;
-import net.irisshaders.iris.gl.texture.PixelType;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
-import net.irisshaders.iris.targets.DepthTexture;
 import net.irisshaders.iris.targets.RenderTarget;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL43C;
-import qouteall.imm_ptl.core.render.IPGlHelper;
 import qouteall.q_misc_util.Helper;
 
 import java.util.ArrayDeque;
 
-// pool of shadow map backups (depth + color). The outer world's shadow map is copied into a Storage
-// before a portal world overwrites it, and copied back afterwards
+// Pool of shadow map backups (depth + color).
+// The outer world's shadow map is copied into a Storage before a portal world overwrites it, and copied back afterwards.
 public class ShadowMapSwapper {
     public static class Storage {
-        public final DepthTexture depthTexture;
-        public final DepthTexture noTranslucents;
+        private static final int USAGE = GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST;
+        
+        public final GpuTexture depthTexture;
+        public final GpuTexture noTranslucents;
         private final int resolution;
         private final ShadowMapSwapper shadowMapSwapper;
         
-        // shadowcolor backups. 0 means not created yet
-        private final int[] colorTextures;
+        // The shadowcolor backups. An entry is null until it has been created.
+        private final GpuTexture[] colorTextures;
         
-        // whether the shadowcolor buffer existed at the last copy
+        // Whether the shadowcolor buffer existed at the last copy.
         private final boolean[] colorBackedUp;
         
         public Storage(int resolution, ShadowMapSwapper shadowMapSwapper) {
-            depthTexture = new DepthTexture(
-                "ip_shadowtex0_backup", resolution, resolution, DepthBufferFormat.DEPTH32F
+            depthTexture = RenderSystem.getDevice().createTexture(
+                "ip_shadowtex0_backup", USAGE, GpuFormat.D32_FLOAT, resolution, resolution, 1, 1
             );
-            noTranslucents = new DepthTexture(
-                "ip_shadowtex1_backup", resolution, resolution, DepthBufferFormat.DEPTH32F
+            noTranslucents = RenderSystem.getDevice().createTexture(
+                "ip_shadowtex1_backup", USAGE, GpuFormat.D32_FLOAT, resolution, resolution, 1, 1
             );
             this.resolution = resolution;
             this.shadowMapSwapper = shadowMapSwapper;
             
             int colorBufferNum = shadowMapSwapper.shadowRenderTargets.getRenderTargetCount();
-            colorTextures = new int[colorBufferNum];
+            colorTextures = new GpuTexture[colorBufferNum];
             colorBackedUp = new boolean[colorBufferNum];
         }
         
         void dispose() {
-            depthTexture.destroy();
-            noTranslucents.destroy();
+            depthTexture.close();
+            noTranslucents.close();
             
             for (int i = 0; i < colorTextures.length; i++) {
-                if (colorTextures[i] != 0) {
-                    GlStateManager._deleteTexture(colorTextures[i]);
-                    colorTextures[i] = 0;
+                if (colorTextures[i] != null) {
+                    colorTextures[i].close();
+                    colorTextures[i] = null;
                 }
                 colorBackedUp[i] = false;
             }
         }
         
-        private int createColorTexture(InternalTextureFormat format) {
-            int texture = GlStateManager._genTexture();
-            
-            IrisRenderSystem.texImage2D(
-                texture, GL11C.GL_TEXTURE_2D, 0,
-                format.getGlFormat(), resolution, resolution, 0,
-                format.getPixelFormat().getGlFormat(), PixelType.UNSIGNED_BYTE.getGlFormat(), null
+        private GpuTexture createColorTexture(int index, GpuTexture like) {
+            return RenderSystem.getDevice().createTexture(
+                "ip_shadowcolor" + index + "_backup", USAGE, like.getFormat(), resolution, resolution, 1, 1
             );
-            IrisRenderSystem.texParameteri(
-                texture, GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST
-            );
-            
-            return texture;
         }
         
-        private void copyTexture(int sourceTexture, int destinationTexture) {
-            GL43C.glCopyImageSubData(
-                sourceTexture,
-                GL43C.GL_TEXTURE_2D,
-                0, 0, 0, 0,
-                destinationTexture,
-                GL43C.GL_TEXTURE_2D,
-                0, 0, 0, 0,
-                resolution, resolution,
-                1
+        private void copyTexture(GpuTexture source, GpuTexture destination) {
+            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                source, destination, 0, 0, 0, 0, 0, resolution, resolution
             );
+        }
+        
+        private GpuTexture currentColorTexture(ShadowRenderTargets shadowRenderTargets, int index, RenderTarget target) {
+            return target.getTextureView(shadowRenderTargets.isFlipped(index), false).texture();
         }
         
         void copyFromIrisShadowRenderTargets() {
@@ -94,11 +78,8 @@ public class ShadowMapSwapper {
             
             ShadowRenderTargets shadowRenderTargets = shadowMapSwapper.shadowRenderTargets;
             
-            copyTexture(IPGlHelper.glId(shadowRenderTargets.getDepthTexture()), depthTexture.getTextureId());
-            copyTexture(
-                IPGlHelper.glId(shadowRenderTargets.getDepthTextureNoTranslucents()),
-                noTranslucents.getTextureId()
-            );
+            copyTexture(shadowRenderTargets.getDepthTexture(), depthTexture);
+            copyTexture(shadowRenderTargets.getDepthTextureNoTranslucents(), noTranslucents);
             
             // Iris creates the shadowcolor buffers lazily, so some of them may not exist.
             for (int i = 0; i < colorTextures.length; i++) {
@@ -109,11 +90,12 @@ public class ShadowMapSwapper {
                     continue;
                 }
                 
-                if (colorTextures[i] == 0) {
-                    colorTextures[i] = createColorTexture(target.getInternalFormat());
+                GpuTexture source = currentColorTexture(shadowRenderTargets, i, target);
+                if (colorTextures[i] == null) {
+                    colorTextures[i] = createColorTexture(i, source);
                 }
                 
-                copyTexture(shadowRenderTargets.getColorTextureId(i), colorTextures[i]);
+                copyTexture(source, colorTextures[i]);
             }
         }
         
@@ -124,15 +106,13 @@ public class ShadowMapSwapper {
             
             ShadowRenderTargets shadowRenderTargets = shadowMapSwapper.shadowRenderTargets;
             
-            copyTexture(depthTexture.getTextureId(), IPGlHelper.glId(shadowRenderTargets.getDepthTexture()));
-            copyTexture(
-                noTranslucents.getTextureId(),
-                IPGlHelper.glId(shadowRenderTargets.getDepthTextureNoTranslucents())
-            );
+            copyTexture(depthTexture, shadowRenderTargets.getDepthTexture());
+            copyTexture(noTranslucents, shadowRenderTargets.getDepthTextureNoTranslucents());
             
             for (int i = 0; i < colorTextures.length; i++) {
-                if (colorBackedUp[i]) {
-                    copyTexture(colorTextures[i], shadowRenderTargets.getColorTextureId(i));
+                RenderTarget target = shadowRenderTargets.get(i);
+                if (colorBackedUp[i] && target != null) {
+                    copyTexture(colorTextures[i], currentColorTexture(shadowRenderTargets, i, target));
                 }
             }
         }

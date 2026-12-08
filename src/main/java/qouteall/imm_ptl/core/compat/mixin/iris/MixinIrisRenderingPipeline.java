@@ -3,13 +3,14 @@ package qouteall.imm_ptl.core.compat.mixin.iris;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.irisshaders.iris.gl.texture.DepthBufferFormat;
 import net.irisshaders.iris.pipeline.CompositeRenderer;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.shaderpack.properties.PackDirectives;
 import net.irisshaders.iris.shaderpack.properties.PackRenderTargetDirectives;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
+import net.irisshaders.iris.targets.RenderFramebuffer;
 import net.irisshaders.iris.targets.RenderTargets;
 import net.irisshaders.iris.uniforms.FrameUpdateNotifier;
 import net.irisshaders.iris.uniforms.custom.CustomUniforms;
@@ -28,7 +29,6 @@ import qouteall.imm_ptl.core.compat.iris_compatibility.IrisTemporalContext;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisTemporalHistory;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 
-import java.util.Map;
 
 @Mixin(value = IrisRenderingPipeline.class, remap = false)
 public class MixinIrisRenderingPipeline implements IEIrisNewWorldRenderingPipeline {
@@ -43,7 +43,7 @@ public class MixinIrisRenderingPipeline implements IEIrisNewWorldRenderingPipeli
     
     @Unique private int ip_seenResizeGeneration;
     @Unique private IrisTemporalHistory ip_temporalHistory;
-    @Unique private GlFramebuffer ip_portalFogFramebuffer;
+    @Unique private RenderFramebuffer ip_portalFogFramebuffer;
 
     @Inject(method = "beginLevelRendering", at = @At("HEAD"))
     private void ip_beginTemporalView(CallbackInfo ci) {
@@ -87,13 +87,13 @@ public class MixinIrisRenderingPipeline implements IEIrisNewWorldRenderingPipeli
         method = "<init>",
         at = @At(
             value = "NEW",
-            target = "(IILcom/mojang/renderpearl/api/textures/GpuTexture;ILnet/irisshaders/iris/gl/texture/DepthBufferFormat;Ljava/util/Map;Lnet/irisshaders/iris/shaderpack/properties/PackDirectives;)Lnet/irisshaders/iris/targets/RenderTargets;"
+            target = "(IILcom/mojang/renderpearl/api/textures/GpuTexture;ILnet/irisshaders/iris/gl/texture/DepthBufferFormat;Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;Lnet/irisshaders/iris/shaderpack/properties/PackDirectives;)Lnet/irisshaders/iris/targets/RenderTargets;"
         )
     )
     private RenderTargets ip_shareRenderTargets(
         int width, int height, GpuTexture depthTexture, int depthBufferVersion,
         DepthBufferFormat depthFormat,
-        Map<Integer, PackRenderTargetDirectives.RenderTargetSettings> renderTargetSettings,
+        Int2ObjectMap<PackRenderTargetDirectives.RenderTargetSettings> renderTargetSettings,
         PackDirectives packDirectives,
         Operation<RenderTargets> original
     ) {
@@ -211,7 +211,7 @@ public class MixinIrisRenderingPipeline implements IEIrisNewWorldRenderingPipeli
     }
 
     @Override
-    public GlFramebuffer ip_getPortalFogFramebuffer() {
+    public RenderFramebuffer ip_getPortalFogFramebuffer() {
         if (ip_portalFogFramebuffer == null) {
             // Use the same side of colortex0 that subsequent composite passes will read.
             ip_portalFogFramebuffer = renderTargets.createGbufferFramebuffer(

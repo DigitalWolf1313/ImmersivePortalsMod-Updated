@@ -1,10 +1,8 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import net.irisshaders.iris.gl.GLDebug;
-import net.irisshaders.iris.gl.IrisRenderSystem;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.irisshaders.iris.gl.texture.InternalTextureFormat;
-import net.irisshaders.iris.gl.texture.PixelType;
 import net.irisshaders.iris.shaderpack.properties.PackDirectives;
 import net.irisshaders.iris.targets.RenderTarget;
 import net.irisshaders.iris.targets.RenderTargets;
@@ -13,9 +11,6 @@ import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL30C;
-import org.lwjgl.opengl.GL43C;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
@@ -37,9 +32,9 @@ public final class IrisTemporalHistory {
     private record ViewKey(ResourceKey<Level> dimension, List<UUID> path) {}
 
     /** The saved main texture of one Iris render target. */
-    private record Backup(int texture, int width, int height, InternalTextureFormat format) {
+    private record Backup(GpuTexture texture, int width, int height, InternalTextureFormat format) {
         void destroy() {
-            GlStateManager._deleteTexture(texture);
+            texture.close();
         }
     }
 
@@ -58,8 +53,6 @@ public final class IrisTemporalHistory {
 
     private final Map<ViewKey, View> views = new HashMap<>();
     private View active;
-    private int readFramebuffer;
-    private int drawFramebuffer;
 
     public void begin() {
         int frame = RenderStates.frameIndex;
@@ -105,42 +98,32 @@ public final class IrisTemporalHistory {
      */
     public void save(RenderTargets targets, PackDirectives directives) {
         var cleared = directives.getRenderTargetDirectives().getBuffersToBeCleared();
-        int binding = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
-        try {
-            for (int i = 0; i < targets.getRenderTargetCount(); i++) {
-                RenderTarget source = targets.get(i);
-                if (source == null || cleared.contains(i)) continue;
-                Backup backup = active.textures.get(i);
-                if (backup != null && !fits(source, backup)) {
-                    backup.destroy();
-                    backup = null;
-                }
-                if (backup == null) {
-                    active.textures.put(i, createBackup(i, source));
-                }
+        for (int i = 0; i < targets.getRenderTargetCount(); i++) {
+            RenderTarget source = targets.get(i);
+            if (source == null || cleared.contains(i)) continue;
+            Backup backup = active.textures.get(i);
+            if (backup != null && !fits(source, backup)) {
+                backup.destroy();
+                backup = null;
             }
-        }
-        finally {
-            GlStateManager._bindTexture(binding);
+            if (backup == null) {
+                active.textures.put(i, createBackup(i, source));
+            }
         }
         copy(targets, true);
         active.valid = true;
     }
 
+    private static GpuTexture mainTexture(RenderTarget target) {
+        return target.getTextureView(false, false).texture();
+    }
+
     private static Backup createBackup(int index, RenderTarget source) {
-        InternalTextureFormat format = source.getInternalFormat();
-        int texture = GlStateManager._genTexture();
-        IrisRenderSystem.texImage2D(texture, GL11C.GL_TEXTURE_2D, 0, format.getGlFormat(),
-            source.getWidth(), source.getHeight(), 0, format.getPixelFormat().getGlFormat(),
-            PixelType.UNSIGNED_BYTE.getGlFormat(), null);
-
-        // The default minification filter needs mipmaps, which would make the texture incomplete for copying.
-        int filter = format.getPixelFormat().isInteger() ? GL11C.GL_NEAREST : GL11C.GL_LINEAR;
-        IrisRenderSystem.texParameteri(texture, GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, filter);
-        IrisRenderSystem.texParameteri(texture, GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, filter);
-
-        GLDebug.nameObject(GL43C.GL_TEXTURE, texture, "ip_history_" + index);
-        return new Backup(texture, source.getWidth(), source.getHeight(), format);
+        GpuTexture live = mainTexture(source);
+        int usage = GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST;
+        GpuTexture texture = RenderSystem.getDevice().createTexture(
+            "ip_history_" + index, usage, live.getFormat(), source.getWidth(), source.getHeight(), 1, 1);
+        return new Backup(texture, source.getWidth(), source.getHeight(), source.getInternalFormat());
     }
 
     private boolean matches(RenderTargets targets) {
@@ -158,65 +141,14 @@ public final class IrisTemporalHistory {
 
     private void copy(RenderTargets targets, boolean saving) {
         if (active.textures.isEmpty()) return;
-        if (IPIrisHelper.isCopyImageSubDataSupported()) {
-            // This path ignores the framebuffer, scissor and sRGB state, so none of it is saved or restored.
-            for (var entry : active.textures.entrySet()) {
-                int live = targets.get(entry.getKey()).getMainTexture();
-                Backup backup = entry.getValue();
-                int from = saving ? live : backup.texture();
-                int to = saving ? backup.texture() : live;
-                IPIrisHelper.copyTexture2D(from, to, backup.width(), backup.height());
-            }
-            return;
+        var encoder = RenderSystem.getDevice().createCommandEncoder();
+        for (var entry : active.textures.entrySet()) {
+            GpuTexture live = mainTexture(targets.get(entry.getKey()));
+            Backup backup = entry.getValue();
+            GpuTexture from = saving ? live : backup.texture();
+            GpuTexture to = saving ? backup.texture() : live;
+            encoder.copyTextureToTexture(from, to, 0, 0, 0, 0, 0, backup.width(), backup.height());
         }
-        copyWithBlit(targets, saving);
-    }
-
-    private void copyWithBlit(RenderTargets targets, boolean saving) {
-        if (readFramebuffer == 0) {
-            readFramebuffer = GL30C.glGenFramebuffers();
-            drawFramebuffer = GL30C.glGenFramebuffers();
-        }
-        int oldRead = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
-        int oldDraw = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING);
-        boolean scissor = GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST);
-        boolean srgb = GL11C.glIsEnabled(GL30C.GL_FRAMEBUFFER_SRGB);
-        try {
-            // Blitting works on Iris's OpenGL 3.3 baseline, including integer attachments.
-            GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
-            GL11C.glDisable(GL30C.GL_FRAMEBUFFER_SRGB);
-            GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, readFramebuffer);
-            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
-            GL11C.glReadBuffer(GL30C.GL_COLOR_ATTACHMENT0);
-            GL11C.glDrawBuffer(GL30C.GL_COLOR_ATTACHMENT0);
-            for (var entry : active.textures.entrySet()) {
-                int live = targets.get(entry.getKey()).getMainTexture();
-                Backup backup = entry.getValue();
-                int from = saving ? live : backup.texture();
-                int to = saving ? backup.texture() : live;
-                blitTexture(from, to, backup.width(), backup.height());
-            }
-        }
-        finally {
-            // Do not keep evicted textures alive through framebuffer attachments.
-            GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0,
-                GL11C.GL_TEXTURE_2D, 0, 0);
-            GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0,
-                GL11C.GL_TEXTURE_2D, 0, 0);
-            GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, oldRead);
-            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, oldDraw);
-            if (scissor) GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
-            if (srgb) GL11C.glEnable(GL30C.GL_FRAMEBUFFER_SRGB);
-        }
-    }
-
-    private static void blitTexture(int from, int to, int width, int height) {
-        GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0,
-            GL11C.GL_TEXTURE_2D, from, 0);
-        GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0,
-            GL11C.GL_TEXTURE_2D, to, 0);
-        GL30C.glBlitFramebuffer(0, 0, width, height,
-            0, 0, width, height, GL11C.GL_COLOR_BUFFER_BIT, GL11C.GL_NEAREST);
     }
 
     public void destroy() {
@@ -226,8 +158,5 @@ public final class IrisTemporalHistory {
         }
         views.clear();
         active = null;
-        if (readFramebuffer != 0) GL30C.glDeleteFramebuffers(readFramebuffer);
-        if (drawFramebuffer != 0) GL30C.glDeleteFramebuffers(drawFramebuffer);
-        readFramebuffer = drawFramebuffer = 0;
     }
 }

@@ -367,7 +367,11 @@ public abstract class PortalRenderer {
                 }
                 
                 switch (IPGlobal.renderMode) {
-                    case normal -> switchRenderer(IrisPortalRenderer.instance);
+                    // The stencil of the normal Iris renderer needs a depth-stencil format on Vulkan.
+                    case normal -> switchRenderer(
+                        IPBackend.isVulkan() && !IPVulkanStencil.isSupported() ?
+                            IrisCompatibilityPortalRenderer.instance : IrisPortalRenderer.instance
+                    );
                     case compatibility -> switchRenderer(IrisCompatibilityPortalRenderer.instance);
                     case debug -> switchRenderer(IrisCompatibilityPortalRenderer.debugModeInstance);
                     case none -> switchRenderer(IPCGlobal.rendererDummy);

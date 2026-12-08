@@ -103,23 +103,23 @@ configs:
       - weather
     transformations:
       # Shaders that do not declare iris_Position use Position.
-      - pattern: '(?s)\A(#version[^\n]*\n)(?![\s\S]*\biris_Position\b)'
+      - pattern: '(?sm)^(#version[^\n]*\n)(?![\s\S]*\biris_Position\b)'
         replacement: |
           $1#define iris_Position Position
-      # Vanilla shaders that share a short id with an iris program have no iris_transforms.
-      - pattern: '(?s)\A(#version[^\n]*\n)(?![\s\S]*\biris_transforms\b)'
-        replacement: |
-          $1#define ip_ModelOffset vec3(0.0)
-      - pattern: '(?s)\A(#version[^\n]*\n)(?=[\s\S]*\biris_transforms\b)'
-        replacement: |
-          $1#define ip_ModelOffset iris_transforms.ModelOffset
-      - pattern: |-
-          void ( )*main( )*\(( )*( )*\)( )*(
-          )*\{
+      # The model offset is inlined because the Iris Vulkan patcher parses the shader again and does not keep macros.
+      # Shaders with an iris_transforms block use its model offset.
+      - pattern: '(?s)\A(?=[\s\S]*\biris_transforms\b)([\s\S]*?)void\s+main\s*\(\s*\)\s*\{'
         replacement: |-
-          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
+          $1layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
           void main() {
-              gl_ClipDistance[0] = dot(iris_Position + ip_ModelOffset, iportal_ClippingEquation.xyz) +
+              gl_ClipDistance[0] = dot(iris_Position + iris_transforms.ModelOffset, iportal_ClippingEquation.xyz) +
+                iportal_ClippingEquation.w;
+      # Vanilla shaders that share a short id with an iris program have no iris_transforms.
+      - pattern: '(?s)\A(?![\s\S]*\biris_transforms\b)([\s\S]*?)void\s+main\s*\(\s*\)\s*\{'
+        replacement: |-
+          $1layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
+          void main() {
+              gl_ClipDistance[0] = dot(iris_Position, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
     debugOutput: false
   - comment: For iris fallback shaders, which are synthesized and never go through the iris transform patcher
@@ -148,7 +148,7 @@ configs:
       - pattern: 'void\s+main\s*\(\s*(void)?\s*\)'
         replacement: 'void ip_packMain()'
       - pattern: '\z'
-        replacement: "\nlayout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };\nvoid main() {\n    ip_packMain();\n    gl_ClipDistance[0] = dot(_vert_position + iris_RegionOffset + _get_draw_translation(_draw_id), iportal_ClippingEquation.xyz) + iportal_ClippingEquation.w;\n}\n"
+        replacement: "\nlayout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };\nvoid main() {\n    ip_packMain();\n    gl_ClipDistance[0] = dot(_vert_position + iris_RegionOffset + _get_draw_translation(_draw_id) - u_CameraOffset, iportal_ClippingEquation.xyz) + iportal_ClippingEquation.w;\n}\n"
     debugOutput: false
   - comment: For sodium. The position is camera relative and before the model view matrix.
     type: vs

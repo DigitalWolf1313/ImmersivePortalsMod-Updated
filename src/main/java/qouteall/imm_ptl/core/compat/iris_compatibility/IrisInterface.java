@@ -26,6 +26,11 @@ public class IrisInterface {
             return false;
         }
         
+        // Whether the level renderer's pipeline is a shader pack pipeline, which fails to be created for some packs.
+        public boolean isShaderPipeline(Object pipeline) {
+            return false;
+        }
+        
         public Object getPipeline(LevelRenderer worldRenderer) {
             return null;
         }
@@ -84,6 +89,11 @@ public class IrisInterface {
         @Override
         public boolean isRenderingShadowMap() {
             return ShadowRenderer.ACTIVE;
+        }
+        
+        @Override
+        public boolean isShaderPipeline(Object pipeline) {
+            return pipeline instanceof net.irisshaders.iris.pipeline.IrisRenderingPipeline;
         }
         
         @Override

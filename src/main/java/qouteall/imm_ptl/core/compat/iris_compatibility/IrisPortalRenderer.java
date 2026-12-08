@@ -16,7 +16,9 @@ import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.compat.IPPortingLibCompat;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalRenderInfo;
+import qouteall.imm_ptl.core.render.IPBackend;
 import qouteall.imm_ptl.core.render.IPGlHelper;
+import qouteall.imm_ptl.core.render.IPVulkanStencil;
 import qouteall.imm_ptl.core.render.IPRenderSystem;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.SecondaryFrameBuffer;
@@ -92,6 +94,12 @@ public class IrisPortalRenderer extends PortalRenderer {
             deferredFb.prepare();
             IPPortingLibCompat.setIsStencilEnabled(deferredFb.fb, true);
             
+            if (IPBackend.isVulkan()) {
+                IPGlHelper.clear(deferredFb.fb, 1, 0, 1, 0, true);
+                IPVulkanStencil.clearStencil(deferredFb.fb);
+                continue;
+            }
+            
             IPGlHelper.bindWrite(deferredFb.fb, true);
             GL11.glClearColor(1, 0, 1, 0);
             GL11.glClearDepth(1);
@@ -104,6 +112,11 @@ public class IrisPortalRenderer extends PortalRenderer {
         }
     
         IPPortingLibCompat.setIsStencilEnabled(client.gameRenderer.mainRenderTarget(), false);
+        
+        if (IPBackend.isVulkan()) {
+            IPVulkanStencil.disable();
+            return;
+        }
         
         // Iris now use vanilla framebuffer's depth
         IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
@@ -125,7 +138,20 @@ public class IrisPortalRenderer extends PortalRenderer {
         RenderTarget mcFrameBuffer = client.gameRenderer.mainRenderTarget();
         int portalLayer = PortalRendering.getPortalLayer();
         
-        if (portalRenderingNeeded) {
+        if (portalRenderingNeeded && IPBackend.isVulkan()) {
+            // The stencil is set up first, because copying a depth-stencil texture also copies its depth.
+            initStencilForLayer(portalLayer);
+            
+            // The deferred buffer has stencil bits but the main target does not, so the depth is copied with a draw.
+            IPIrisHelper.copyDepthAcrossFormats(mcFrameBuffer, deferredFbs[portalLayer].fb);
+            
+            IPVulkanStencil.setLimitation(portalLayer);
+            MyRenderHelper.drawScreenFrameBufferTo(
+                mcFrameBuffer, deferredFbs[portalLayer].fb, false, true
+            );
+            IPVulkanStencil.disable();
+        }
+        else if (portalRenderingNeeded) {
             CHelper.doCheckGlError();
             
             // The deferred buffer has stencil bits but the main target does not, so their depth formats differ.
@@ -175,6 +201,20 @@ public class IrisPortalRenderer extends PortalRenderer {
     }
     
     private void initStencilForLayer(int portalLayer) {
+        if (IPBackend.isVulkan()) {
+            if (portalLayer == 0) {
+                IPVulkanStencil.clearStencil(deferredFbs[0].fb);
+            }
+            else {
+                // The depth and color of this layer are overwritten afterwards, only the stencil is needed.
+                RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                    deferredFbs[portalLayer - 1].fb.getDepthTexture(), deferredFbs[portalLayer].fb.getDepthTexture(),
+                    0, 0, 0, 0, 0, deferredFbs[0].fb.width, deferredFbs[0].fb.height
+                );
+            }
+            return;
+        }
+        
         if (portalLayer == 0) {
             IPGlHelper.bindWrite(deferredFbs[portalLayer].fb, true);
             GL11.glClearStencil(0);
@@ -208,7 +248,9 @@ public class IrisPortalRenderer extends PortalRenderer {
     }
     
     private void finish() {
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        if (!IPBackend.isVulkan()) {
+            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        }
         
         if (RenderStates.getRenderedPortalNum() == 0) {
             return;
@@ -254,6 +296,21 @@ public class IrisPortalRenderer extends PortalRenderer {
         
         int outerLayer = PortalRendering.getPortalLayer();
         
+        if (IPBackend.isVulkan()) {
+            if (innerLayer <= PortalRendering.getMaxPortalLayer()) {
+                IPVulkanStencil.setLimitation(innerLayer);
+                MyRenderHelper.drawScreenFrameBufferTo(
+                    deferredFbs[innerLayer].fb,
+                    deferredFbs[outerLayer].fb,
+                    false,
+                    false
+                );
+            }
+            
+            clampStencil(outerLayer);
+            return;
+        }
+        
         if (innerLayer > PortalRendering.getMaxPortalLayer()) {
             return;
         }
@@ -282,6 +339,24 @@ public class IrisPortalRenderer extends PortalRenderer {
         
         int portalLayer = PortalRendering.getPortalLayer();
         
+        if (IPBackend.isVulkan()) {
+            // The stencil of this layer is restored by clampStencil after each portal.
+            IPVulkanStencil.setLimitation(portalLayer);
+            
+            boolean visible = PortalRenderInfo.renderAndDecideVisibility(portal, () -> {
+                ViewAreaRenderer.renderPortalArea(
+                    portal, Vec3.ZERO,
+                    modelView,
+                    IPRenderSystem.getProjectionMatrix(),
+                    true, true, true, true,
+                    deferredFbs[portalLayer].fb, false, IPVulkanStencil.StencilMode.INCREMENT
+                );
+            });
+            
+            IPVulkanStencil.disable();
+            return visible;
+        }
+        
         initStencilForLayer(portalLayer);
         
         IPGlHelper.bindWrite(deferredFbs[portalLayer].fb, true);
@@ -305,6 +380,18 @@ public class IrisPortalRenderer extends PortalRenderer {
         GL11.glDisable(GL_STENCIL_TEST);
         
         return result;
+    }
+    
+    /**
+     * Sets the stencil values above the given value back to it in the deferred buffer of that layer.
+     * This undoes the increments of the view area of a portal, so the next portal starts from the same stencil.
+     */
+    private void clampStencil(int layer) {
+        IPVulkanStencil.setLimitation(layer);
+        MyRenderHelper.renderScreenTriangle(
+            deferredFbs[layer].fb, false, false, false, IPVulkanStencil.StencilMode.CLAMP
+        );
+        IPVulkanStencil.disable();
     }
     
     @Override

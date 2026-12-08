@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.IPCGlobal;
+import qouteall.imm_ptl.core.render.IPBackend;
 
 import static org.lwjgl.opengl.GL11.GL_STENCIL_TEST;
 
@@ -16,7 +17,7 @@ public class MixinIrisFinalPassRenderer {
         method = "renderFinalPass", at = @At("HEAD")
     )
     void onRenderFinalPass(CallbackInfo ci) {
-        if (IPCGlobal.debugEnableStencilWithIris) {
+        if (IPCGlobal.debugEnableStencilWithIris && !IPBackend.isVulkan()) {
             GL11.glDisable(GL_STENCIL_TEST);
         }
     }

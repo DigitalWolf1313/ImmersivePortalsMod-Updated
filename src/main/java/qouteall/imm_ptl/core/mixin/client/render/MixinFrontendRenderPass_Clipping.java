@@ -22,22 +22,31 @@ public abstract class MixinFrontendRenderPass_Clipping {
     private @Nullable FrontendRenderPipeline boundPipeline;
     
     @Unique
+    private static final String IRIS_RENDER_PIPELINE_CLASS = "net.irisshaders.iris.pipeline.IrisRenderPipeline";
+    
+    @Unique
     private @Nullable GpuBufferSlice ip_boundClippingSlice;
     
     /**
      * Vulkan needs every uniform of the pipeline to be bound before a draw.
      * The OpenGL command encoder binds the clipping block by itself, see MixinGlCommandEncoder_Clipping.
+     * Iris world shaders are drawn through the Iris backend pipeline on both backends.
+     * Iris requires the clipping block among the uniforms of the pass, and the frontend pipeline copy that Iris makes does not list it.
      * The frontend keeps the uniforms of the pass and rebinds them when the pipeline changes.
      */
     @Inject(method = "validateDraw", at = @At("HEAD"))
     private void ip_bindClipping(
         Collection<String> dynamicUniforms, boolean dynamicVertexBuffer, boolean indexed, CallbackInfo ci
     ) {
-        if (!IPBackend.isVulkan() || boundPipeline == null) {
+        if (boundPipeline == null) {
             return;
         }
         
-        if (!boundPipeline.uniformIndices().containsKey(FrontClipping.CLIPPING_BLOCK_NAME)) {
+        boolean declaredOnVulkan = IPBackend.isVulkan()
+            && boundPipeline.uniformIndices().containsKey(FrontClipping.CLIPPING_BLOCK_NAME);
+        boolean isIrisPipeline = boundPipeline.backendRenderPipeline().getClass().getName()
+            .equals(IRIS_RENDER_PIPELINE_CLASS);
+        if (!declaredOnVulkan && !isIrisPipeline) {
             return;
         }
         

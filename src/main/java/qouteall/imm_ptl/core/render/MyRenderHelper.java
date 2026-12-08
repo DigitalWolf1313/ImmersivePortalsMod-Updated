@@ -217,10 +217,22 @@ public class MyRenderHelper {
     public static void renderScreenTriangle(
         boolean writeColor, boolean writeDepth, boolean depthTest, IPVulkanStencil.StencilMode stencilMode
     ) {
+        renderScreenTriangle(
+            client.gameRenderer.mainRenderTarget(), writeColor, writeDepth, depthTest, stencilMode
+        );
+    }
+    
+    /**
+     * Fills the whole target with a white triangle that applies a Vulkan stencil operation.
+     */
+    public static void renderScreenTriangle(
+        RenderTarget target, boolean writeColor, boolean writeDepth, boolean depthTest,
+        IPVulkanStencil.StencilMode stencilMode
+    ) {
         PortalDraw.drawMesh(
             "screen triangle",
             PortalPipelines.screenTriangle(writeColor, writeDepth, depthTest, stencilMode),
-            buildScreenTriangleMesh(255, 255, 255, 255), client.gameRenderer.mainRenderTarget(),
+            buildScreenTriangleMesh(255, 255, 255, 255), target,
             new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(new Matrix4f()),
             null, false, false
         );
@@ -413,7 +425,9 @@ public class MyRenderHelper {
         bufferBuilder.addVertex(1.0f, 1.0f, 0.0f);
         bufferBuilder.addVertex(0.0f, 1.0f, 0.0f);
         
-        GL11.glDisable(GL11.GL_STENCIL_TEST);
+        if (!IPBackend.isVulkan()) {
+            GL11.glDisable(GL11.GL_STENCIL_TEST);
+        }
         
         PortalDraw.drawMesh(
             "copy depth",
