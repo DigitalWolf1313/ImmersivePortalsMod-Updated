@@ -38,6 +38,7 @@
     "sodium.MixinSodiumOcclusionCuller",
     "sodium.MixinSodiumQueuedSectionStorage",
     "sodium.MixinSodiumRenderRegion",
+    "sodium.MixinSodiumRenderRegionManager",
     "sodium.MixinSodiumRenderSectionManager",
     "sodium.MixinSodiumTraversableTree",
     "sodium.MixinSodiumViewport",

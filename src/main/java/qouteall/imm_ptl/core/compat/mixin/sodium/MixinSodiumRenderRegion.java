@@ -6,6 +6,7 @@ import net.caffeinemc.mods.sodium.client.gpu.device.batch.MultiDrawBatch;
 import net.caffeinemc.mods.sodium.client.model.quad.properties.ModelQuadFacing;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderList;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
+import net.caffeinemc.mods.sodium.client.render.chunk.terrain.DefaultTerrainRenderPasses;
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,13 +15,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import qouteall.imm_ptl.core.compat.sodium_compatibility.IESodiumRenderRegion;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.q_misc_util.Helper;
 
 import java.util.Map;
 
 @Mixin(value = RenderRegion.class, remap = false)
-public class MixinSodiumRenderRegion {
+public class MixinSodiumRenderRegion implements IESodiumRenderRegion {
     @Unique
     private @Nullable ObjectArrayList<ChunkRenderList> chunkRenderListsForPortalRendering = null;
     
@@ -96,6 +98,51 @@ public class MixinSodiumRenderRegion {
      */
     @Inject(method = "clearCachedBatchFor", at = @At("HEAD"))
     private void onClearCachedBatchFor(TerrainRenderPass pass, CallbackInfo ci) {
+        ip_clearPortalBatchFor(pass);
+    }
+    
+    @Inject(method = "clearAllCachedBatches", at = @At("HEAD"))
+    private void onClearAllCachedBatches(CallbackInfo ci) {
+        ip_clearAllPortalBatches();
+    }
+    
+    // Iris redirects the calls to the two clearing methods above inside the methods below,
+    // so the clearing hooks are not reached from them when Iris is installed.
+    // The portal layers would then keep stale batches after the geometry of a region moves.
+    @Inject(method = "onGeometryBufferChange", at = @At("HEAD"))
+    private void ip_onGeometryBufferChange(CallbackInfo ci) {
+        ip_clearAllPortalBatches();
+    }
+    
+    @Inject(method = "onGeometrySegmentChange", at = @At("HEAD"))
+    private void ip_onGeometrySegmentChange(int ownerIndex, CallbackInfo ci) {
+        ip_clearAllPortalBatches();
+    }
+    
+    @Inject(method = "onIndexBufferChange", at = @At("HEAD"))
+    private void ip_onIndexBufferChange(CallbackInfo ci) {
+        ip_clearPortalBatchFor(DefaultTerrainRenderPasses.TRANSLUCENT);
+    }
+    
+    @Inject(method = "onIndexSegmentChange", at = @At("HEAD"))
+    private void ip_onIndexSegmentChange(int ownerIndex, CallbackInfo ci) {
+        ip_clearPortalBatchFor(DefaultTerrainRenderPasses.TRANSLUCENT);
+    }
+    
+    // Only the branch that deletes the device resources clears the batches, so it is hooked at the deletion.
+    @Inject(
+        method = "update",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion$DeviceResources;delete()V"
+        )
+    )
+    private void ip_onUpdateDeletesResources(CallbackInfo ci) {
+        ip_clearAllPortalBatches();
+    }
+    
+    @Override
+    public void ip_clearPortalBatchFor(TerrainRenderPass pass) {
         if (cachedBatchesForPortalRendering == null) {
             return;
         }
@@ -110,8 +157,8 @@ public class MixinSodiumRenderRegion {
         }
     }
     
-    @Inject(method = "clearAllCachedBatches", at = @At("HEAD"))
-    private void onClearAllCachedBatches(CallbackInfo ci) {
+    @Override
+    public void ip_clearAllPortalBatches() {
         if (cachedBatchesForPortalRendering == null) {
             return;
         }
