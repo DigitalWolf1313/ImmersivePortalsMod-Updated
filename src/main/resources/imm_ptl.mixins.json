@@ -133,6 +133,8 @@
       "client.render.MixinFrontendRenderPass_Clipping",
       "client.render.MixinVulkanFeatureSets",
       "client.render.vulkan.MixinVulkanCommandEncoder_Stencil",
+      "client.render.vulkan.MixinVulkanCommandEncoder_Occlusion",
+      "client.render.vulkan.MixinVulkanDevice_Occlusion",
       "client.render.vulkan.MixinVulkanDevice_DepthClamp",
       "client.render.vulkan.MixinVulkanGpuTexture_Stencil",
       "client.render.vulkan.MixinVulkanGpuTextureView_Stencil",

@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.render.GlQueryObject;
+import qouteall.imm_ptl.core.render.IPVulkanOcclusion;
 import qouteall.imm_ptl.core.render.QueryManager;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
@@ -212,7 +213,7 @@ public class PortalRenderInfo implements AutoCloseable {
     
     public static boolean renderAndDecideVisibility(Portal portal, Runnable queryRendering) {
         if (IPBackend.isVulkan()) {
-            return QueryManager.renderAndGetDoesAnySamplePass(queryRendering);
+            return IPVulkanOcclusion.renderAndDecideVisibility(portal, queryRendering);
         }
         
         ProfilerFiller profiler = Profiler.get();

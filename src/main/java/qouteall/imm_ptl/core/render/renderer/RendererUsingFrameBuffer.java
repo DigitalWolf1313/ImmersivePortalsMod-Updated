@@ -17,6 +17,7 @@ import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.IPGlHelper;
 import qouteall.imm_ptl.core.render.IPRenderSystem;
+import qouteall.imm_ptl.core.render.IPVulkanOcclusion;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.PortalFogOverlay;
 import qouteall.imm_ptl.core.render.QueryManager;
@@ -155,7 +156,8 @@ public class RendererUsingFrameBuffer extends PortalRenderer {
         Matrix4f modelView
     ) {
         FrontClipping.updateInnerClipping(modelView);
-        return QueryManager.renderAndGetDoesAnySamplePass(() -> {
+        
+        Runnable renderArea = () -> {
             ViewAreaRenderer.renderPortalArea(
                 portal, Vec3.ZERO,
                 modelView,
@@ -163,7 +165,12 @@ public class RendererUsingFrameBuffer extends PortalRenderer {
                 true, true,
                 true, true
             );
-        });
+        };
+        
+        if (IPBackend.isVulkan()) {
+            return IPVulkanOcclusion.renderAndDecideVisibility(portal, renderArea);
+        }
+        return QueryManager.renderAndGetDoesAnySamplePass(renderArea);
     }
     
     private void renderSecondBufferIntoMainBuffer(

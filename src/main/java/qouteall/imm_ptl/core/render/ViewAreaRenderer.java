@@ -85,9 +85,12 @@ public class ViewAreaRenderer {
             return;
         }
         
-        boolean writeColor = doModifyColor && !(portal.isFuseView() && IPGlobal.maxPortalLayer != 0);
-        boolean writeDepth = doModifyDepth && !portal.isFuseView();
         boolean vulkan = IPBackend.isVulkan();
+        
+        // An occluded portal is only probed, so the draw must not change the color, the depth or the stencil.
+        boolean probe = vulkan && IPVulkanOcclusion.isProbing();
+        boolean writeColor = !probe && doModifyColor && !(portal.isFuseView() && IPGlobal.maxPortalLayer != 0);
+        boolean writeDepth = !probe && doModifyDepth && !portal.isFuseView();
         
         boolean shouldReverseCull = PortalRendering.isRenderingOddNumberOfMirrors();
         if (shouldReverseCull) {
@@ -113,7 +116,8 @@ public class ViewAreaRenderer {
                 "portal area",
                 PortalPipelines.portalArea(
                     doFaceCulling, writeColor, writeDepth,
-                    vulkan && depthAlways, vulkan ? stencilMode : IPVulkanStencil.StencilMode.NONE
+                    vulkan && depthAlways && !probe,
+                    vulkan && !probe ? stencilMode : IPVulkanStencil.StencilMode.NONE
                 ),
                 mesh, target,
                 modelViewMatrix, IPRenderSystem.uploadProjectionMatrix(projectionMatrix),
