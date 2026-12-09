@@ -3,8 +3,7 @@ title: "Fork Changelog"
 category: "Getting Started"
 order: 2
 description: "The latest updates of this fork."
-updated: 2026-11-21
-manual: true
+updated: 2026-11-27
 ---
 
 ## 6.4.0

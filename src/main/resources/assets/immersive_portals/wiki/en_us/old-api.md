@@ -4,7 +4,7 @@ category: "Developers"
 order: 16
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Old-API.html"
-updated: 2023-12-30
+updated: 2026-11-27
 outdated: true
 ---
 

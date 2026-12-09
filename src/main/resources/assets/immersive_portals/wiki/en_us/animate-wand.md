@@ -4,7 +4,6 @@ category: "Portals"
 order: 6
 description: "Record portal animations by dragging the portal and adding keyframes."
 updated: 2026-11-21
-manual: true
 ---
 
 The animate mode of the [portal wand](wiki:portal-customization#portal-wand) records a portal animation from keyframes. You drag the portal to a state and add a keyframe, then repeat. When you finish, the wand builds a [normal animation](wiki:portal-animation#normal-animation) and plays it. [Relative teleportation](wiki:portal-animation#relative-teleportation) works with it.

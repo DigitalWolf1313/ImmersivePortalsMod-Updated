@@ -5,7 +5,6 @@ order: 7
 description: "Move, rotate and resize portals over time, with relative teleportation."
 source: "https://qouteall.fun/immptl/wiki/Portal-Animation.html"
 updated: 2026-11-21
-manual: true
 ---
 
 **Note: The new portal animation system was introduced in 2.3.0 version.**
