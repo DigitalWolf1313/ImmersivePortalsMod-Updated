@@ -7,6 +7,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromBlockPacket;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromEntityPacket;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.world.InteractionResult;
@@ -367,6 +376,142 @@ public class BlockManipulationServer {
                 () -> doProcessAttackPacket(world, player, packet)
             );
         }
+        
+        /**
+         * {@link qouteall.imm_ptl.core.mixin.client.interaction.MixinMultiPlayerGameMode#ip_redirectPacket}
+         */
+        @SuppressWarnings("JavadocReference")
+        public static void processPickItemFromBlockPacket(
+            ServerPlayer player,
+            ResourceKey<Level> dimension,
+            byte[] packetBytes
+        ) {
+            FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
+            ServerboundPickItemFromBlockPacket packet = ServerboundPickItemFromBlockPacket.STREAM_CODEC.decode(buf);
+            
+            ServerLevel world = player.level().getServer().getLevel(dimension);
+            Validate.notNull(world, "missing %s", dimension.identifier());
+            
+            withRedirect(
+                new Context(world, null),
+                () -> doProcessPickItemFromBlock(world, player, packet)
+            );
+        }
+        
+        /**
+         * {@link qouteall.imm_ptl.core.mixin.client.interaction.MixinMultiPlayerGameMode#ip_redirectPacket}
+         */
+        @SuppressWarnings("JavadocReference")
+        public static void processPickItemFromEntityPacket(
+            ServerPlayer player,
+            ResourceKey<Level> dimension,
+            byte[] packetBytes
+        ) {
+            FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
+            ServerboundPickItemFromEntityPacket packet = ServerboundPickItemFromEntityPacket.STREAM_CODEC.decode(buf);
+            
+            ServerLevel world = player.level().getServer().getLevel(dimension);
+            Validate.notNull(world, "missing %s", dimension.identifier());
+            
+            withRedirect(
+                new Context(world, null),
+                () -> doProcessPickItemFromEntity(world, player, packet)
+            );
+        }
+    }
+    
+    /**
+     * {@link ServerGamePacketListenerImpl#handlePickItemFromBlock(ServerboundPickItemFromBlockPacket)}
+     */
+    @IPVanillaCopy
+    private static void doProcessPickItemFromBlock(
+        ServerLevel world, ServerPlayer player, ServerboundPickItemFromBlockPacket packet
+    ) {
+        BlockPos pos = packet.pos();
+        
+        if (!canPlayerReach(world.dimension(), player, pos)) {
+            LOGGER.error("Reject cross-portal pick block {} {} {}", player, world, pos);
+            return;
+        }
+        
+        if (!world.isLoaded(pos)) {
+            return;
+        }
+        
+        BlockState blockState = world.getBlockState(pos);
+        boolean includeData = player.hasInfiniteMaterials() && packet.includeData();
+        ItemStack itemStack = blockState.getCloneItemStack(world, pos, includeData);
+        if (itemStack.isEmpty()) {
+            return;
+        }
+        
+        if (includeData) {
+            BlockEntity blockEntity = blockState.hasBlockEntity() ? world.getBlockEntity(pos) : null;
+            if (blockEntity != null) {
+                try (ProblemReporter.ScopedCollector reporter =
+                         new ProblemReporter.ScopedCollector(blockEntity.problemPath(), LOGGER)
+                ) {
+                    TagValueOutput output = TagValueOutput.createWithContext(reporter, world.registryAccess());
+                    blockEntity.saveCustomOnly(output);
+                    blockEntity.removeComponentsFromTag(output);
+                    BlockItem.setBlockEntityData(itemStack, blockEntity.getType(), output);
+                    itemStack.applyComponents(blockEntity.collectComponents());
+                }
+            }
+        }
+        
+        tryPickItem(player, itemStack);
+    }
+    
+    /**
+     * {@link ServerGamePacketListenerImpl#handlePickItemFromEntity(ServerboundPickItemFromEntityPacket)}
+     */
+    @IPVanillaCopy
+    private static void doProcessPickItemFromEntity(
+        ServerLevel world, ServerPlayer player, ServerboundPickItemFromEntityPacket packet
+    ) {
+        Entity entity = world.getEntityOrPart(packet.id());
+        if (entity == null) {
+            return;
+        }
+        
+        if (findEntityPortalChain(world.dimension(), player, entity) == null) {
+            LOGGER.error("Reject cross-portal pick entity {} {} {}", player, world, entity);
+            return;
+        }
+        
+        ItemStack itemStack = entity.getPickResult();
+        if (itemStack != null && !itemStack.isEmpty()) {
+            tryPickItem(player, itemStack);
+        }
+    }
+    
+    /**
+     * {@link ServerGamePacketListenerImpl#tryPickItem(ItemStack)}
+     * The feature flags come from the player's own level, because the picked item goes into the player's inventory.
+     */
+    @IPVanillaCopy
+    private static void tryPickItem(ServerPlayer player, ItemStack itemStack) {
+        if (!itemStack.isItemEnabled(player.level().enabledFeatures())) {
+            return;
+        }
+        
+        Inventory inventory = player.getInventory();
+        int slotWithExistingItem = inventory.findSlotMatchingItem(itemStack);
+        if (slotWithExistingItem != -1) {
+            if (Inventory.isHotbarSlot(slotWithExistingItem)) {
+                inventory.setSelectedSlot(slotWithExistingItem);
+            }
+            else {
+                inventory.pickSlot(slotWithExistingItem);
+            }
+        }
+        else if (player.hasInfiniteMaterials()) {
+            inventory.addAndPickItem(itemStack);
+        }
+        
+        player.connection.send(new ClientboundSetHeldSlotPacket(inventory.getSelectedSlot()));
+        player.inventoryMenu.broadcastChanges();
     }
     
     public static void init() {

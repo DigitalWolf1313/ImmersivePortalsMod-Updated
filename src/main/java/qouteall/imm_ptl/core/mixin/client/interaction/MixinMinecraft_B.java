@@ -109,20 +109,13 @@ public abstract class MixinMinecraft_B {
     )
     private void wrapPickBlock(Minecraft instance, Operation<Void> original) {
         if (BlockManipulationClient.isPointingToPortal()) {
-            ClientLevel remoteWorld = ClientWorldLoader.getWorld(BlockManipulationClient.remotePointedDim);
-            ClientLevel oldWorld = this.level;
-            HitResult oldTarget = this.hitResult;
-            
-            level = remoteWorld;
-            hitResult = BlockManipulationClient.remoteHitResult;
-            
-            try {
-                original.call(instance);
-            }
-            finally {
-                level = oldWorld;
-                hitResult = oldTarget;
-            }
+            BlockManipulationClient.withSwitchedContext(
+                () -> {
+                    original.call(instance);
+                    return null;
+                },
+                false
+            );
         }
         else {
             original.call(instance);
