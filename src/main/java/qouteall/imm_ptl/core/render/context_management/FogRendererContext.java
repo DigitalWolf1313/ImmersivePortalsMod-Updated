@@ -30,6 +30,12 @@ public class FogRendererContext {
     
     public static StaticFieldsSwappingManager<FogRendererContext> swappingManager;
     
+    /**
+     * True while the fog setup only serves to read the fog color.
+     * Such a setup must not change the smoothed rain fog of any view.
+     */
+    public static boolean colorOnlyQuery = false;
+    
     public static void init() {
         // The fog environments hold no per-dimension state, so there is nothing to copy.
         copyContextFromObject = context -> {
@@ -131,6 +137,17 @@ public class FogRendererContext {
     }
 
     private static Vec3 computeFogColor(Camera camera, ClientLevel world) {
+        boolean oldColorOnlyQuery = colorOnlyQuery;
+        colorOnlyQuery = true;
+        try {
+            return computeFogColorInternal(camera, world);
+        }
+        finally {
+            colorOnlyQuery = oldColorOnlyQuery;
+        }
+    }
+    
+    private static Vec3 computeFogColorInternal(Camera camera, ClientLevel world) {
         Minecraft client = Minecraft.getInstance();
         float partialTick = RenderStates.getPartialTick();
         FogRenderer fogRenderer = ((IEGameRenderer) client.gameRenderer).ip_getFogRenderer();
