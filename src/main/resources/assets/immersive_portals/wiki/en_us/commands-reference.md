@@ -5,7 +5,6 @@ order: 13
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Commands-Reference.html"
 updated: 2026-11-22
-manual: true
 ---
 
 ## Portal Targeted Commands

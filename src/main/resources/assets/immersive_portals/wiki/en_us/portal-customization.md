@@ -5,7 +5,6 @@ order: 5
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Portal-Customization.html"
 updated: 2026-11-22
-manual: true
 ---
 
 ## Portal Wand

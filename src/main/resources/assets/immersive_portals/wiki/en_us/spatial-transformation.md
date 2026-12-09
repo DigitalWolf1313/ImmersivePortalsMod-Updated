@@ -4,7 +4,7 @@ category: "Dimensions"
 order: 10
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Spatial-Transformation.html"
-updated: 2026-11-21
+updated: 2026-12-09
 ---
 
 A portal is a window linking to a transformed space. The spacial transformation can be translation, rotation, scale and mirroring.
@@ -21,14 +21,20 @@ This mod's teleportation is eye-based. If an entity goes through a portal, it wi
 
 After crossing a portal with rotation transformation, the player's camera may be tilted. Then the camera rotation will smoothly turn into a valid state.
 
-This mod has special compatibility with Gravity Changer mod. With Gravity Changer mod, if you enable `teleportChangesGravity` to a portal, then your gravity direction will be automatically changed when crossing the portal. (`teleportChangesGravity` is disabled by default.)(This fork fixes the Gravity Changer support in 1.21.1.)
+This mod has special compatibility with Gravity Changer mod. With Gravity Changer mod, if you enable `teleportChangesGravity` to a portal, then your gravity direction will be automatically changed when crossing the portal. (`teleportChangesGravity` is disabled by default.) (This fork fixes the Gravity Changer support in 1.21.1.)
 
 ### About Gravity Changer Mod
 
 [The original Gravity Changer mod by Gaider10 (Andrew)](https://www.curseforge.com/minecraft/mc-mods/gravitychanger). Gaider10 (Andrew) stopped maintaining it.
 
 In 1.20.1, use [qouteall's fork of Gravity API](https://modrinth.com/mod/gravity-api-fork).
+
 In 1.21.1, use [NightEpiphany's fork of Gravity API](https://modrinth.com/mod/gravity-changer-unofficial-port).
+
+In 26.1, Gravity Changer is not available.
+
+In 26.3, use [NightEpiphany's fork of Gravity API](https://modrinth.com/mod/gravity-changer-unofficial-port)
+
 (note: other fork's should also work)
 
 ## Scale Transformation
