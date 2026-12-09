@@ -12,6 +12,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FogType;
+import net.minecraft.world.attribute.EnvironmentAttributeProbe;
+import org.spongepowered.asm.mixin.Unique;
 import qouteall.imm_ptl.core.portal.Portal;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -96,12 +98,36 @@ public abstract class MixinCamera implements IECamera {
         )
     )
     private void onAlignedWithEntity(DeltaTracker deltaTracker, CallbackInfo ci) {
+        if (!WorldRenderInfo.isRendering()) {
+            ip_alignedPos = this.position;
+        }
         if (WorldRenderInfo.isRendering()) {
             Camera this_ = (Camera) (Object) this;
             WorldRenderInfo.adjustCameraPos(this_);
             // Other camera mods can change the orientation, so the outer orientation is copied.
             ip_copyRotation(RenderStates.originalCamera);
         }
+    }
+    
+    // The position that the entity alignment of the latest update produced for the outer view.
+    // The cross portal view overwrites the camera position afterwards.
+    @Unique
+    private Vec3 ip_alignedPos;
+    
+    // The cross portal view moves the main camera into another dimension's coordinates without changing its level.
+    // The per-tick probe sampling would then read the biome of the wrong place and flash the fog color.
+    @WrapOperation(
+        method = "tick",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/attribute/EnvironmentAttributeProbe;tick(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/phys/Vec3;)V"
+        )
+    )
+    private void ip_tickProbeAtAlignedPos(
+        EnvironmentAttributeProbe probe, Level level, Vec3 pos, Operation<Void> original
+    ) {
+        Vec3 samplePos = ip_alignedPos != null ? ip_alignedPos : pos;
+        original.call(probe, level, samplePos);
     }
     
     // Sample fluid at the portal destination instead of the camera's current position.
