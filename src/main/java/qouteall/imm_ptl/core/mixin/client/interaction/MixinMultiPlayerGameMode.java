@@ -9,6 +9,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromBlockPacket;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromEntityPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
@@ -139,10 +141,54 @@ public abstract class MixinMultiPlayerGameMode implements IEClientPlayerInteract
         return ip_redirectPacket(packet);
     }
     
+    // redirects pick block through a portal to the correct dimension
+    @ModifyArg(
+        method = "handlePickItemFromBlock",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"
+        )
+    )
+    private Packet<?> redirectSendInPickItemFromBlock(Packet<?> packet) {
+        return ip_redirectPacket(packet);
+    }
+    
+    // redirects pick entity through a portal to the correct dimension
+    @ModifyArg(
+        method = "handlePickItemFromEntity",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"
+        )
+    )
+    private Packet<?> redirectSendInPickItemFromEntity(Packet<?> packet) {
+        return ip_redirectPacket(packet);
+    }
+    
     private static Packet<?> ip_redirectPacket(Packet<?> packet) {
         if (ClientWorldLoader.getIsWorldSwitched()) {
             ResourceKey<Level> dimension = Minecraft.getInstance().level.dimension();
-            if (packet instanceof ServerboundPlayerActionPacket playerActionPacket) {
+            if (packet instanceof ServerboundPickItemFromBlockPacket pickBlockPacket) {
+                FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+                ServerboundPickItemFromBlockPacket.STREAM_CODEC.encode(buf, pickBlockPacket);
+                
+                return McRemoteProcedureCall.createPacketToSendToServer(
+                    "qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer.RemoteCallables.processPickItemFromBlockPacket",
+                    dimension,
+                    IPMcHelper.bufToBytes(buf)
+                );
+            }
+            else if (packet instanceof ServerboundPickItemFromEntityPacket pickEntityPacket) {
+                FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+                ServerboundPickItemFromEntityPacket.STREAM_CODEC.encode(buf, pickEntityPacket);
+                
+                return McRemoteProcedureCall.createPacketToSendToServer(
+                    "qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer.RemoteCallables.processPickItemFromEntityPacket",
+                    dimension,
+                    IPMcHelper.bufToBytes(buf)
+                );
+            }
+            else if (packet instanceof ServerboundPlayerActionPacket playerActionPacket) {
                 if (BlockManipulationServer.isAttackingAction(playerActionPacket.getAction())) {
                     FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
                     ServerboundPlayerActionPacket.STREAM_CODEC.encode(buf, playerActionPacket);
