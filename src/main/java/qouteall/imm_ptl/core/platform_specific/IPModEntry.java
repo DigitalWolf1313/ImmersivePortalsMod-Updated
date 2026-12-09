@@ -29,9 +29,13 @@ public class IPModEntry implements ModInitializer {
             Helper.log("Dimensional Threading is not present");
         }
         
-        // GravityChanger is not available for 26.1.
-        Helper.log("Gravity API is not present");
-        
+        if (FabricLoader.getInstance().isModLoaded("gravity_changer")) {
+            Helper.log("Gravity Changer is present");
+            GravityChangerInterface.invoker = new GravityChangerInterface.OnGravityChangerPresent();
+        }
+        else {
+            Helper.log("Gravity Changer is not present");
+        }
     }
     
 }

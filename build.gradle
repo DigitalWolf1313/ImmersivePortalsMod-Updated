@@ -97,7 +97,7 @@ dependencies {
 
     compileOnly "${project.iris_path}"
 
-    compileOnly("com.github.qouteall:GravityChanger:${gravity_changer_version}") {
+    compileOnly("maven.modrinth:gravity-changer-unofficial-port:${gravity_changer_version}") {
         exclude(group: "net.fabricmc.fabric-api")
         transitive(false)
     }
@@ -131,7 +131,7 @@ dependencies {
     }
 
     if (project.enable_gravity_changer.equals('true')) {
-        localRuntime("com.github.qouteall:GravityChanger:${gravity_changer_version}") {
+        localRuntime("maven.modrinth:gravity-changer-unofficial-port:${gravity_changer_version}") {
             exclude(group: "net.fabricmc.fabric-api")
         }
     }
