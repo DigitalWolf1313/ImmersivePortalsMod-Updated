@@ -5,7 +5,6 @@ order: 12
 description: "Every option of the config screen and the config file."
 source: "https://qouteall.fun/immptl/wiki/Config-Options.html"
 updated: 2026-11-22
-manual: true
 ---
 
 ## How to Access the Config

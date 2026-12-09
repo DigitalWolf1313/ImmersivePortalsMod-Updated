@@ -5,7 +5,6 @@ order: 6
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Portal-Attributes.html"
 updated: 2026-11-22
-manual: true
 ---
 
 These are the attributes that a portal has.

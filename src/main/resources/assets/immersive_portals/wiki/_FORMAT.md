@@ -7,8 +7,7 @@ Otherwise the image is downloaded from the image repository and cached on disk.
 `wiki/_index.json` lists categories and page order.
 
 Front matter is a `---` block of `key: value` lines. String values are JSON-quoted.
-Keys: title, category, order, description, source, updated, outdated, manual.
-A page with `manual: true` is skipped by the converter so hand edits are kept.
+Keys: title, category, order, description, source, updated, outdated.
 
 Supported syntax: headings, paragraphs, `-` and `1.` lists with nesting, `**bold**`, `*italic*`,
 `~~strike~~`, `inline code`, fenced code blocks with an optional language, `>` quotes,
