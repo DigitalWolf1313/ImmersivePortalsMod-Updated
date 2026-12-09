@@ -4,8 +4,7 @@ category: "Reference"
 order: 14
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Miscellaneous.html"
-updated: 2026-11-21
-manual: true
+updated: 2026-11-27
 ---
 
 ### Text Translation
