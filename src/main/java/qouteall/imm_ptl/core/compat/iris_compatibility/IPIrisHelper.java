@@ -61,9 +61,6 @@ public class IPIrisHelper {
         IPGlHelper.unbindWrite();
     }
     
-    private static int lastLoggedFromFormat = -1;
-    private static int lastLoggedToFormat = -1;
-    
     /**
      * Copies the depth of one target into another whose depth format may differ.
      * A blit needs identical formats, so a mismatch is copied with a draw instead.
@@ -77,17 +74,6 @@ public class IPIrisHelper {
         int fromFormat = StencilTargetHelper.getInternalFormat(IPGlHelper.getDepthTextureId(from));
         int toFormat = StencilTargetHelper.getInternalFormat(IPGlHelper.getDepthTextureId(to));
         boolean sameFormat = fromFormat == toFormat;
-        
-        // Temporary debug log. It prints only when the format pair changes.
-        if (fromFormat != lastLoggedFromFormat || toFormat != lastLoggedToFormat) {
-            lastLoggedFromFormat = fromFormat;
-            lastLoggedToFormat = toFormat;
-            Helper.LOGGER.info(
-                "[IP-Iris] Depth copy from 0x{} to 0x{} uses {}",
-                Integer.toHexString(fromFormat), Integer.toHexString(toFormat),
-                sameFormat ? "blit" : "draw"
-            );
-        }
         
         if (sameFormat) {
             copyDepthStencil(from, to, true, false);

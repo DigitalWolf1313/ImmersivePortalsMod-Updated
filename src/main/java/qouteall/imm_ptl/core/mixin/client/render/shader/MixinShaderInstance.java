@@ -10,9 +10,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import com.mojang.logging.LogUtils;
 import org.lwjgl.opengl.GL31;
-import org.slf4j.Logger;
 import qouteall.imm_ptl.core.ducks.IEShader;
 import qouteall.imm_ptl.core.render.FrontClipping;
 
@@ -30,9 +28,6 @@ public abstract class MixinShaderInstance implements IEShader {
     
     @Shadow
     public abstract Uniform getUniform(int index);
-    
-    @Unique
-    private static final Logger ip_LOGGER = LogUtils.getLogger();
     
     /**
      * The binding that programs outside the pipeline layouts get for the clipping block.
@@ -91,9 +86,6 @@ public abstract class MixinShaderInstance implements IEShader {
         
         GL31.glUniformBlockBinding(programId, blockIndex, FOREIGN_CLIPPING_UBO_BINDING);
         ip_clippingUboBinding = FOREIGN_CLIPPING_UBO_BINDING;
-        
-        // TEMP debug logging.
-        ip_LOGGER.info("Bound the clipping block of program {} ({}) to binding {}", programId, this, FOREIGN_CLIPPING_UBO_BINDING);
     }
     
     @Override
