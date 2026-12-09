@@ -10,7 +10,6 @@ import net.irisshaders.iris.targets.DepthTexture;
 import net.irisshaders.iris.targets.RenderTarget;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL43C;
 import qouteall.imm_ptl.core.render.IPGlHelper;
 import qouteall.q_misc_util.Helper;
 
@@ -74,17 +73,8 @@ public class ShadowMapSwapper {
             return texture;
         }
         
-        private void copyTexture(int sourceTexture, int destinationTexture) {
-            GL43C.glCopyImageSubData(
-                sourceTexture,
-                GL43C.GL_TEXTURE_2D,
-                0, 0, 0, 0,
-                destinationTexture,
-                GL43C.GL_TEXTURE_2D,
-                0, 0, 0, 0,
-                resolution, resolution,
-                1
-            );
+        private void copyTexture(int sourceTexture, int destinationTexture, boolean depth) {
+            IPIrisHelper.copyTexture2D(sourceTexture, destinationTexture, resolution, resolution, depth);
         }
         
         void copyFromIrisShadowRenderTargets() {
@@ -94,10 +84,10 @@ public class ShadowMapSwapper {
             
             ShadowRenderTargets shadowRenderTargets = shadowMapSwapper.shadowRenderTargets;
             
-            copyTexture(IPGlHelper.glId(shadowRenderTargets.getDepthTexture()), depthTexture.getTextureId());
+            copyTexture(IPGlHelper.glId(shadowRenderTargets.getDepthTexture()), depthTexture.getTextureId(), true);
             copyTexture(
                 IPGlHelper.glId(shadowRenderTargets.getDepthTextureNoTranslucents()),
-                noTranslucents.getTextureId()
+                noTranslucents.getTextureId(), true
             );
             
             // Iris creates the shadowcolor buffers lazily, so some of them may not exist.
@@ -113,7 +103,7 @@ public class ShadowMapSwapper {
                     colorTextures[i] = createColorTexture(target.getInternalFormat());
                 }
                 
-                copyTexture(shadowRenderTargets.getColorTextureId(i), colorTextures[i]);
+                copyTexture(shadowRenderTargets.getColorTextureId(i), colorTextures[i], false);
             }
         }
         
@@ -124,15 +114,15 @@ public class ShadowMapSwapper {
             
             ShadowRenderTargets shadowRenderTargets = shadowMapSwapper.shadowRenderTargets;
             
-            copyTexture(depthTexture.getTextureId(), IPGlHelper.glId(shadowRenderTargets.getDepthTexture()));
+            copyTexture(depthTexture.getTextureId(), IPGlHelper.glId(shadowRenderTargets.getDepthTexture()), true);
             copyTexture(
                 noTranslucents.getTextureId(),
-                IPGlHelper.glId(shadowRenderTargets.getDepthTextureNoTranslucents())
+                IPGlHelper.glId(shadowRenderTargets.getDepthTextureNoTranslucents()), true
             );
             
             for (int i = 0; i < colorTextures.length; i++) {
                 if (colorBackedUp[i]) {
-                    copyTexture(colorTextures[i], shadowRenderTargets.getColorTextureId(i));
+                    copyTexture(colorTextures[i], shadowRenderTargets.getColorTextureId(i), false);
                 }
             }
         }
