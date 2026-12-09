@@ -91,7 +91,7 @@ public class IPortalInitialScreen extends Screen {
     private void updateUiStatus(int newPageIndex) {
         this.currentPageIndex = newPageIndex;
         
-        prevButton.visible = newPageIndex > 0;
+        prevButton.setVisible(newPageIndex > 0);
         
         pageNumberWidget.setMessage(
             Component.literal("%d / %d".formatted(newPageIndex + 1, PAGE_NUM))

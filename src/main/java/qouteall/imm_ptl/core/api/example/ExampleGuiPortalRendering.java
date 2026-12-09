@@ -146,8 +146,11 @@ public class ExampleGuiPortalRendering {
         }
         
         @Override
-        public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
-            super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
+        float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            super.extractRenderState(guiGraphics);
             
             double t1 = CHelper.getSmoothCycles(503);
             double t2 = CHelper.getSmoothCycles(197);

@@ -180,7 +180,7 @@ public class IrisCompatibilityPortalRenderer extends PortalRenderer {
         CHelper.disableDepthClamp();
         
         if (!IPBackend.isVulkan()) {
-            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+            IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
         }
         
         IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), true);

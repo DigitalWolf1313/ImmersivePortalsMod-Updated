@@ -242,7 +242,7 @@ public class WireRenderingHelper {
         
         Matrix4f matrix = matrixStack.last().pose();
         
-        int vertexNum = Mth.clamp((int) Math.round(circleRadius * 40), 40, 400);
+        int vertexNum = Math.clamp((int) Math.round(circleRadius * 40), 40, 400);
         
         for (int i = 0; i < vertexNum; i++) {
             double angle = i * 2 * Math.PI / vertexNum;
@@ -543,7 +543,7 @@ public class WireRenderingHelper {
         int meridianCount = 30;
         int parallelCount = 15;
         
-        int vertexNum = Mth.clamp((int) Math.round(sphere.radius() * 40), 20, 400);
+        int vertexNum = Math.clamp((int) Math.round(sphere.radius() * 40), 20, 400);
         
         int transparentColor = color & 0x00ffffff;
         

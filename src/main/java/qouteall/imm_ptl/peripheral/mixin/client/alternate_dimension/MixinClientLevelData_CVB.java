@@ -1,28 +1,24 @@
 package qouteall.imm_ptl.peripheral.mixin.client.alternate_dimension;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SkyRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.peripheral.alternate_dimension.AlternateDimensions;
 
-@Mixin(ClientLevel.ClientLevelData.class)
+@Mixin(SkyRenderer.class)
 public class MixinClientLevelData_CVB {
+    // Alternate dimensions never darken the sky below the minimum build height.
     @Inject(
-        method = "Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;getHorizonHeight(Lnet/minecraft/world/level/LevelHeightAccessor;)D",
+        method = "isBelowMinY",
         at = @At("HEAD"),
         cancellable = true
     )
-    private void onGetSkyDarknessHeight(CallbackInfoReturnable<Double> cir) {
-        ClientLevel world = Minecraft.getInstance().level;
-        assert world != null;
-        boolean isAlternateDimension =
-            AlternateDimensions.isAlternateDimension(world);
-    
-        if (isAlternateDimension) {
-            cir.setReturnValue(-10000.0);
+    private void onIsBelowMinY(float deltaPartialTick, ClientLevel level, CallbackInfoReturnable<Boolean> cir) {
+        if (AlternateDimensions.isAlternateDimension(level)) {
+            cir.setReturnValue(false);
         }
     }
 }

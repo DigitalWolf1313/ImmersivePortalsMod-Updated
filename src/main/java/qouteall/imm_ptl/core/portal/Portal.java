@@ -1185,8 +1185,8 @@ public class Portal extends Entity implements
     
     public Vec3 getPointInPlaneLocalClamped(double xInPlane, double yInPlane) {
         return getPointInPlaneLocal(
-            Mth.clamp(xInPlane, -width / 2, width / 2),
-            Mth.clamp(yInPlane, -height / 2, height / 2)
+            Math.clamp(xInPlane, -width / 2, width / 2),
+            Math.clamp(yInPlane, -height / 2, height / 2)
         );
     }
     
@@ -1352,8 +1352,8 @@ public class Portal extends Entity implements
         double yInPlane = offset.dot(axisH);
         double xInPlane = offset.dot(axisW);
         
-        xInPlane = Mth.clamp(xInPlane, -width / 2, width / 2);
-        yInPlane = Mth.clamp(yInPlane, -height / 2, height / 2);
+        xInPlane = Math.clamp(xInPlane, -width / 2, width / 2);
+        yInPlane = Math.clamp(yInPlane, -height / 2, height / 2);
         
         return originPos.add(
             axisW.scale(xInPlane)

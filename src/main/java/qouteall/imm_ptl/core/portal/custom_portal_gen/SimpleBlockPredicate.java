@@ -92,7 +92,7 @@ public class SimpleBlockPredicate implements Predicate<BlockState> {
             }
             String str = stringValue.result().get();
             
-            Optional<HolderGetter<Block>> optionalGetter = registryOps.getter(Registries.BLOCK);
+            Optional<? extends HolderGetter<Block>> optionalGetter = registryOps.getter(Registries.BLOCK);
             if (optionalGetter.isEmpty()) {
                 return DataResult.error(() -> "Missing block registry");
             }

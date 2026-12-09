@@ -377,9 +377,9 @@ public final class BoxPortalShape implements PortalShape {
         InnerSectionRange r = getInnerSectionRange(portal);
         SectionPos cameraPosSection = SectionPos.of(innerCameraPos);
         
-        int secX = Mth.clamp(cameraPosSection.x(), r.l().x(), r.hInclusive().x());
-        int secY = Mth.clamp(cameraPosSection.y(), r.l().y(), r.hInclusive().y());
-        int secZ = Mth.clamp(cameraPosSection.z(), r.l().z(), r.hInclusive().z());
+        int secX = Math.clamp(cameraPosSection.x(), r.l().x(), r.hInclusive().x());
+        int secY = Math.clamp(cameraPosSection.y(), r.l().y(), r.hInclusive().y());
+        int secZ = Math.clamp(cameraPosSection.z(), r.l().z(), r.hInclusive().z());
         
         return SectionPos.of(secX, secY, secZ);
     }

@@ -165,15 +165,15 @@ public class PortalFogOverlay {
             fogBuffer.close();
             destFogBuffer.close();
             if (!vulkan) {
-                GlStateManager._depthFunc(depthFunc);
-                GlStateManager._depthMask(depthMask);
-                if (depthTest) GlStateManager._enableDepthTest();
-                else GlStateManager._disableDepthTest();
-                if (cull) GlStateManager._enableCull();
-                else GlStateManager._disableCull();
-                GlStateManager._blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
-                if (blend) GlStateManager._enableBlend(0);
-                else GlStateManager._disableBlend(0);
+                IPGlHelper.gsm()._depthFunc(depthFunc);
+                IPGlHelper.gsm()._depthMask(depthMask);
+                if (depthTest) IPGlHelper.gsm()._enableDepthTest();
+                else IPGlHelper.gsm()._disableDepthTest();
+                if (cull) IPGlHelper.gsm()._enableCull();
+                else IPGlHelper.gsm()._disableCull();
+                IPGlHelper.gsm()._blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+                if (blend) IPGlHelper.gsm()._enableBlend(0);
+                else IPGlHelper.gsm()._disableBlend(0);
             }
             FrontClipping.disableClipping();
         }

@@ -1,8 +1,10 @@
 package qouteall.imm_ptl.core.compat.iris_compatibility;
 
+import qouteall.imm_ptl.core.render.IPGlHelper;
+
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.renderpearl.api.device.GpuDevice;
@@ -14,7 +16,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import qouteall.imm_ptl.core.render.IPTesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.irisshaders.iris.pipeline.IrisPipelines;
 import net.irisshaders.iris.pipeline.programs.ShaderKey;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
@@ -22,7 +24,7 @@ import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.uniforms.CameraUniforms;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -54,7 +56,7 @@ public class IrisPortalShadowCaster {
     private static boolean loggedVulkanPath = false;
     
     // The pack's shadow program samples a texture, so a white one is bound to keep every fragment opaque.
-    private static DynamicTexture whiteTexture;
+    private static TextureResources whiteTexture;
     private static RenderPipeline shadowPipeline;
     
     public static void render() {
@@ -141,7 +143,7 @@ public class IrisPortalShadowCaster {
             }
             
             // The texture upload is a command, so it must happen before the render pass opens.
-            DynamicTexture white = getWhiteTexture();
+            TextureResources white = getWhiteTexture();
             
             // Keep portal surfaces that cross the orthographic near or far plane.
             CHelper.enableDepthClamp();
@@ -152,12 +154,12 @@ public class IrisPortalShadowCaster {
                 mesh, drawColor, drawDepth,
                 new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(shadowProjection),
                 pass -> pass.setUniform(
-                    "Sampler0", white.getTextureView(), white.getSampler()
+                    "Sampler0", white.textureView(), white.sampler()
                 ),
                 false, false,
                 () -> {
                     if (!vulkan) {
-                        GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, previousFramebuffer);
+                        IPGlHelper.gsm()._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, previousFramebuffer);
                     }
                 }
             );
@@ -178,7 +180,7 @@ public class IrisPortalShadowCaster {
         
         // Iris expects culling to remain disabled for the rest of the shadow pass.
         if (!vulkan) {
-            GlStateManager._disableCull();
+            IPGlHelper.gsm()._disableCull();
         }
     }
     
@@ -192,11 +194,11 @@ public class IrisPortalShadowCaster {
         return shadowPipeline;
     }
     
-    private static DynamicTexture getWhiteTexture() {
+    private static TextureResources getWhiteTexture() {
         if (whiteTexture == null) {
             NativeImage image = new NativeImage(1, 1, false);
             image.setPixel(0, 0, -1);
-            whiteTexture = new DynamicTexture(() -> "ip_iris_shadow_white", image);
+            whiteTexture = TextureResources.from2dImage(() -> "ip_iris_shadow_white", image);
         }
         return whiteTexture;
     }

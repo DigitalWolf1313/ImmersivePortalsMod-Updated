@@ -48,9 +48,9 @@ public class RendererUsingStencil extends PortalRenderer {
                     MyRenderHelper.renderScreenTriangle(FogRendererContext.getCurrentFogColor.get());
                 }
                 else {
-                    GlStateManager._depthMask(false);
+                    IPGlHelper.gsm()._depthMask(false);
                     MyRenderHelper.renderScreenTriangle(FogRendererContext.getCurrentFogColor.get());
-                    GlStateManager._depthMask(true);
+                    IPGlHelper.gsm()._depthMask(true);
                 }
             }
         }
@@ -68,8 +68,8 @@ public class RendererUsingStencil extends PortalRenderer {
         // because GlStateManager will cache its state.
         // Do not make its cache not synchronized
         if (!IPBackend.isVulkan()) {
-            GlStateManager._enableDepthTest();
-            GlStateManager._depthMask(true);
+            IPGlHelper.gsm()._enableDepthTest();
+            IPGlHelper.gsm()._depthMask(true);
         }
         
         Profiler.get().popPush("render_portal_total");
@@ -115,7 +115,7 @@ public class RendererUsingStencil extends PortalRenderer {
         GL11.glClearStencil(0);
         GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
         
-        GlStateManager._enableDepthTest();
+        IPGlHelper.gsm()._enableDepthTest();
         GL11.glEnable(GL_STENCIL_TEST);
         
     }
@@ -135,7 +135,7 @@ public class RendererUsingStencil extends PortalRenderer {
         GL11.glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
         
         GL11.glDisable(GL_STENCIL_TEST);
-        GlStateManager._enableDepthTest();
+        IPGlHelper.gsm()._enableDepthTest();
     }
     
     protected void doRenderPortal(
@@ -248,13 +248,13 @@ public class RendererUsingStencil extends PortalRenderer {
             return;
         }
         
-        GlStateManager._enableDepthTest();
-        GlStateManager._depthMask(true);
+        IPGlHelper.gsm()._enableDepthTest();
+        IPGlHelper.gsm()._depthMask(true);
         
         setStencilStateForWorldRendering();
         
         //do not manipulate color buffer
-        GlStateManager._colorMask(ColorTargetState.WRITE_NONE);
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_NONE);
         
         //save the state
         int originalDepthFunc = GL11.glGetInteger(GL_DEPTH_FUNC);
@@ -268,7 +268,7 @@ public class RendererUsingStencil extends PortalRenderer {
         MyRenderHelper.renderScreenTriangle(false, true, false);
         
         //retrieve the state
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
         GL11.glDepthFunc(originalDepthFunc);
         GL11.glDepthRange(0, 1);
     }
@@ -317,7 +317,7 @@ public class RendererUsingStencil extends PortalRenderer {
             return;
         }
         
-        GlStateManager._depthMask(true);
+        IPGlHelper.gsm()._depthMask(true);
         
         //NOTE GL_GREATER means ref > stencil
         //GL_LESS means ref < stencil
@@ -329,20 +329,20 @@ public class RendererUsingStencil extends PortalRenderer {
         GL11.glStencilOp(GL_KEEP, GL_REPLACE, GL_REPLACE);
         
         //do not manipulate the depth buffer
-        GlStateManager._depthMask(false);
+        IPGlHelper.gsm()._depthMask(false);
         
         //do not manipulate the color buffer
-        GlStateManager._colorMask(ColorTargetState.WRITE_NONE);
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_NONE);
         
-        GlStateManager._disableDepthTest();
+        IPGlHelper.gsm()._disableDepthTest();
         
         MyRenderHelper.renderScreenTriangle(false, false, false);
         
-        GlStateManager._depthMask(true);
+        IPGlHelper.gsm()._depthMask(true);
         
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
         
-        GlStateManager._enableDepthTest();
+        IPGlHelper.gsm()._enableDepthTest();
     }
     
     private void setStencilStateForWorldRendering() {

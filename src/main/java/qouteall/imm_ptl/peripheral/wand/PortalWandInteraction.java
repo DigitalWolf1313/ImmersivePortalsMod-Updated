@@ -1303,7 +1303,7 @@ public class PortalWandInteraction {
                 return null;
             }
             
-            long durationTicks = Mth.clamp(keyframe.getIntOr("durationTicks", 0), 0, MAX_KEYFRAME_TICKS);
+            long durationTicks = Math.clamp(keyframe.getIntOr("durationTicks", 0), 0, MAX_KEYFRAME_TICKS);
             TimingFunction easing = parseTimingFunction(keyframe.getStringOr("easing", ""));
             
             phases.add(new NormalAnimation.Phase(

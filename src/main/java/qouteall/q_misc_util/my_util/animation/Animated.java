@@ -110,7 +110,7 @@ public class Animated<T> {
             return endValue;
         }
         
-        double progress = Mth.clamp(
+        double progress = Math.clamp(
             (timeSupplier.getTime() - startTime) / (double) duration, 0, 1
         );
         

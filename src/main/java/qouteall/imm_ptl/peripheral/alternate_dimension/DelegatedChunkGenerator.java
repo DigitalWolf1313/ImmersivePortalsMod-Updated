@@ -3,6 +3,7 @@ package qouteall.imm_ptl.peripheral.alternate_dimension;
 import net.minecraft.resources.Identifier;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -15,7 +16,7 @@ import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
@@ -41,6 +42,8 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import java.util.concurrent.CompletableFuture;
 
 @IPVanillaCopy
@@ -63,10 +66,10 @@ public abstract class DelegatedChunkGenerator extends ChunkGenerator {
     @Override
     public CompletableFuture<ChunkAccess> buildTerrain(
         ChunkAccess chunk, Blender blender, RandomState randomState, StructureManager structureManager,
-        BiomeManager biomeManager, @Nullable WorldGenRegion carverBiomeRegion, Set<Holder<Biome>> possibleBiomes
+        @Nullable WorldGenRegion carverBiomeRegion, Set<Holder<Biome>> possibleBiomes
     ) {
         return delegate.buildTerrain(
-            chunk, blender, randomState, structureManager, biomeManager, carverBiomeRegion, possibleBiomes
+            chunk, blender, randomState, structureManager, carverBiomeRegion, possibleBiomes
         );
     }
     
@@ -92,18 +95,13 @@ public abstract class DelegatedChunkGenerator extends ChunkGenerator {
     }
     
     @Override
-    public int getBaseHeight(int i, int j, Heightmap.Types types, LevelHeightAccessor levelHeightAccessor, RandomState randomState) {
-        return delegate.getBaseHeight(i, j, types, levelHeightAccessor, randomState);
-    }
-    
-    @Override
     public NoiseColumn getBaseColumn(int i, int j, LevelHeightAccessor levelHeightAccessor, RandomState randomState) {
         return delegate.getBaseColumn(i, j, levelHeightAccessor, randomState);
     }
     
     @Override
-    public void addDebugScreenInfo(List<String> list, RandomState randomState, BlockPos blockPos, SamplerContext samplerContext) {
-        delegate.addDebugScreenInfo(list, randomState, blockPos, samplerContext);
+    public void addDebugScreenInfo(BiConsumer<String, String> addFact, RandomState randomState, BlockPos blockPos, SamplerContext samplerContext) {
+        delegate.addDebugScreenInfo(addFact, randomState, blockPos, samplerContext);
     }
     
     @Override
@@ -112,13 +110,13 @@ public abstract class DelegatedChunkGenerator extends ChunkGenerator {
     }
     
     @Override
-    public CompletableFuture<ChunkAccess> createBiomes(RandomState randomState, Blender blender, StructureManager structureManager, ChunkAccess chunkAccess) {
-        return super.createBiomes(randomState, blender, structureManager, chunkAccess);
+    public CompletableFuture<ChunkAccess> createBiomes(NoiseBiomeResolver noiseBiomeResolver, RandomState randomState, ChunkAccess chunkAccess) {
+        return super.createBiomes(noiseBiomeResolver, randomState, chunkAccess);
     }
     
     @Override
-    public void createStructures(RegistryAccess registryAccess, ChunkGeneratorStructureState chunkGeneratorStructureState, StructureManager structureManager, ChunkAccess chunkAccess, StructureTemplateManager structureTemplateManager, ResourceKey<Level> dimension) {
-        super.createStructures(registryAccess, chunkGeneratorStructureState, structureManager, chunkAccess, structureTemplateManager, dimension);
+    public CompletableFuture<ChunkAccess> createStructures(HolderGetter.Provider registryAccess, ChunkGeneratorStructureState chunkGeneratorStructureState, StructureManager structureManager, ChunkAccess chunkAccess, StructureTemplateManager structureTemplateManager, ResourceKey<Level> dimension) {
+        return super.createStructures(registryAccess, chunkGeneratorStructureState, structureManager, chunkAccess, structureTemplateManager, dimension);
     }
     
     @Override

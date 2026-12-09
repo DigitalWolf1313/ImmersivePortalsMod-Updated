@@ -245,7 +245,7 @@ public class McHelper {
     public static int getPlayerLoadDistance(ServerPlayer player) {
         assert player.level().getServer() != null;
         int loadDistanceOnServer = getLoadDistanceOnServer(player.level().getServer());
-        return Mth.clamp(player.requestedViewDistance(), 2, loadDistanceOnServer);
+        return Math.clamp(player.requestedViewDistance(), 2, loadDistanceOnServer);
     }
     
     public static void setPosAndLastTickPos(

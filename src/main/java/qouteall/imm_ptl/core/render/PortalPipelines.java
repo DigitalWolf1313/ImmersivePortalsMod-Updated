@@ -1,7 +1,6 @@
 package qouteall.imm_ptl.core.render;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
@@ -9,12 +8,13 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,7 +47,7 @@ public class PortalPipelines {
      */
     private static ColorTargetState colorState(@Nullable BlendFunction blend, boolean writeRgb, boolean writeAlpha) {
         int mask = (writeRgb ? ColorTargetState.WRITE_COLOR : 0) | (writeAlpha ? ColorTargetState.WRITE_ALPHA : 0);
-        return new ColorTargetState(Optional.ofNullable(blend), GpuFormat.RGBA8_UNORM, mask);
+        return new ColorTargetState(Optional.ofNullable(blend), mask);
     }
     
     private static RenderPipeline.Builder withMatrices(RenderPipeline.Builder builder) {
@@ -231,7 +231,9 @@ public class PortalPipelines {
      */
     public static RenderPipeline portalOverlay() {
         if (portalOverlayPipeline == null) {
-            RenderPipeline base = RenderPipelines.ENTITY_TRANSLUCENT_CULL;
+            RenderPipeline base = RenderPipelines.entity(
+                new RenderPipelines.EntityParameters(EntityRenderPipelineVariant.TRANSLUCENT_CULL, null)
+            );
             RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(id("pipeline/portal_overlay"))
                 .withVertexShader(base.getShaders().get(ShaderType.VERTEX))

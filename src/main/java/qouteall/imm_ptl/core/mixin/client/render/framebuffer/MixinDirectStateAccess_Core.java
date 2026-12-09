@@ -14,8 +14,8 @@ public class MixinDirectStateAccess_Core {
     // so the stencil attachment must be detached when the depth texture has no stencil.
     @Inject(method = "bindFrameBufferTextures", at = @At("TAIL"))
     private void ip_attachStencil(
-        int frameBuffer, int[] colorTextures, int[] colorMipLevels, int depthTexture, int level, int target,
-        CallbackInfo ci
+        int frameBuffer, int[] colorTextures, int[] colorMipLevels, int depthTexture, int level,
+        int stencilTexture, int stencilLevel, int target, CallbackInfo ci
     ) {
         if (StencilTargetHelper.isDepthStencilTexture(depthTexture)) {
             ARBDirectStateAccess.glNamedFramebufferTexture(

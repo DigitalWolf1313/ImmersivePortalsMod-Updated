@@ -5,6 +5,9 @@ import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderMatrices;
 import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.gui.components.debug.DebugFact;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 import net.caffeinemc.mods.sodium.client.render.chunk.UniformBufferManager;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
@@ -104,7 +107,7 @@ public class MixinSodiumWorldRenderer {
     @Inject(method = "drawChunkLayer", at = @At("HEAD"))
     private void ip_prepareTranslucentBatchesAgain(
         RenderPass pass, ChunkSectionLayerGroup group, ChunkRenderMatrices matrices,
-        double x, double y, double z, GpuSampler terrainSampler, @Nullable OitStage stage,
+        double x, double y, double z, @Nullable OitStage stage, boolean useWaterMask,
         CallbackInfo ci
     ) {
         if (group == ChunkSectionLayerGroup.TRANSLUCENT && RenderStates.portalsRenderedThisFrame > 0) {
@@ -152,10 +155,8 @@ public class MixinSodiumWorldRenderer {
         }
     }
     
-    @Inject(method = "getChunksDebugString", at = @At("RETURN"), cancellable = true)
-    private void addPortalSectionCount(CallbackInfoReturnable<String> cir) {
-        cir.setReturnValue(
-            cir.getReturnValue() + " Portal Sections: " + RenderStates.lastPortalSectionsRendered
-        );
+    @Inject(method = "getChunksDebugString", at = @At("RETURN"))
+    private void addPortalSectionCount(BiConsumer<String, Consumer<DebugFact>> addFact, CallbackInfo ci) {
+        addFact.accept("Portal Sections", fact -> fact.value(RenderStates.lastPortalSectionsRendered));
     }
 }

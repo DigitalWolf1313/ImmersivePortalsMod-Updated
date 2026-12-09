@@ -8,8 +8,9 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -39,7 +40,7 @@ public class PortalDraw {
      */
     public static void afterSetup() {
         if (depthAlways) {
-            GlStateManager._depthFunc(GL11.GL_ALWAYS);
+            IPGlHelper.gsm()._depthFunc(GL11.GL_ALWAYS);
         }
     }
     
@@ -115,9 +116,11 @@ public class PortalDraw {
             }
             
             try (RenderPass pass = device.createCommandEncoder().createRenderPass(
-                () -> "Immersive Portals " + label, color, Optional.empty(), depth, OptionalDouble.empty()
+                () -> "Immersive Portals " + label,
+                depth != null ? RenderPassLayouts.COLOR_DEPTH : RenderPassLayouts.COLOR_ONLY,
+                color, Optional.empty(), depth, OptionalDouble.empty()
             )) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transform);
                 if (projection != null) {
@@ -140,7 +143,7 @@ public class PortalDraw {
                 ownedIndexBuffer.close();
             }
             if (depthAlways && !IPBackend.isVulkan()) {
-                GlStateManager._depthFunc(GL11.GL_GEQUAL);
+                IPGlHelper.gsm()._depthFunc(GL11.GL_GEQUAL);
             }
             suppressUnbind = false;
             PortalDraw.depthAlways = false;

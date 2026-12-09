@@ -1,9 +1,9 @@
 package qouteall.imm_ptl.core.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.DoubleArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -82,15 +82,14 @@ public class ClientDebugCommand {
     ) {
         LiteralArgumentBuilder<FabricClientCommandSource> builder = ClientCommands
             .literal("imm_ptl_client_debug")
-            .requires(commandSource -> true)
             .then(ClientCommands
                 .literal("set_max_portal_layer")
                 .then(ClientCommands
                     .argument(
-                        "argMaxPortalLayer", IntegerArgumentType.integer()
+                        "argMaxPortalLayer", IntegerArgument.integer()
                     )
                     .executes(context -> setMaxPortalLayer(
-                        IntegerArgumentType.getInteger(context, "argMaxPortalLayer")
+                        IntegerArgument.getInteger(context, "argMaxPortalLayer")
                     ))
                 )
             );
@@ -105,11 +104,11 @@ public class ClientDebugCommand {
             .literal("is_client_chunk_loaded")
             .then(ClientCommands
                 .argument(
-                    "chunkX", IntegerArgumentType.integer()
+                    "chunkX", IntegerArgument.integer()
                 )
                 .then(ClientCommands
                     .argument(
-                        "chunkZ", IntegerArgumentType.integer()
+                        "chunkZ", IntegerArgument.integer()
                     )
                     .executes(
                         ClientDebugCommand::isClientChunkLoaded
@@ -424,9 +423,9 @@ public class ClientDebugCommand {
         builder.then(ClientCommands
             .literal("disable_warning_for")
             .then(ClientCommands
-                .argument("warningKey", StringArgumentType.string())
+                .argument("warningKey", StringArgument.string())
                 .executes(context -> {
-                    disableWarningFor(StringArgumentType.getString(context, "warningKey"));
+                    disableWarningFor(StringArgument.getString(context, "warningKey"));
                     context.getSource().sendFeedback(Component.translatable("imm_ptl.warning_disabled"));
                     return 0;
                 })
@@ -473,15 +472,15 @@ public class ClientDebugCommand {
         if (O_O.isDevEnv()) {
             builder.then(ClientCommands
                 .literal("tp_on_client_side")
-                .then(ClientCommands.argument("dim_id", StringArgumentType.string())
-                    .then(ClientCommands.argument("x", DoubleArgumentType.doubleArg())
-                        .then(ClientCommands.argument("y", DoubleArgumentType.doubleArg())
-                            .then(ClientCommands.argument("z", DoubleArgumentType.doubleArg())
+                .then(ClientCommands.argument("dim_id", StringArgument.string())
+                    .then(ClientCommands.argument("x", DoubleArgument.doubleArg())
+                        .then(ClientCommands.argument("y", DoubleArgument.doubleArg())
+                            .then(ClientCommands.argument("z", DoubleArgument.doubleArg())
                                 .executes(context -> {
-                                    String dimId = StringArgumentType.getString(context, "dim_id");
-                                    double x = DoubleArgumentType.getDouble(context, "x");
-                                    double y = DoubleArgumentType.getDouble(context, "y");
-                                    double z = DoubleArgumentType.getDouble(context, "z");
+                                    String dimId = StringArgument.getString(context, "dim_id");
+                                    double x = DoubleArgument.getDouble(context, "x");
+                                    double y = DoubleArgument.getDouble(context, "y");
+                                    double z = DoubleArgument.getDouble(context, "z");
                                     
                                     ResourceKey<Level> dimKey = ResourceKey.create(
                                         Registries.DIMENSION,
@@ -514,9 +513,9 @@ public class ClientDebugCommand {
         builder.then(ClientCommands
             .literal("force_main_thread_chunk_rebuild")
             .then(ClientCommands
-                .argument("frameCount", IntegerArgumentType.integer(0, 10000))
+                .argument("frameCount", IntegerArgument.integer(0, 10000))
                 .executes(context -> {
-                    int frameCount = IntegerArgumentType.getInteger(context, "frameCount");
+                    int frameCount = IntegerArgument.getInteger(context, "frameCount");
                     ForceMainThreadRebuild.forceMainThreadRebuildFor(frameCount);
                     return 0;
                 })
@@ -730,9 +729,9 @@ public class ClientDebugCommand {
     ) {
         builder.then(ClientCommands
             .literal("set_cursor_alignment")
-            .then(ClientCommands.argument("alignment", IntegerArgumentType.integer(0))
+            .then(ClientCommands.argument("alignment", IntegerArgument.integer(0))
                 .executes(context -> {
-                    int alignment = IntegerArgumentType.getInteger(context, "alignment");
+                    int alignment = IntegerArgument.getInteger(context, "alignment");
                     
                     IPConfig config = IPConfig.getConfig();
                     config.portalWandCursorAlignment = alignment;
@@ -778,8 +777,8 @@ public class ClientDebugCommand {
     }
     
     private static int isClientChunkLoaded(CommandContext<FabricClientCommandSource> context) throws CommandSyntaxException {
-        int chunkX = IntegerArgumentType.getInteger(context, "chunkX");
-        int chunkZ = IntegerArgumentType.getInteger(context, "chunkZ");
+        int chunkX = IntegerArgument.getInteger(context, "chunkX");
+        int chunkZ = IntegerArgument.getInteger(context, "chunkZ");
         RemoteCallables.reportClientChunkLoadStatus(Minecraft.getInstance().level.dimension(), chunkX, chunkZ);
         return 0;
     }

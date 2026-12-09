@@ -12,7 +12,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import qouteall.imm_ptl.core.render.IPTesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -393,18 +393,18 @@ public class MyRenderHelper {
                 );
                 // Vulkan passes cannot change the viewport, so only blits of the whole target are correct there.
                 if (!IPBackend.isVulkan()) {
-                    GlStateManager._viewport(x, viewportY, viewportWidth, viewportHeight);
+                    GL11.glViewport(x, viewportY, viewportWidth, viewportHeight);
                 }
             },
             false, false
         );
         
         if (!IPBackend.isVulkan()) {
-            GlStateManager._depthMask(true);
-            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+            IPGlHelper.gsm()._depthMask(true);
+            IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
             
-            GlStateManager._enableBlend(0);
-            GlStateManager._blendFuncSeparate(770, 771, 1, 0);
+            IPGlHelper.gsm()._enableBlend(0);
+            IPGlHelper.gsm()._blendFuncSeparate(770, 771, 1, 0);
         }
         
         CHelper.checkGlError();
@@ -440,18 +440,18 @@ public class MyRenderHelper {
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                 );
                 if (!IPBackend.isVulkan()) {
-                    GlStateManager._viewport(0, 0, destination.width, destination.height);
+                    GL11.glViewport(0, 0, destination.width, destination.height);
                 }
             },
             false, false
         );
         
         if (!IPBackend.isVulkan()) {
-            GlStateManager._depthMask(true);
-            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+            IPGlHelper.gsm()._depthMask(true);
+            IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
             
-            GlStateManager._enableBlend(0);
-            GlStateManager._blendFuncSeparate(770, 771, 1, 0);
+            IPGlHelper.gsm()._enableBlend(0);
+            IPGlHelper.gsm()._blendFuncSeparate(770, 771, 1, 0);
         }
         
         CHelper.checkGlError();
@@ -529,10 +529,10 @@ public class MyRenderHelper {
         }
         
         IPGlHelper.bindWrite(mcFrameBuffer, true);
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALPHA);
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALPHA);
         GL11.glClearColor(0, 0, 0, 1.0f);
         GlStateManager._clear(GL_COLOR_BUFFER_BIT);
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
     }
     
     public static void restoreViewPort() {
@@ -542,7 +542,7 @@ public class MyRenderHelper {
         }
         
         Minecraft client = Minecraft.getInstance();
-        GlStateManager._viewport(
+        GL11.glViewport(
             0,
             0,
             client.gameRenderer.mainRenderTarget().width,

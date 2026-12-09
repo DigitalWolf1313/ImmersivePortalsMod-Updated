@@ -47,3 +47,4 @@ transitive-accessible class com/mojang/renderpearl/backend/opengl/GlRenderPipeli
 transitive-accessible field com/mojang/renderpearl/frontend/FrontendGpuDevice backend Lcom/mojang/renderpearl/backend/api/GpuDeviceBackend;
 
 transitive-accessible method net/minecraft/client/multiplayer/ClientLevel getSkyFlashTime ()I
+transitive-accessible class com/mojang/renderpearl/backend/opengl/GlTexture

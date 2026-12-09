@@ -234,7 +234,7 @@ public class PlayerChunkLoading {
     public void onChunkBatchReceivedByClient(float clientDesiredChunkPerTick) {
         --this.unacknowledgedBatches;
         this.desiredChunksPerTick = Double.isNaN((double) clientDesiredChunkPerTick) ?
-            0.01F : Mth.clamp(clientDesiredChunkPerTick, 0.01F, 64.0F);
+            0.01F : Math.clamp(clientDesiredChunkPerTick, 0.01F, 64.0F);
         if (this.unacknowledgedBatches == 0) {
             this.batchQuota = 1.0F;
         }

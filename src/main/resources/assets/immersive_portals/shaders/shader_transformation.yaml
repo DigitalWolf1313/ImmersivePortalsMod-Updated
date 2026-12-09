@@ -8,7 +8,6 @@ configs:
       - rendertype_cutout_mipped
       - rendertype_translucent
       - rendertype_tripwire
-      - terrain
     transformations:
       - pattern: |-
           void ( )*main( )*\(( )*( )*\)( )*(
@@ -18,6 +17,22 @@ configs:
           void main() {
               gl_ClipDistance[0] = dot(Position.xyz + (ChunkPosition - CameraBlockPos) + CameraOffset, iportal_ClippingEquation.xyz) +
                   iportal_ClippingEquation.w;
+    debugOutput: false
+  - comment: >-
+      For the vanilla terrain shader. It decodes the vertex into a local position,
+      so the clipping uses the camera relative position that the shader computes.
+    type: vs
+    affectedShaders:
+      - terrain
+    transformations:
+      - pattern: 'gl_Position = ProjMat \* ModelViewMat \* vec4\(pos, 1\.0\);'
+        replacement: |-
+          gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+              gl_ClipDistance[0] = dot(pos, iportal_ClippingEquation.xyz) + iportal_ClippingEquation.w;
+      - pattern: 'void\s+main\s*\(\s*\)'
+        replacement: |-
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
+          void main()
     debugOutput: false
   - comment: For portal area rendering and entity rendering and particle
     type: vs

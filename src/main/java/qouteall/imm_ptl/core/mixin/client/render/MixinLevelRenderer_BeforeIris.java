@@ -14,10 +14,10 @@ public class MixinLevelRenderer_BeforeIris {
     // Runs in the main pass right before the classic translucent pass is drawn.
     // The low priority makes it run before Iris wraps the same call.
     @Inject(
-        method = "lambda$addMainPass$0",
+        method = "/lambda\\$addMainPass\\$\\d+/",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"
         )
     )
     private void iris$beginTranslucents(CallbackInfo ci) {

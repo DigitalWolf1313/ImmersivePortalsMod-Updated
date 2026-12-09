@@ -768,7 +768,7 @@ public class ClientTeleportationManager {
             entity.xRotO = pitch;
             if (entity instanceof LivingEntity livingEntity) {
                 livingEntity.yHeadRotO = headYaw;
-                livingEntity.lerpHeadTo(headYaw, 0);
+                livingEntity.yHeadRot = headYaw;
                 livingEntity.yBodyRot = bodyYaw;
                 livingEntity.yBodyRotO = bodyYaw;
             }

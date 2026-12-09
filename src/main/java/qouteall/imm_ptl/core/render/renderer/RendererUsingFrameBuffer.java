@@ -80,7 +80,7 @@ public class RendererUsingFrameBuffer extends PortalRenderer {
         IPGlHelper.bindWrite(client.gameRenderer.mainRenderTarget(), false);
 
         if (!IPBackend.isVulkan()) {
-            GlStateManager._enableDepthTest();
+            IPGlHelper.gsm()._enableDepthTest();
             
             GL11.glDisable(GL11.GL_STENCIL_TEST);
         }

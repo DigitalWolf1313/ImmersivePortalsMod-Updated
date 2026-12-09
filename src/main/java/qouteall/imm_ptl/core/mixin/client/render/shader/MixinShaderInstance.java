@@ -1,6 +1,8 @@
 package qouteall.imm_ptl.core.mixin.client.render.shader;
 
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
 import com.mojang.renderpearl.backend.opengl.Uniform;
 import org.spongepowered.asm.mixin.Final;
@@ -24,10 +26,10 @@ public abstract class MixinShaderInstance implements IEShader {
     
     @Shadow
     @Final
-    private List<Uniform> uniforms;
+    private Int2ReferenceMap<Uniform> uniforms;
     
     @Shadow
-    public abstract Uniform getUniform(int index);
+    public abstract Uniform getUniform(int binding);
     
     /**
      * The binding that programs outside the pipeline layouts get for the clipping block.
@@ -42,21 +44,25 @@ public abstract class MixinShaderInstance implements IEShader {
     @Unique
     private boolean ip_clippingBlockResolved = false;
     
-    // The uniform list only holds the blocks that the shaders use, in the order of their binding names.
+    // The uniform map only holds the blocks that the shaders use.
     @Inject(
         method = "setupBindGroupLayouts",
         at = @At("RETURN")
     )
-    private void ip_findClippingBlock(List<BindGroupLayout.UniformDescription> uniforms, CallbackInfo ci) {
+    private void ip_findClippingBlock(
+        GlStateManager stateManager,
+        List<CompiledRenderPipeline.CreateInfo.Uniform> descriptions,
+        CallbackInfo ci
+    ) {
         ip_clippingBlockResolved = true;
         ip_clippingUboBinding = -1;
-        for (int i = 0; i < uniforms.size(); i++) {
-            if (FrontClipping.CLIPPING_BLOCK_NAME.equals(uniforms.get(i).name())) {
-                if (getUniform(i) instanceof Uniform.Ubo(int blockBinding)) {
+        for (CompiledRenderPipeline.CreateInfo.Uniform description : descriptions) {
+            if (FrontClipping.CLIPPING_BLOCK_NAME.equals(description.name())) {
+                if (getUniform(description.binding()) instanceof Uniform.Ubo(int blockBinding)) {
                     ip_clippingUboBinding = blockBinding;
                     // The encoder binds every listed uniform from the values that the render pass has set.
                     // Nothing sets this one, so it is unlisted and bound by FrontClipping instead.
-                    this.uniforms.set(i, null);
+                    this.uniforms.remove(description.binding());
                 }
                 return;
             }

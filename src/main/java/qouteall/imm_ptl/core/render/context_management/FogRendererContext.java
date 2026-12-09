@@ -156,7 +156,8 @@ public class FogRendererContext {
             client.options.getEffectiveRenderDistance(),
             client.getDeltaTracker(),
             client.gameRenderer.bossOverlayWorldDarkening(partialTick),
-            world
+            world,
+            false
         ).color;
         return new Vec3(color.x(), color.y(), color.z());
     }

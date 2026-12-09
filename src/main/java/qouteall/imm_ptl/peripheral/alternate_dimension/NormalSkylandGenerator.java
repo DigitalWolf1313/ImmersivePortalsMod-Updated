@@ -100,7 +100,7 @@ public class NormalSkylandGenerator extends NoiseBasedChunkGenerator {
         this.noiseParametersHolderGetter = noiseParametersHolderGetter;
         this.seed = seed;
         
-        this.delegatedRandomState = RandomState.create(
+        this.delegatedRandomState = RandomState.createForTesting(
             noiseParametersHolderGetter,
             seed,
             delegate.generatorSettings().value()
@@ -131,7 +131,6 @@ public class NormalSkylandGenerator extends NoiseBasedChunkGenerator {
         
         NoiseGeneratorSettings usedSkylandNGS = new NoiseGeneratorSettings(
             intrinsicSkylandNGS.noiseSettings(),
-            intrinsicSkylandNGS.defaultBlock(),
             intrinsicSkylandNGS.defaultFluid(),
             IENoiseRouterData.ip_simpleRouter(
                 IENoiseRouterData.ip_postProcess(
@@ -194,12 +193,12 @@ public class NormalSkylandGenerator extends NoiseBasedChunkGenerator {
     @Override
     public CompletableFuture<ChunkAccess> buildTerrain(
         ChunkAccess chunk, Blender blender, RandomState randomState, StructureManager structureManager,
-        BiomeManager biomeManager, @Nullable WorldGenRegion carverBiomeRegion, Set<Holder<Biome>> possibleBiomes
+        @Nullable WorldGenRegion carverBiomeRegion, Set<Holder<Biome>> possibleBiomes
     ) {
         // The delegate uses its own random state, which has the skyland noise router.
         return delegate.buildTerrain(
             chunk, blender, delegatedRandomState, structureManager,
-            biomeManager, carverBiomeRegion, possibleBiomes
+            carverBiomeRegion, possibleBiomes
         );
     }
     

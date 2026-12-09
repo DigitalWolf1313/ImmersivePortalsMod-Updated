@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Supplier;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -34,6 +36,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.WeatherEffectRenderer;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
@@ -42,7 +45,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.oit.OitRenderPassProvider;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -146,8 +149,9 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         ResourceHandle<RenderTarget> depthBoundsCulled,
         List<ResourceHandle<RenderTarget>> transmittance,
         ResourceHandle<RenderTarget> accumulate,
-        ResourceHandle<RenderTarget> oitCloudDepth,
-        ResourceHandle<RenderTarget> oitTerrainWithWaterPatchDepth,
+        ResourceHandle<RenderTarget> sky,
+        ResourceHandle<RenderTarget> clouds,
+        ResourceHandle<RenderTarget> waterMask,
         ResourceHandle<RenderTarget> entityOutline
     ) {}
     
@@ -165,15 +169,16 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         ip_savedTargets.push(new SavedTargets(
             targets.main, targets.alwaysOnTopDepth, targets.depthBounds, targets.depthBoundsCulled,
             new ArrayList<>(targets.transmittance), targets.accumulate,
-            targets.oitCloudDepth, targets.oitTerrainWithWaterPatchDepth, targets.entityOutline
+            targets.sky, targets.clouds, targets.waterMask, targets.entityOutline
         ));
         targets.clear();
         targets.alwaysOnTopDepth = ResourceHandle.invalid();
         targets.depthBounds = ResourceHandle.invalid();
         targets.depthBoundsCulled = ResourceHandle.invalid();
         targets.accumulate = ResourceHandle.invalid();
-        targets.oitCloudDepth = ResourceHandle.invalid();
-        targets.oitTerrainWithWaterPatchDepth = ResourceHandle.invalid();
+        targets.sky = ResourceHandle.invalid();
+        targets.clouds = ResourceHandle.invalid();
+        targets.waterMask = ResourceHandle.invalid();
         for (int i = 0; i < targets.transmittance.size(); i++) {
             targets.transmittance.set(i, ResourceHandle.invalid());
         }
@@ -190,8 +195,9 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
             targets.transmittance.set(i, saved.transmittance().get(i));
         }
         targets.accumulate = saved.accumulate();
-        targets.oitCloudDepth = saved.oitCloudDepth();
-        targets.oitTerrainWithWaterPatchDepth = saved.oitTerrainWithWaterPatchDepth();
+        targets.sky = saved.sky();
+        targets.clouds = saved.clouds();
+        targets.waterMask = saved.waterMask();
         targets.entityOutline = saved.entityOutline();
         
         // The hand is drawn after the level, so the lighting must not stay in the state of a portal view.
@@ -253,17 +259,18 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         method = {"executeSolid", "executeClassicTransparency"},
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V"
+            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V"
         )
     )
     private void ip_clipTerrainGroup(
         ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass,
-        GpuSampler sampler, GpuTextureView blockAtlas, boolean wireframe,
+        GpuSampler sampler, GpuTextureView blockAtlas,
+        ChunkSectionsToRender.ImprovedFogTextures improvedFogTextures, boolean wireframe, boolean hasWaterMask,
         Operation<Void> original
     ) {
         ip_beginTerrainDraw();
         try {
-            original.call(instance, group, renderPass, sampler, blockAtlas, wireframe);
+            original.call(instance, group, renderPass, sampler, blockAtlas, improvedFogTextures, wireframe, hasWaterMask);
         }
         finally {
             ip_endTerrainDraw();
@@ -274,17 +281,18 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         method = "executeOit",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderOit(Lcom/mojang/renderpearl/api/textures/GpuSampler;Lnet/minecraft/client/renderer/oit/OitStage;Lnet/minecraft/client/renderer/oit/OitRenderPassProvider$Parameters;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V"
+            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderLayers([Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZLnet/minecraft/client/renderer/oit/OitStage;Z)V"
         )
     )
     private void ip_clipTerrainOit(
-        ChunkSectionsToRender instance, GpuSampler sampler, OitStage stage,
-        OitRenderPassProvider.Parameters parameters, GpuTextureView blockAtlas, GpuTextureView lightmap,
+        ChunkSectionsToRender instance, ChunkSectionLayer[] layers, GpuSampler sampler, RenderPass renderPass,
+        GpuTextureView blockAtlas, GpuTextureView lightmap, ChunkSectionsToRender.ImprovedFogTextures improvedFogTextures,
+        boolean wireframe, OitStage stage, boolean hasWaterMask,
         Operation<Void> original
     ) {
         ip_beginTerrainDraw();
         try {
-            original.call(instance, sampler, stage, parameters, blockAtlas, lightmap);
+            original.call(instance, layers, sampler, renderPass, blockAtlas, lightmap, improvedFogTextures, wireframe, stage, hasWaterMask);
         }
         finally {
             ip_endTerrainDraw();
@@ -314,12 +322,13 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"
         )
     )
     private void ip_renderPortalsBeforeClassicTransparency(
-        LevelRenderer instance, ChunkSectionsToRender sections, FeatureRenderDispatcher.PreparedFrame featureFrame,
-        RenderPass renderPass, Operation<Void> original,
+        LevelRenderer instance, ChunkSectionsToRender sections, ChunkSectionsToRender.ImprovedFogTextures improvedFogTextures,
+        FeatureRenderDispatcher.PreparedFrame featureFrame,
+        RenderPass renderPass, boolean hasWaterMask, Operation<Void> original,
         @Local(argsOnly = true) GpuBufferSlice terrainFog,
         @Local(name = "renderPass") RenderPass lambdaPass
     ) {
@@ -337,7 +346,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         if (renderPass == lambdaPass
             && IrisInterface.invoker.isShaderPipeline(
             IrisInterface.invoker.getPipeline(instance))) {
-            original.call(instance, sections, featureFrame, renderPass);
+            original.call(instance, sections, improvedFogTextures, featureFrame, renderPass, hasWaterMask);
             return;
         }
         
@@ -346,13 +355,14 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
             .createCommandEncoder()
             .createRenderPass(
                 () -> "Main after portals",
+                RenderPassLayouts.COLOR_DEPTH,
                 mainTarget.getColorTextureView(),
                 Optional.empty(),
                 mainTarget.getDepthTextureView(),
                 OptionalDouble.empty()
             )) {
             RenderSystem.bindDefaultUniforms(newPass);
-            original.call(instance, sections, featureFrame, newPass);
+            original.call(instance, sections, improvedFogTextures, featureFrame, newPass, hasWaterMask);
         }
     }
     
@@ -360,7 +370,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeOit(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;)V"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeOit(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Z)V"
         )
     )
     private void ip_renderPortalsBeforeOit(
@@ -451,38 +461,19 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     }
     
     @WrapOperation(
-        method = "executeClassicTransparency",
+        method = {"executeClassicTransparency", "executeOit"},
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;render(Lnet/minecraft/client/renderer/state/level/WeatherRenderState;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
+            target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;render(Lnet/minecraft/client/renderer/state/level/WeatherRenderState;Lcom/mojang/renderpearl/api/commands/RenderPass;Lnet/minecraft/client/renderer/oit/OitStage;)V"
         )
     )
     private void ip_clipWeather(
-        WeatherEffectRenderer instance, WeatherRenderState state, RenderPass renderPass, Operation<Void> original
-    ) {
-        ip_beginWeatherDraw();
-        try {
-            original.call(instance, state, renderPass);
-        }
-        finally {
-            ip_endWeatherDraw();
-        }
-    }
-    
-    @WrapOperation(
-        method = "executeOit",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;renderOit(Lnet/minecraft/client/renderer/oit/OitStage;Lnet/minecraft/client/renderer/state/level/WeatherRenderState;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
-        )
-    )
-    private void ip_clipWeatherOit(
-        WeatherEffectRenderer instance, OitStage stage, WeatherRenderState state, RenderPass renderPass,
+        WeatherEffectRenderer instance, WeatherRenderState state, RenderPass renderPass, OitStage stage,
         Operation<Void> original
     ) {
         ip_beginWeatherDraw();
         try {
-            original.call(instance, stage, state, renderPass);
+            original.call(instance, state, renderPass, stage);
         }
         finally {
             ip_endWeatherDraw();
@@ -541,20 +532,29 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         }
     }
     
+    // The main pass clears the target when it creates its render pass.
+    // Renderers that clear the framebuffer on their own must not have it cleared again.
     @WrapOperation(
-        method = "lambda$render$0",
+        method = "/lambda\\$addMainPass\\$\\d+/",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V"
+            target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/Optional;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/renderpearl/api/commands/RenderPass;"
         )
     )
-    private void redirectClearing(
-        CommandEncoder encoder, GpuTexture color, Vector4fc clearColor, GpuTexture depth, double clearDepth,
-        Operation<Void> original
+    private RenderPass redirectClearing(
+        CommandEncoder encoder, Supplier<String> label, RenderPassLayout layout,
+        GpuTextureView colorTexture, Optional<Vector4fc> clearColor,
+        GpuTextureView depthTexture, OptionalDouble clearDepth,
+        Operation<RenderPass> original
     ) {
-        if (!IPCGlobal.renderer.replaceFrameBufferClearing()) {
-            original.call(encoder, color, clearColor, depth, clearDepth);
+        if (IPCGlobal.renderer.replaceFrameBufferClearing()) {
+            return original.call(
+                encoder, label, layout, colorTexture, Optional.empty(), depthTexture, OptionalDouble.empty()
+            );
         }
+        return original.call(
+            encoder, label, layout, colorTexture, clearColor, depthTexture, clearDepth
+        );
     }
     
     // A same-dimension portal view shares this renderer and its section meshes with the outer view.
@@ -731,6 +731,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                 .createCommandEncoder()
                 .createRenderPass(
                     () -> "ip_immediate_features",
+                    RenderPassLayouts.COLOR_DEPTH,
                     mainTarget.getColorTextureView(),
                     Optional.empty(),
                     mainTarget.getDepthTextureView(),

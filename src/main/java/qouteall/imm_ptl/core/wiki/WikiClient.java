@@ -2,7 +2,7 @@ package qouteall.imm_ptl.core.wiki;
 
 import qouteall.imm_ptl.peripheral.wand.PortalWandKeys;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.q_misc_util.my_util.MyTaskList;
@@ -45,12 +45,12 @@ public class WikiClient {
                     open(null);
                     return 1;
                 })
-                .then(ClientCommands.argument("page", StringArgumentType.greedyString())
+                .then(ClientCommands.argument("page", StringArgument.greedyString())
                     .suggests((context, builder) ->
-                        SharedSuggestionProvider.suggest(getSlugs(), builder)
+                        SuggestionContext.suggest(getSlugs(), builder)
                     )
                     .executes(context -> {
-                        open(StringArgumentType.getString(context, "page"));
+                        open(StringArgument.getString(context, "page"));
                         return 1;
                     })
                 )

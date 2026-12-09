@@ -105,7 +105,7 @@ public class ErrorTerrainGenerator extends DelegatedChunkGenerator {
     @Override
     public @NotNull CompletableFuture<ChunkAccess> buildTerrain(
         ChunkAccess chunkAccess, Blender blender, RandomState randomState, StructureManager structureManager,
-        BiomeManager biomeManager, @Nullable WorldGenRegion carverBiomeRegion, Set<Holder<Biome>> possibleBiomes
+        @Nullable WorldGenRegion carverBiomeRegion, Set<Holder<Biome>> possibleBiomes
     ) {
         LevelChunkSection[] sectionArray = chunkAccess.getSections();
         ArrayList<LevelChunkSection> locked = new ArrayList<>();

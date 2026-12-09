@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.compat.mixin.voxy;
 
+import qouteall.imm_ptl.core.render.IPGlHelper;
+
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.opengl.GL11;
@@ -19,8 +21,8 @@ import qouteall.imm_ptl.core.render.renderer.RendererUsingStencil;
 public abstract class MixinVoxyRenderSystem {
     @Inject(method = "renderOpaque", at = @At("RETURN"))
     private void iPortals$restorePortalRenderState(CallbackInfo ci) {
-        GlStateManager._disableDepthTest();
-        GlStateManager._enableDepthTest();
+        IPGlHelper.gsm()._disableDepthTest();
+        IPGlHelper.gsm()._enableDepthTest();
         
         if (IPCGlobal.renderer == IPCGlobal.rendererUsingStencil) {
             GL11.glEnable(GL11.GL_STENCIL_TEST);

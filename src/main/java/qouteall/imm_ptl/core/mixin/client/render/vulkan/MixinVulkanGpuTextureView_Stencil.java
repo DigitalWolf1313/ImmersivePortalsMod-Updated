@@ -1,8 +1,5 @@
 package qouteall.imm_ptl.core.mixin.client.render.vulkan;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
@@ -39,26 +36,9 @@ public class MixinVulkanGpuTextureView_Stencil implements IEVulkanGpuTextureView
     }
     
     /**
-     * A view that is used as a depth-stencil attachment must include the stencil aspect.
-     * A shader can only sample a view with a single aspect, so a second depth-only view is created for sampling.
+     * A view of a depth-stencil texture has both aspects, and a shader can only sample a view with one aspect.
+     * A second depth-only view is created for sampling.
      */
-    @WrapOperation(
-        method = "<init>",
-        at = @At(
-            value = "INVOKE",
-            target = "Lorg/lwjgl/vulkan/VkImageSubresourceRange;aspectMask(I)Lorg/lwjgl/vulkan/VkImageSubresourceRange;"
-        )
-    )
-    private VkImageSubresourceRange ip_includeStencilAspect(
-        VkImageSubresourceRange range, int aspectMask,
-        Operation<VkImageSubresourceRange> original,
-        @Local(argsOnly = true) VulkanGpuTexture texture
-    ) {
-        GpuFormat format = texture.getFormat();
-        boolean depthStencil = format.hasDepthAspect() && format.hasStencilAspect();
-        return original.call(range, depthStencil ? 6 : aspectMask);
-    }
-    
     @Inject(method = "<init>", at = @At("TAIL"))
     private void ip_createDepthSampleView(
         VulkanDevice device, VulkanGpuTexture texture, int baseMipLevel, int mipLevels, CallbackInfo ci

@@ -256,11 +256,14 @@ public class DimStackScreen extends Screen {
     }
     
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
+        float partialTick = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        super.extractRenderState(guiGraphics);
         
         if (isEnabled) {
-            dimListWidget.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+            dimListWidget.extractRenderState(guiGraphics);
         }
         
         Font font = Minecraft.getInstance().font;
@@ -278,11 +281,11 @@ public class DimStackScreen extends Screen {
         else {
             toggleButton.setMessage(Component.translatable("imm_ptl.altius_toggle_false"));
         }
-        addDimensionButton.visible = isEnabled;
-        removeDimensionButton.visible = isEnabled;
-        editButton.visible = isEnabled;
-        loopButton.visible = isEnabled;
-        gravityModeButton.visible = isEnabled;
+        addDimensionButton.setVisible(isEnabled);
+        removeDimensionButton.setVisible(isEnabled);
+        editButton.setVisible(isEnabled);
+        loopButton.setVisible(isEnabled);
+        gravityModeButton.setVisible(isEnabled);
     }
     
     private void onAddEntry() {

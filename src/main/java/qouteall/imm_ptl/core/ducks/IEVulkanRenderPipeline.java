@@ -2,9 +2,9 @@ package qouteall.imm_ptl.core.ducks;
 
 public interface IEVulkanRenderPipeline {
     /**
-     * Returns the handle of the variant for depth-stencil targets, or zero when there is none.
+     * Returns whether the pipeline has the stencil test that Immersive Portals controls.
      */
-    long ip_getStencilPipeline();
+    boolean ip_hasStencilTest();
     
-    void ip_setStencilPipeline(long handle);
+    void ip_setHasStencilTest(boolean hasStencilTest);
 }

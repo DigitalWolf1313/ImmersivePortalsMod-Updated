@@ -134,7 +134,7 @@ public abstract class MixinCamera implements IECamera {
     private final Deque<CameraFluidSampleState> fluidSampleStack = new ArrayDeque<>();
     
     @Inject(
-        method = "Lnet/minecraft/client/Camera;getFluidInCamera()Lnet/minecraft/world/level/material/FogType;",
+        method = "Lnet/minecraft/client/Camera;calculateFogType()Lnet/minecraft/world/level/material/FogType;",
         at = @At("HEAD")
     )
     private void onGetFluidInCameraHead(CallbackInfoReturnable<FogType> cir) {
@@ -152,7 +152,7 @@ public abstract class MixinCamera implements IECamera {
     }
     
     @Inject(
-        method = "Lnet/minecraft/client/Camera;getFluidInCamera()Lnet/minecraft/world/level/material/FogType;",
+        method = "Lnet/minecraft/client/Camera;calculateFogType()Lnet/minecraft/world/level/material/FogType;",
         at = @At("RETURN")
     )
     private void onGetFluidInCameraReturn(CallbackInfoReturnable<FogType> cir) {

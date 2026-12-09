@@ -19,22 +19,10 @@ import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 
 @Mixin(SkyRenderer.class)
 public class MixinSkyRenderer {
-    @Shadow
-    @Final
-    @Mutable
-    private RenderTarget renderTarget;
-    
-    // The sky renderer keeps the render target that was current when it was created.
-    // Portal views swap the main render target, so the sky must be drawn into the current one.
-    @Inject(method = "render", at = @At("HEAD"))
-    private void ip_useCurrentMainTarget(GpuBufferSlice skyFog, SkyRenderState state, CallbackInfo ci) {
-        renderTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-    }
-    
-    // Vanilla compares the player's height with the horizon height of the rendered dimension.
+    // Vanilla compares the player's eye height with the minimum height of the rendered dimension.
     // In a portal view the player is in another dimension, so the virtual camera height is used instead.
-    @Inject(method = "shouldRenderDarkDisc", at = @At("HEAD"), cancellable = true)
-    private void ip_onShouldRenderDarkDisc(
+    @Inject(method = "isBelowMinY", at = @At("HEAD"), cancellable = true)
+    private void ip_onIsBelowMinY(
         float partialTick, ClientLevel level, CallbackInfoReturnable<Boolean> cir
     ) {
         if (!WorldRenderInfo.isRendering()) {
@@ -42,6 +30,6 @@ public class MixinSkyRenderer {
         }
         
         Vec3 cameraPos = Minecraft.getInstance().gameRenderer.mainCamera().position();
-        cir.setReturnValue(cameraPos.y - level.getLevelData().getHorizonHeight(level) < 0.0);
+        cir.setReturnValue(cameraPos.y < level.getMinY());
     }
 }

@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.render;
 
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.util.ARGB;
 import com.mojang.blaze3d.vertex.QuadInstance;
@@ -12,7 +12,7 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -173,8 +173,8 @@ public class OverlayRendering {
             mesh, client.gameRenderer.mainRenderTarget(),
             new Matrix4f(RenderSystem.getModelViewStack()), null,
             pass -> {
-                AbstractTexture atlas = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-                pass.setUniform("Sampler0", atlas.getTextureView(), atlas.getSampler());
+                TextureHandle atlas = client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+                pass.setUniform("Sampler0", atlas.textureView(), atlas.sampler());
                 pass.setUniform(
                     "Sampler1", client.gameRenderer.overlayTexture().getTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)

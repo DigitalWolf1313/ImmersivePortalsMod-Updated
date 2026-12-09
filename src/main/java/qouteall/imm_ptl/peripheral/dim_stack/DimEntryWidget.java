@@ -3,11 +3,12 @@ package qouteall.imm_ptl.peripheral.dim_stack;
 import net.minecraft.client.input.MouseButtonEvent;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -83,9 +84,9 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
     }
     
     @Override
-    public void extractContent(
-        @NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean bl, float delta
-    ) {
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphics, boolean bl) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         int x = getContentX();
         int y = getContentY();
         int rowWidth = getContentWidth();
@@ -115,7 +116,7 @@ public class DimEntryWidget extends ContainerObjectSelectionList.Entry<DimEntryW
             }
             
             guiGraphics.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 dimIconPath, 0, 0, 0.0F, 0.0F,
                 iconLen, iconLen,
                 iconLen, iconLen,

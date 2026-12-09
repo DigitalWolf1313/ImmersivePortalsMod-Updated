@@ -7,8 +7,7 @@
     "common.MixinServerPlayerEntity_MA"
   ],
   "client": [
-    "client.MixinFabricClientPlayNetworkAddon",
-    "client.MixinFabricInvalidateRenderStateCallback"
+    "client.MixinFabricClientPlayNetworkAddon"
   ],
   "injectors": {
     "defaultRequire": 1

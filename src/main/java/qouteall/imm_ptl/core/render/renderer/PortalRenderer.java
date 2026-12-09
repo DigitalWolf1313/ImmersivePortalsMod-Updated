@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.render.renderer;
 
+import qouteall.imm_ptl.core.render.IPGlHelper;
+
 import qouteall.imm_ptl.core.render.IPBackend;
 import qouteall.imm_ptl.core.render.IPVulkanStencil;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
@@ -251,7 +253,7 @@ public abstract class PortalRenderer {
         PortalFogOverlay.restoreWorldFog(outerFog, outerFogSlice);
 
         if (!IPBackend.isVulkan()) {
-            GlStateManager._enableDepthTest();
+            IPGlHelper.gsm()._enableDepthTest();
         }
         
         MyRenderHelper.restoreViewPort();

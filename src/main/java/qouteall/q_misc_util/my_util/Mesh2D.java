@@ -39,8 +39,8 @@ public class Mesh2D {
         int gridX = (int) Math.round((x * gridCountForOneSide));
         int gridY = (int) Math.round((y * gridCountForOneSide));
         
-        int gridXClamped = Mth.clamp(gridX, -gridCountForOneSide, gridCountForOneSide);
-        int gridYClamped = Mth.clamp(gridY, -gridCountForOneSide, gridCountForOneSide);
+        int gridXClamped = Math.clamp(gridX, -gridCountForOneSide, gridCountForOneSide);
+        int gridYClamped = Math.clamp(gridY, -gridCountForOneSide, gridCountForOneSide);
         
         // NOTE: don't directly convert int to long as it will fill the high bits with 1 for negative numbers
         return ((gridXClamped & 0xFFFFFFFFL) << 32) | (gridYClamped & 0xFFFFFFFFL);
@@ -128,8 +128,8 @@ public class Mesh2D {
         Validate.isTrue(!Double.isNaN(x));
         Validate.isTrue(!Double.isNaN(y));
         
-        x = Mth.clamp(x, -1.0, 1.0);
-        y = Mth.clamp(y, -1.0, 1.0);
+        x = Math.clamp(x, -1.0, 1.0);
+        y = Math.clamp(y, -1.0, 1.0);
         
         long grid = encodeToGrid(x, y);
         int pointIndex = gridToPointIndex.getOrDefault(grid, -1);

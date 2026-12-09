@@ -14,7 +14,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -109,7 +109,7 @@ public class WikiScreen extends Screen {
     @Override
     protected void init() {
         seenImageVersion = WikiRemoteImages.version();
-        sideWidth = Mth.clamp(width / 4, 100, 170);
+        sideWidth = Math.clamp(width / 4, 100, 170);
         contentX = sideWidth + 12;
         contentWidth = Math.max(60, width - contentX - 16);
         contentTop = HEADER_HEIGHT + 4 + CONTENT_PADDING;
@@ -276,7 +276,7 @@ public class WikiScreen extends Screen {
     }
     
     private void clampScroll() {
-        scroll = Mth.clamp(scroll, 0, maxScroll());
+        scroll = Math.clamp(scroll, 0, maxScroll());
     }
     
     private double maxSideScroll() {
@@ -307,18 +307,24 @@ public class WikiScreen extends Screen {
     }
     
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
+        float partialTick = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        super.extractBackground(g);
         g.fill(0, HEADER_HEIGHT, sideWidth, height, 0x90000000);
         g.fill(sideWidth + 4, contentTop - CONTENT_PADDING - 2, width - 4, contentBottom + CONTENT_PADDING + 2, 0x90000000);
     }
     
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
+        float partialTick = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         backButton.active = historyIndex > 0;
         forwardButton.active = historyIndex < history.size() - 1;
         
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g);
         
         WikiLibrary.PageInfo info = library.getPageInfo(currentSlug);
         String pageTitle = info == null ? "" : document == null ? info.title() : document.title(info.title());
@@ -415,7 +421,7 @@ public class WikiScreen extends Screen {
         if (location == null) {
             return;
         }
-        g.blit(RenderPipelines.GUI_TEXTURED, location, x, y, 0f, 0f, im.width(), im.height(), im.texWidth(), im.texHeight(), im.texWidth(), im.texHeight());
+        g.blit(GuiPipeline.TEXTURED, location, x, y, 0f, 0f, im.width(), im.height(), im.texWidth(), im.texHeight(), im.texWidth(), im.texHeight());
         g.outline(x - 1, y - 1, im.width() + 2, im.height() + 2, 0x60FFFFFF);
     }
     
@@ -464,7 +470,7 @@ public class WikiScreen extends Screen {
         double fit = Math.min(3.0, Math.min((width - 24.0) / size[0], (height - 40.0) / size[1]));
         int w = Math.max(1, (int) (size[0] * fit));
         int h = Math.max(1, (int) (size[1] * fit));
-        g.blit(RenderPipelines.GUI_TEXTURED, location, (width - w) / 2, (height - h) / 2 - 6, 0f, 0f, w, h, size[0], size[1], size[0], size[1]);
+        g.blit(GuiPipeline.TEXTURED, location, (width - w) / 2, (height - h) / 2 - 6, 0f, 0f, w, h, size[0], size[1], size[0], size[1]);
         g.centeredText(font, Component.translatable("imm_ptl.wiki.close_image"), width / 2, height - 16, 0xFFAAAAAA);
         g.pose().popMatrix();
     }
@@ -629,7 +635,7 @@ public class WikiScreen extends Screen {
         int button = event.button();
         if (draggingScrollbar) {
             double range = Math.max(1, viewHeight() - thumbHeight());
-            double t = Mth.clamp((my - contentTop - dragOffset) / range, 0, 1);
+            double t = Math.clamp((my - contentTop - dragOffset) / range, 0, 1);
             scroll = t * maxScroll();
             return true;
         }
@@ -651,10 +657,10 @@ public class WikiScreen extends Screen {
             return true;
         }
         if (mx < sideWidth && my >= sidebarTop()) {
-            sideScroll = Mth.clamp(sideScroll - scrollY * ROW_HEIGHT * 2, 0, maxSideScroll());
+            sideScroll = Math.clamp(sideScroll - scrollY * ROW_HEIGHT * 2, 0, maxSideScroll());
             return true;
         }
-        scroll = Mth.clamp(scroll - scrollY * 24, 0, maxScroll());
+        scroll = Math.clamp(scroll - scrollY * 24, 0, maxScroll());
         return true;
     }
     

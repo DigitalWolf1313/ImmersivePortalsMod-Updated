@@ -16,28 +16,18 @@ import qouteall.imm_ptl.core.render.optimization.GLResourceCache;
 public abstract class MixinGlStateManager {
     
     @Shadow
-    public static void _disableCull() {
-        throw new RuntimeException();
-    }
+    public abstract void _disableCull();
     
     @Inject(
         method = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_enableCull()V",
         at = @At("HEAD"),
         cancellable = true
     )
-    private static void onEnableCull(CallbackInfo ci) {
+    private void onEnableCull(CallbackInfo ci) {
         if (RenderStates.shouldForceDisableCull) {
             _disableCull();
             ci.cancel();
         }
-    }
-    
-    @Inject(
-        method = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_glUseProgram(I)V",
-        at = @At("HEAD")
-    )
-    private static void onUseProgram(int program, CallbackInfo ci) {
-        GlProgramTracker.boundProgramId = program;
     }
     
     @Inject(
@@ -48,18 +38,6 @@ public abstract class MixinGlStateManager {
     private static void onGenBuffers(CallbackInfoReturnable<Integer> cir) {
         if (IPGlobal.cacheGlBuffer) {
             cir.setReturnValue(GLResourceCache.bufferCache.getNewResourceId());
-            cir.cancel();
-        }
-    }
-    
-    @Inject(
-        method = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_glGenVertexArrays()I",
-        at = @At("HEAD"),
-        cancellable = true
-    )
-    private static void onGenVertexArrays(CallbackInfoReturnable<Integer> cir) {
-        if (IPGlobal.cacheGlBuffer) {
-            cir.setReturnValue(GLResourceCache.vertexArrayCache.getNewResourceId());
             cir.cancel();
         }
     }

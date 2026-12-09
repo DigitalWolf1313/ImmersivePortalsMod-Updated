@@ -100,7 +100,7 @@ final class ClientEntityRenderStateTransfer {
         newLiving.yBodyRotO = TeleportationUtil.transformEntityYaw(portal, oldLiving.yBodyRotO);
         newLiving.yHeadRot = TeleportationUtil.transformEntityYaw(portal, oldLiving.yHeadRot);
         newLiving.yHeadRotO = TeleportationUtil.transformEntityYaw(portal, oldLiving.yHeadRotO);
-        newLiving.lerpHeadTo(targetHeadYaw, HEAD_LERP_STEPS);
+        newLiving.lerpHeadTo(targetHeadYaw);
         
         // The destination entity is new, so its leg swing would otherwise restart from zero.
         IEWalkAnimationState oldWalk = (IEWalkAnimationState) oldLiving.walkAnimation;

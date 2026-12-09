@@ -1,8 +1,8 @@
 package qouteall.imm_ptl.core.commands;
 
 import com.google.common.collect.ImmutableList;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.DoubleArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -157,9 +157,9 @@ public class PortalAnimationCommand {
         );
         
         builder.then(Commands.literal("remove_at")
-            .then(Commands.argument("index", IntegerArgumentType.integer())
+            .then(Commands.argument("index", IntegerArgument.integer())
                 .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
-                    int index = IntegerArgumentType.getInteger(context, "index");
+                    int index = IntegerArgument.getInteger(context, "index");
                     AnimationView animationView = portal.getAnimationView();
                     List<PortalAnimationDriver> thisSideAnimations = animationView.getThisSideAnimations();
                     if (index >= 0 && index < thisSideAnimations.size()) {
@@ -196,12 +196,12 @@ public class PortalAnimationCommand {
         builder.then(Commands.literal("rotate_infinitely")
             .then(Commands.argument("rotationCenterEntity", EntityArgument.entity())
                 .then(Commands.argument("rotationAxis", Vec3Argument.vec3(false))
-                    .then(Commands.argument("degreesPerTick", DoubleArgumentType.doubleArg())
+                    .then(Commands.argument("degreesPerTick", DoubleArgument.doubleArg())
                         .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
                             Entity rotationCenterEntity = EntityArgument.getEntity(context, "rotationCenterEntity");
                             Vec3 rotationCenter = rotationCenterEntity.position();
                             Vec3 axis = Vec3Argument.getVec3(context, "rotationAxis").normalize();
-                            double angularVelocity = DoubleArgumentType.getDouble(context, "degreesPerTick");
+                            double angularVelocity = DoubleArgument.getDouble(context, "degreesPerTick");
                             
                             giveRotationAnimation(portal, rotationCenter, axis, angularVelocity);
                             
@@ -234,12 +234,12 @@ public class PortalAnimationCommand {
             .then(Commands.argument("portals", EntityArgument.entities())
                 .then(Commands.argument("rotationCenter", Vec3Argument.vec3())
                     .then(Commands.argument("axis", Vec3Argument.vec3(false))
-                        .then(Commands.argument("degreesPerTick", DoubleArgumentType.doubleArg())
+                        .then(Commands.argument("degreesPerTick", DoubleArgument.doubleArg())
                             .executes(context -> {
                                 Collection<? extends Entity> portals = EntityArgument.getEntities(context, "portals");
                                 Vec3 rotationCenter = Vec3Argument.getVec3(context, "rotationCenter");
                                 Vec3 axis = Vec3Argument.getVec3(context, "axis").normalize();
-                                double angularVelocity = DoubleArgumentType.getDouble(context, "degreesPerTick");
+                                double angularVelocity = DoubleArgument.getDouble(context, "degreesPerTick");
                                 
                                 for (Entity entity : portals) {
                                     if (entity instanceof Portal portal) {
@@ -270,14 +270,14 @@ public class PortalAnimationCommand {
             .then(Commands.argument("portals", EntityArgument.entities())
                 .then(Commands.argument("rotationCenter", Vec3Argument.vec3())
                     .then(Commands.argument("axis", Vec3Argument.vec3(false))
-                        .then(Commands.argument("degrees", DoubleArgumentType.doubleArg())
-                            .then(Commands.argument("duration", IntegerArgumentType.integer(1, 10000))
+                        .then(Commands.argument("degrees", DoubleArgument.doubleArg())
+                            .then(Commands.argument("duration", IntegerArgument.integer(1, 10000))
                                 .executes(context -> {
                                     Collection<? extends Entity> portals = EntityArgument.getEntities(context, "portals");
                                     Vec3 rotationCenter = Vec3Argument.getVec3(context, "rotationCenter");
                                     Vec3 axis = Vec3Argument.getVec3(context, "axis").normalize();
-                                    double degrees = DoubleArgumentType.getDouble(context, "degrees");
-                                    int duration = IntegerArgumentType.getInteger(context, "duration");
+                                    double degrees = DoubleArgument.getDouble(context, "degrees");
+                                    int duration = IntegerArgument.getInteger(context, "duration");
                                     
                                     for (Entity entity : portals) {
                                         if (entity instanceof Portal portal) {
@@ -318,9 +318,9 @@ public class PortalAnimationCommand {
         );
         
         builder.then(Commands.literal("rotate_along_normal")
-            .then(Commands.argument("degreesPerTick", DoubleArgumentType.doubleArg())
+            .then(Commands.argument("degreesPerTick", DoubleArgument.doubleArg())
                 .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
-                    double angularVelocity = DoubleArgumentType.getDouble(context, "degreesPerTick");
+                    double angularVelocity = DoubleArgument.getDouble(context, "degreesPerTick");
                     
                     giveRotationAnimation(portal, portal.getOriginPos(), portal.getNormal(), angularVelocity);
                     
@@ -331,9 +331,9 @@ public class PortalAnimationCommand {
         );
         
         builder.then(Commands.literal("expand_from_center")
-            .then(Commands.argument("durationTicks", IntegerArgumentType.integer(0, 1000))
+            .then(Commands.argument("durationTicks", IntegerArgument.integer(0, 1000))
                 .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
-                    int durationTicks = IntegerArgumentType.getInteger(context, "durationTicks");
+                    int durationTicks = IntegerArgument.getInteger(context, "durationTicks");
                     
                     double animationScale = 10;
                     
@@ -397,15 +397,15 @@ public class PortalAnimationCommand {
         );
         
         buildBuilder.then(Commands.literal("append_phase")
-            .then(Commands.argument("durationTicks", IntegerArgumentType.integer(0, 1000))
+            .then(Commands.argument("durationTicks", IntegerArgument.integer(0, 1000))
                 .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
-                    int durationTicks = IntegerArgumentType.getInteger(context, "durationTicks");
+                    int durationTicks = IntegerArgument.getInteger(context, "durationTicks");
                     
                     executeAppendPhase(context, portal, durationTicks, TimingFunction.sine);
                 }))
-                .then(Commands.argument("timingFunction", TimingFunctionArgumentType.instance)
+                .then(Commands.argument("timingFunction", TimingFunctionArgumentType.instance.toBrigadier())
                     .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
-                        int durationTicks = IntegerArgumentType.getInteger(context, "durationTicks");
+                        int durationTicks = IntegerArgument.getInteger(context, "durationTicks");
                         TimingFunction timingFunction = TimingFunctionArgumentType.get(
                             context, "timingFunction"
                         );
@@ -420,9 +420,9 @@ public class PortalAnimationCommand {
             .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
                 finishBuildingNormalAnimation(context, portal, 100000);
             }))
-            .then(Commands.argument("loopCount", IntegerArgumentType.integer(0, 100000))
+            .then(Commands.argument("loopCount", IntegerArgument.integer(0, 100000))
                 .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
-                    int loopCount = IntegerArgumentType.getInteger(context, "loopCount");
+                    int loopCount = IntegerArgument.getInteger(context, "loopCount");
                     
                     finishBuildingNormalAnimation(context, portal, loopCount);
                 }))
@@ -430,9 +430,9 @@ public class PortalAnimationCommand {
         );
         
         buildBuilder.then(Commands.literal("jump_to_phase")
-            .then(Commands.argument("index", IntegerArgumentType.integer(0, 100000))
+            .then(Commands.argument("index", IntegerArgument.integer(0, 100000))
                 .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
-                    int index = IntegerArgumentType.getInteger(context, "index");
+                    int index = IntegerArgument.getInteger(context, "index");
                     
                     Portal animationHolder = portal.getAnimationHolder();
                     if (animationHolder != null && animationHolder != portal) {

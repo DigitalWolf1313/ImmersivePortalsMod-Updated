@@ -1,6 +1,6 @@
 package qouteall.q_misc_util.mixin.client;
 
-import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,10 +15,10 @@ public class MixinGui_Overlay {
         method = "extractRenderState", at = @At("RETURN")
     )
     private void onRender(
-        GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo ci
+        GuiGraphicsExtractor guiGraphics, CallbackInfo ci
     ) {
         if (!((Hud) (Object) this).isHidden()) {
-            CustomTextOverlay.render(guiGraphics, deltaTracker);
+            CustomTextOverlay.render(guiGraphics, Minecraft.getInstance().getDeltaTracker());
         }
     }
 }

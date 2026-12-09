@@ -1,7 +1,6 @@
 package qouteall.imm_ptl.core.platform_specific;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.network.chat.Component;
@@ -30,8 +29,22 @@ import qouteall.q_misc_util.Helper;
 import qouteall.q_misc_util.my_util.MyTaskList;
 
 import java.util.Arrays;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
 
 public class IPModEntryClient implements ClientModInitializer {
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void registerRenderer(EntityType type, EntityRendererProvider provider) {
+        Registry.register(
+            BuiltInClientRegistries.ENTITY_RENDERER,
+            ResourceKey.create(ClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(type)),
+            provider
+        );
+    }
+    
     
     
     
@@ -49,13 +62,19 @@ public class IPModEntryClient implements ClientModInitializer {
             VerticalConnectingPortal.ENTITY_TYPE,
             GeneralBreakablePortal.ENTITY_TYPE
         }).forEach(
-            entityType -> EntityRendererRegistry.register(
+            entityType -> registerRenderer(
                 entityType,
-                (EntityRendererProvider) PortalEntityRenderer::new
+                // Each type needs its own provider instance because the registry rejects duplicate values.
+                new EntityRendererProvider() {
+                    @Override
+                    public net.minecraft.client.renderer.entity.EntityRenderer create(EntityRendererProvider.Context context) {
+                        return new PortalEntityRenderer(context);
+                    }
+                }
             )
         );
         
-        EntityRendererRegistry.register(
+        registerRenderer(
             LoadingIndicatorEntity.entityType,
             LoadingIndicatorRenderer::new
         );

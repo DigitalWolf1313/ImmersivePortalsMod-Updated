@@ -12,7 +12,7 @@ import qouteall.imm_ptl.core.render.PortalDraw;
 public class MixinGlStateManager_PortalDraw {
     // Skips the framebuffer unbind at the end of a portal draw pass, see PortalDraw.
     @Inject(method = "_glBindFramebuffer", at = @At("HEAD"), cancellable = true)
-    private static void ip_skipPortalDrawUnbind(int target, int framebuffer, CallbackInfo ci) {
+    private void ip_skipPortalDrawUnbind(int target, int framebuffer, CallbackInfo ci) {
         if (PortalDraw.suppressUnbind && target == GL30.GL_FRAMEBUFFER && framebuffer == 0) {
             PortalDraw.suppressUnbind = false;
             ci.cancel();

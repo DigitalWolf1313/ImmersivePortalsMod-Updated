@@ -14,7 +14,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -65,7 +65,7 @@ public class PortalPlaceholderBlock extends Block {
         BlockBehaviour.Properties.of()
             .setId(BLOCK_KEY)
             .noCollision()
-            .sound(SoundType.GLASS)
+            .sound(BlockSoundSets.GLASS)
             .strength(1.0f, 0)
             .noOcclusion()
             .noLootTable()

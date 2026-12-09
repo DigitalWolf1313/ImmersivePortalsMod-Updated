@@ -291,18 +291,21 @@ public class DimStackEntryEditScreen extends Screen {
     }
     
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
-        this.extractBackground(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
+        float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        this.extractBackground(guiGraphics);
         
-        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        super.extractRenderState(guiGraphics);
         
-        scaleField.extractRenderState(guiGraphics, mouseX, mouseY, delta);
-        horizontalRotationField.extractRenderState(guiGraphics, mouseX, mouseY, delta);
-        topYField.extractRenderState(guiGraphics, mouseX, mouseY, delta);
-        bottomYField.extractRenderState(guiGraphics, mouseX, mouseY, delta);
-        bedrockBlockField.extractRenderState(guiGraphics, mouseX, mouseY, delta);
-        connectsPreviousButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
-        connectsNextButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        scaleField.extractRenderState(guiGraphics);
+        horizontalRotationField.extractRenderState(guiGraphics);
+        topYField.extractRenderState(guiGraphics);
+        bottomYField.extractRenderState(guiGraphics);
+        bedrockBlockField.extractRenderState(guiGraphics);
+        connectsPreviousButton.extractRenderState(guiGraphics);
+        connectsNextButton.extractRenderState(guiGraphics);
         
         scaleLabelRect.renderTextLeft(Component.translatable("imm_ptl.scale"), guiGraphics);
         flipLabelRect.renderTextLeft(Component.translatable("imm_ptl.flipped"), guiGraphics);

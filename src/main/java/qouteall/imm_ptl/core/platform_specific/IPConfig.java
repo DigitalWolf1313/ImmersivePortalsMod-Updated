@@ -167,9 +167,9 @@ public class IPConfig implements ConfigData {
     }
     
     public void onConfigChanged() {
-        indirectLoadingRadiusCap = Mth.clamp(indirectLoadingRadiusCap, 1, 32);
-        regularPortalLengthLimit = Mth.clamp(regularPortalLengthLimit, 3, 64);
-        scaleLimit = Mth.clamp(scaleLimit, 8, 128);
+        indirectLoadingRadiusCap = Math.clamp(indirectLoadingRadiusCap, 1, 32);
+        regularPortalLengthLimit = Math.clamp(regularPortalLengthLimit, 3, 64);
+        scaleLimit = Math.clamp(scaleLimit, 8, 128);
         if (netherPortalMode == null) {
             netherPortalMode = IPGlobal.NetherPortalMode.adaptive;
         }

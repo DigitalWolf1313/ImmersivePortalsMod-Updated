@@ -54,7 +54,7 @@ public class IPIrisHelper {
             }
         }
         
-        GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, IPGlHelper.getFbo(from));
+        IPGlHelper.gsm()._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, IPGlHelper.getFbo(from));
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, IPGlHelper.getFbo(to));
         
         GL30.glBlitFramebuffer(

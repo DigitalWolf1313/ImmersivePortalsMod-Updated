@@ -2,37 +2,39 @@ package qouteall.imm_ptl.core.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.frontend.FrontendGpuDevice;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.VK12;
-import org.lwjgl.vulkan.VkAllocationCallbacks;
 import org.lwjgl.vulkan.VkDevice;
 import org.lwjgl.vulkan.VkFormatProperties;
 import org.lwjgl.vulkan.VkGraphicsPipelineCreateInfo;
 import org.lwjgl.vulkan.VkPipelineDepthStencilStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineDynamicStateCreateInfo;
-import org.lwjgl.vulkan.VkPipelineRenderingCreateInfoKHR;
 import org.lwjgl.vulkan.VkStencilOpState;
+import qouteall.imm_ptl.core.ducks.IEVulkanCommandEncoder;
 import qouteall.q_misc_util.Helper;
 
-import java.nio.IntBuffer;
-import java.nio.LongBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Holds the stencil state of the Vulkan stencil portal renderer.
- * Every pipeline that is compiled gets a second variant for render targets with a depth-stencil attachment.
- * The variant has stencil testing baked in and takes the reference and the compare mask from dynamic state.
+ * A render target with a stencil attachment is drawn with render pass layouts that have a depth-stencil format.
+ * Every pipeline that is compiled for such a layout gets stencil testing baked in.
+ * The reference and the compare mask are dynamic state.
  * A compare mask of zero makes the test always pass, which is how the test is turned off.
- * The stencil operation is baked into the variant, so only pipelines registered here ever write the stencil.
+ * The stencil operation is baked into the pipeline, so only pipelines registered here ever write the stencil.
  */
 public class IPVulkanStencil {
     private static final int FORMAT_D32_SFLOAT_S8_UINT = 130;
@@ -68,15 +70,10 @@ public class IPVulkanStencil {
     
     private static final Map<String, StencilMode> PIPELINE_MODES = new ConcurrentHashMap<>();
     
-    private static final ThreadLocal<long[]> PENDING_PIPELINE = ThreadLocal.withInitial(() -> new long[1]);
+    private static final Map<RenderPassLayout, RenderPassLayout> STENCIL_LAYOUTS = new ConcurrentHashMap<>();
     
     private static volatile int formatSupport = -1;
-    private static volatile boolean loggedFirstVariant = false;
-    
-    /**
-     * Makes the next render pass begin with a cleared stencil attachment.
-     */
-    public static volatile boolean clearStencilNextPass = false;
+    private static volatile boolean loggedFirstStencilPipeline = false;
     
     private static int reference = 0;
     private static int compareMask = 0;
@@ -153,7 +150,91 @@ public class IPVulkanStencil {
     }
     
     /**
+     * Returns the layout with every depth attachment replaced by a depth-stencil attachment.
+     * Pipelines are compiled per layout, so the result is cached to keep it the same instance.
+     */
+    public static RenderPassLayout withStencil(RenderPassLayout layout) {
+        return STENCIL_LAYOUTS.computeIfAbsent(layout, IPVulkanStencil::buildStencilLayout);
+    }
+    
+    private static RenderPassLayout buildStencilLayout(RenderPassLayout layout) {
+        RenderPassLayout.Builder builder = RenderPassLayout.builder(layout.name() + " + Stencil");
+        
+        List<RenderPassLayout.Builder.Attachment> attachments = new ArrayList<>();
+        for (GpuFormat format : layout.attachmentFormats()) {
+            attachments.add(builder.withAttachment(
+                format == GpuFormat.D32_FLOAT ? GpuFormat.D32_FLOAT_S8_UINT : format
+            ));
+        }
+        
+        for (RenderPassLayout.Subpass subpass : layout.subpasses()) {
+            RenderPassLayout.Builder.Subpass newSubpass = builder.withSubpass(subpass.name());
+            
+            // An unused slot is stored as -1 and has to stay a gap, because the slot index is the shader binding.
+            for (int i = 0; i < subpass.inputAttachments().size(); i++) {
+                newSubpass.withInputAttachment(lookupAttachment(attachments, subpass.inputAttachments().getByte(i)), i);
+            }
+            for (int i = 0; i < subpass.colorAttachments().size(); i++) {
+                newSubpass.withColorAttachment(lookupAttachment(attachments, subpass.colorAttachments().getByte(i)), i);
+            }
+            
+            if (subpass.depthStencilAttachment() >= 0) {
+                newSubpass.withDepthAttachment(attachments.get(subpass.depthStencilAttachment()));
+            }
+        }
+        
+        return builder.build();
+    }
+    
+    @Nullable
+    private static RenderPassLayout.Builder.Attachment lookupAttachment(
+        List<RenderPassLayout.Builder.Attachment> attachments, int index
+    ) {
+        return index < 0 ? null : attachments.get(index);
+    }
+    
+    /**
+     * Returns whether the pipeline is compiled for a depth-stencil attachment and needs the stencil test added.
+     * A pipeline that already has a stencil test of its own is left alone.
+     */
+    public static boolean addsStencilTest(CompiledRenderPipeline.CreateInfo createInfo) {
+        RenderPassLayout.Subpass subpass = createInfo.subpass();
+        int depthIndex = subpass.depthStencilAttachment();
+        if (depthIndex < 0 || !subpass.renderPassLayout().attachmentFormats().get(depthIndex).hasStencilAspect()) {
+            return false;
+        }
+        
+        DepthStencilState depthStencilState = createInfo.depthStencilState();
+        return depthStencilState == null || depthStencilState.stencilTest() == null;
+    }
+    
+    /**
+     * Bakes the stencil test into the create info of a pipeline.
+     * The dynamic state array lives on the given stack, so the create info is only valid until the stack frame ends.
+     */
+    public static void enableStencilTest(
+        VkGraphicsPipelineCreateInfo.Buffer createInfo, String pipelineName, MemoryStack stack
+    ) {
+        VkPipelineDepthStencilStateCreateInfo depthStencil = Objects.requireNonNull(createInfo.pDepthStencilState());
+        VkPipelineDynamicStateCreateInfo dynamicState = Objects.requireNonNull(createInfo.pDynamicState());
+        StencilMode mode = getMode(pipelineName);
+        
+        depthStencil.stencilTestEnable(true);
+        applyStencilOp(depthStencil.front(), mode);
+        applyStencilOp(depthStencil.back(), mode);
+        
+        dynamicState.pDynamicStates(stack.ints(IPVulkanFrontFace.withFrontFace(STENCIL_DYNAMIC_STATES)));
+        
+        if (!loggedFirstStencilPipeline) {
+            loggedFirstStencilPipeline = true;
+            Helper.LOGGER.info("Immersive Portals compiled its first Vulkan stencil pipeline: {}", pipelineName);
+        }
+    }
+    
+    /**
      * Clears the stencil attachment of the target to zero and keeps its color and depth.
+     * A render pass cannot do this because it loads or clears the depth and the stencil together.
+     * No render pass may be open.
      */
     public static void clearStencil(RenderTarget target) {
         GpuTexture depthTexture = target.getDepthTexture();
@@ -161,82 +242,10 @@ public class IPVulkanStencil {
             return;
         }
         
-        clearStencilNextPass = true;
-        try (RenderPass ignored = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-            () -> "Immersive Portals clear stencil",
-            target.getColorTextureView(), Optional.empty(),
-            target.getDepthTextureView(), OptionalDouble.empty()
-        )) {
-            // The stencil attachment is cleared when the pass begins.
+        GpuDevice device = RenderSystem.tryGetDevice();
+        if (device instanceof FrontendGpuDevice frontend && frontend.backend instanceof VulkanDevice vulkanDevice) {
+            ((IEVulkanCommandEncoder) (Object) vulkanDevice.createCommandEncoder()).ip_clearStencil(depthTexture);
         }
-        finally {
-            clearStencilNextPass = false;
-        }
-    }
-    
-    /**
-     * Compiles the depth-stencil variant of the pipeline that is being compiled.
-     * The create info is changed while the variant compiles, then it is restored.
-     * The restore matters because the compile of the pipeline without depth reuses the same create info.
-     * The handle is picked up by {@link #takePendingStencilPipeline()}.
-     */
-    public static void buildStencilVariant(
-        VkDevice device, long pipelineCache, VkGraphicsPipelineCreateInfo.Buffer createInfo,
-        VkAllocationCallbacks allocator, String pipelineName
-    ) {
-        VkPipelineRenderingCreateInfoKHR rendering = VkPipelineRenderingCreateInfoKHR.create(createInfo.pNext());
-        VkPipelineDepthStencilStateCreateInfo depthStencil = Objects.requireNonNull(createInfo.pDepthStencilState());
-        VkPipelineDynamicStateCreateInfo dynamicState = Objects.requireNonNull(createInfo.pDynamicState());
-        
-        int oldDepthFormat = rendering.depthAttachmentFormat();
-        int oldStencilFormat = rendering.stencilAttachmentFormat();
-        IntBuffer oldDynamicStates = dynamicState.pDynamicStates();
-        StencilMode mode = getMode(pipelineName);
-        
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            rendering.depthAttachmentFormat(FORMAT_D32_SFLOAT_S8_UINT);
-            rendering.stencilAttachmentFormat(FORMAT_D32_SFLOAT_S8_UINT);
-            
-            depthStencil.stencilTestEnable(true);
-            applyStencilOp(depthStencil.front(), mode);
-            applyStencilOp(depthStencil.back(), mode);
-            
-            dynamicState.pDynamicStates(stack.ints(IPVulkanFrontFace.withFrontFace(STENCIL_DYNAMIC_STATES)));
-            
-            LongBuffer handle = stack.callocLong(1);
-            int result = VK12.vkCreateGraphicsPipelines(device, pipelineCache, createInfo, allocator, handle);
-            if (result == 0) {
-                PENDING_PIPELINE.get()[0] = handle.get(0);
-                if (!loggedFirstVariant) {
-                    loggedFirstVariant = true;
-                    Helper.LOGGER.info("Immersive Portals compiled its first Vulkan stencil pipeline variant: {}", pipelineName);
-                }
-            }
-            else {
-                Helper.LOGGER.error("Immersive Portals could not compile the Vulkan stencil variant of {}: {}", pipelineName, result);
-            }
-        }
-        finally {
-            rendering.depthAttachmentFormat(oldDepthFormat);
-            rendering.stencilAttachmentFormat(oldStencilFormat);
-            
-            depthStencil.stencilTestEnable(false);
-            clearStencilOp(depthStencil.front());
-            clearStencilOp(depthStencil.back());
-            
-            dynamicState.pDynamicStates(oldDynamicStates);
-        }
-    }
-    
-    /**
-     * Returns the handle of the variant that was compiled last on this thread, or zero.
-     * The handle is forgotten afterwards.
-     */
-    public static long takePendingStencilPipeline() {
-        long[] pending = PENDING_PIPELINE.get();
-        long handle = pending[0];
-        pending[0] = 0L;
-        return handle;
     }
     
     private static void applyStencilOp(VkStencilOpState state, StencilMode mode) {
@@ -246,16 +255,6 @@ public class IPVulkanStencil {
             .compareOp(mode.compareOp)
             .compareMask(0xFF)
             .writeMask(0xFF)
-            .reference(0);
-    }
-    
-    private static void clearStencilOp(VkStencilOpState state) {
-        state.failOp(0)
-            .passOp(0)
-            .depthFailOp(0)
-            .compareOp(0)
-            .compareMask(0)
-            .writeMask(0)
             .reference(0);
     }
 }

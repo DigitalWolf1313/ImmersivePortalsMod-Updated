@@ -93,7 +93,7 @@ public class PortalLightEmitter {
      * Sets the uniform light level and discards the explicit cell levels.
      */
     public void setLightLevel(int newLevel) {
-        newLevel = Mth.clamp(newLevel, 0, 15);
+        newLevel = Math.clamp(newLevel, 0, 15);
         if (newLevel != lightLevel || !cells.isEmpty()) {
             lightLevel = newLevel;
             cells.clear();

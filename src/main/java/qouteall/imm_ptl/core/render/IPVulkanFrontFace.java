@@ -47,7 +47,7 @@ public class IPVulkanFrontFace {
     
     /**
      * Called when a pipeline is compiled.
-     * The dynamic state buffer is never freed, because the create info is reused for several compiles.
+     * The dynamic state buffer is shared by all pipelines and is never freed.
      */
     public static void onPipelineCompile(boolean deviceSupportsIt, VkGraphicsPipelineCreateInfo.Buffer createInfo) {
         if (!deviceSupportsIt) {

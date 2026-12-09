@@ -249,7 +249,7 @@ public class IrisPortalRenderer extends PortalRenderer {
     
     private void finish() {
         if (!IPBackend.isVulkan()) {
-            GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+            IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
         }
         
         if (RenderStates.getRenderedPortalNum() == 0) {
@@ -365,7 +365,7 @@ public class IrisPortalRenderer extends PortalRenderer {
         GL11.glStencilFunc(GL11.GL_EQUAL, portalLayer, 0xFF);
         GL11.glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
         
-        GlStateManager._enableDepthTest();
+        IPGlHelper.gsm()._enableDepthTest();
         
         boolean result = PortalRenderInfo.renderAndDecideVisibility(portal, () -> {
             ViewAreaRenderer.renderPortalArea(

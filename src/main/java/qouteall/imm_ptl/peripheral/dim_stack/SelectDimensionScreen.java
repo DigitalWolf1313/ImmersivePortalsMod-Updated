@@ -72,10 +72,13 @@ public class SelectDimensionScreen extends Screen {
     }
     
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
+        float delta = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        super.extractRenderState(guiGraphics);
         
-        dimListWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        dimListWidget.extractRenderState(guiGraphics);
         
         guiGraphics.centeredText(
             this.font, this.title.getString(), this.width / 2, 10, -1

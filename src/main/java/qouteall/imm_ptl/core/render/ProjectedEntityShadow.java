@@ -79,7 +79,7 @@ public class ProjectedEntityShadow {
             return;
         }
         
-        float alpha = Mth.clamp(
+        float alpha = Math.clamp(
             powerAtDepth * 0.5F * Lightmap.getBrightness(level.dimensionType(), brightness), 0.0F, 1.0F
         );
         pieces.add(new EntityRenderState.ShadowPiece(

@@ -38,7 +38,7 @@ public class MixinCloudRenderer_Buffers {
     // Each view binds the buffer that it prepared, even when a nested portal view prepared after it.
     // The main view binds the vanilla buffer.
     @Inject(
-        method = "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V",
+        method = "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V",
         at = @At("HEAD")
     )
     private void ip_onRenderHead(CallbackInfo ci) {
@@ -49,7 +49,7 @@ public class MixinCloudRenderer_Buffers {
     @WrapOperation(
         method = {
             "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
-            "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"
+            "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V"
         },
         at = @At(
             value = "INVOKE",

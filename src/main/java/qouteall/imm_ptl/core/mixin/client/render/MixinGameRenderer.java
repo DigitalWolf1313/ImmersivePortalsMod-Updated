@@ -80,7 +80,14 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     private RenderBuffers renderBuffers;
     
     // Improved transparency would mix up the render targets of portal views.
-    @Inject(method = "extractOptions", at = @At("TAIL"))
+    @Inject(
+        method = "extract",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/Options;extractRenderState(Lnet/minecraft/client/renderer/state/OptionsRenderState;)V",
+            shift = At.Shift.AFTER
+        )
+    )
     private void ip_disableImprovedTransparencyInPortalView(CallbackInfo ci) {
         if (WorldRenderInfo.isRendering()) {
             gameRenderState.optionsRenderState.improvedTransparency = false;
@@ -132,9 +139,6 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     
     @Shadow
     private void extractWindow() {}
-    
-    @Shadow
-    private void extractOptions() {}
     
     @Shadow
     private void extractCamera(DeltaTracker deltaTracker, float worldPartialTicks) {}
@@ -276,18 +280,17 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "renderLevel",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V"
         )
     )
     private void wrapRenderLevel(
         LevelRenderer instance, GraphicsResourceAllocator graphicsResourceAllocator,
-        boolean renderOutline, CameraRenderState cameraState, GpuBufferSlice terrainFog,
-        Vector4f fogColor, boolean shouldRenderSky, boolean consistentDepthRequired,
-        Operation<Void> original
+        boolean renderOutline, CameraRenderState cameraState, GpuBufferSlice fogBuffer,
+        boolean consistentDepthRequired, Operation<Void> original
     ) {
         original.call(
-            instance, graphicsResourceAllocator, renderOutline, cameraState, terrainFog,
-            fogColor, shouldRenderSky, consistentDepthRequired
+            instance, graphicsResourceAllocator, renderOutline, cameraState, fogBuffer,
+            consistentDepthRequired
         );
         
         IPCGlobal.renderer.onBeforeHandRendering(new Matrix4f(cameraState.viewRotationMatrix));
@@ -458,7 +461,8 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         ip_extractFogBeforeUpdate(deltaTracker, worldPartialTicks);
         
         extractWindow();
-        extractOptions();
+        minecraft.options.extractRenderState(gameRenderState.optionsRenderState);
+        ip_disableImprovedTransparencyInPortalView(null);
         lightmapRenderStateExtractor.extract(gameRenderState.lightmapRenderState, 1.0F);
         lightmap.render(gameRenderState.lightmapRenderState);
         extractCamera(deltaTracker, worldPartialTicks);
@@ -482,7 +486,8 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
             minecraft.options.getEffectiveRenderDistance(),
             deltaTracker,
             ((GameRenderer) (Object) this).bossOverlayWorldDarkening(worldPartialTicks),
-            minecraft.level
+            minecraft.level,
+            false
         );
     }
     

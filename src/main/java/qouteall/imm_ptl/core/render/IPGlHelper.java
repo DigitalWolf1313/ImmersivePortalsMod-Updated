@@ -27,6 +27,15 @@ import java.util.Objects;
  */
 public class IPGlHelper {
     /**
+     * Returns the OpenGL state manager of the device.
+     * The device caches the GL state in it, so raw state changes must go through it.
+     * Must not be called on Vulkan.
+     */
+    public static GlStateManager gsm() {
+        return ((GlDevice) ((FrontendGpuDevice) RenderSystem.getDevice()).backend).stateManager();
+    }
+    
+    /**
      * Returns the framebuffer object that has the target's color and depth textures attached.
      * It is the one that a vanilla render pass into the target binds, so binding it after such a pass is free.
      * The framebuffer comes from the device's framebuffer cache, which deletes it together with its attachments.
@@ -63,9 +72,9 @@ public class IPGlHelper {
             return;
         }
         
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, getFbo(target));
+        IPGlHelper.gsm()._glBindFramebuffer(GL30.GL_FRAMEBUFFER, getFbo(target));
         if (setViewport) {
-            GlStateManager._viewport(0, 0, target.width, target.height);
+            GL11.glViewport(0, 0, target.width, target.height);
         }
     }
     
@@ -74,7 +83,7 @@ public class IPGlHelper {
             return;
         }
         
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+        IPGlHelper.gsm()._glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
     }
     
     public static void bindRead(RenderTarget target) {
@@ -114,12 +123,12 @@ public class IPGlHelper {
         }
         
         bindWrite(target, true);
-        GlStateManager._disableScissorTest();
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        IPGlHelper.gsm()._disableScissorTest();
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
         GL11.glClearColor(r, g, b, a);
         int mask = GL11.GL_COLOR_BUFFER_BIT;
         if (clearDepth && target.hasDepth()) {
-            GlStateManager._depthMask(true);
+            IPGlHelper.gsm()._depthMask(true);
             GL11.glClearDepth(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
             mask |= GL11.GL_DEPTH_BUFFER_BIT;
         }
@@ -154,10 +163,10 @@ public class IPGlHelper {
         }
         
         bindWrite(target, true);
-        GlStateManager._disableScissorTest();
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALPHA);
+        IPGlHelper.gsm()._disableScissorTest();
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALPHA);
         GL11.glClearColor(0, 0, 0, alpha);
         GlStateManager._clear(GL11.GL_COLOR_BUFFER_BIT);
-        GlStateManager._colorMask(ColorTargetState.WRITE_ALL);
+        IPGlHelper.gsm()._colorMask(ColorTargetState.WRITE_ALL);
     }
 }

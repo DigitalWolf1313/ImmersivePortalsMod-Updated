@@ -82,6 +82,15 @@ public abstract class MixinChunkMap_E implements IEChunkMap {
         ci.cancel();
     }
     
+    /**
+     * Vanilla calls this from {@code ServerLevel.tick} outside of a forced redirect.
+     * {@link EntitySync} sends the entity changes itself.
+     */
+    @Inject(method = "sendEntityChanges", at = @At("HEAD"), cancellable = true)
+    private void onSendEntityChanges(CallbackInfo ci) {
+        ci.cancel();
+    }
+    
     @Override
     public void ip_onPlayerUnload(ServerPlayer oldPlayer) {
         entityMap.values().forEach(obj -> {

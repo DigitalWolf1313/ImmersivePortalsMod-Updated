@@ -58,7 +58,7 @@ public class IPConfigGUI {
         
         configScreen.childrenL().add(0, button);
         ScreenEvents.afterExtract(screen).register(
-            (s, graphics, mouseX, mouseY, delta) -> button.extractRenderState(graphics, mouseX, mouseY, delta)
+            (s, graphics) -> button.extractRenderState(graphics)
         );
     }
 }

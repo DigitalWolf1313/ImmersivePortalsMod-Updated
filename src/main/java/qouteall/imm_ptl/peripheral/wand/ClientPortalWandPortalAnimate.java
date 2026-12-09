@@ -580,7 +580,7 @@ public class ClientPortalWandPortalAnimate {
             
             track.keyframes.add(new Keyframe(
                 UnilateralPortalState.fromTag(tag.getCompoundOrEmpty("state")),
-                Mth.clamp(tag.getIntOr("durationTicks", 0), 0, MAX_DURATION_TICKS),
+                Math.clamp(tag.getIntOr("durationTicks", 0), 0, MAX_DURATION_TICKS),
                 easing
             ));
         }
@@ -925,7 +925,7 @@ public class ClientPortalWandPortalAnimate {
         if (track.keyframes.isEmpty()) {
             return;
         }
-        track.selectedIndex = Mth.clamp(index, 0, track.keyframes.size() - 1);
+        track.selectedIndex = Math.clamp(index, 0, track.keyframes.size() - 1);
         sendSideState(track.keyframes.get(track.selectedIndex).state());
     }
     
@@ -937,7 +937,7 @@ public class ClientPortalWandPortalAnimate {
         }
         
         Keyframe keyframe = track.keyframes.get(track.selectedIndex);
-        int newDuration = Mth.clamp(keyframe.durationTicks() + deltaTicks, 0, MAX_DURATION_TICKS);
+        int newDuration = Math.clamp(keyframe.durationTicks() + deltaTicks, 0, MAX_DURATION_TICKS);
         track.keyframes.set(track.selectedIndex, new Keyframe(keyframe.state(), newDuration, keyframe.easing()));
     }
     

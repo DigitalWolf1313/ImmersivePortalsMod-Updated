@@ -6,7 +6,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import qouteall.q_misc_util.Helper;
@@ -55,6 +56,7 @@ public final class WikiRemoteImages {
         // Only accessed on the render thread.
         @Nullable
         Identifier texture;
+        TextureResources resources;
         
         Entry(String id) {
             this.id = id;
@@ -138,15 +140,20 @@ public final class WikiRemoteImages {
         if (entry.texture == null) {
             try (InputStream in = Files.newInputStream(entry.file)) {
                 NativeImage image = NativeImage.read(in);
-                DynamicTexture texture = new DynamicTexture(() -> "imm_ptl_wiki_image", image) {
-                    {
-                        this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-                    }
-                };
+                TextureResources resources;
+                try (image) {
+                    resources = TextureResources.from2dImage(
+                        () -> "imm_ptl_wiki_image", image,
+                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                    );
+                }
                 Identifier location =
                     Identifier.fromNamespaceAndPath("immersive_portals", "wiki_remote/" + entry.id);
-                Minecraft.getInstance().getTextureManager().register(location, texture);
+                Minecraft.getInstance().getTextureManager().registerProvider(
+                    location, new ExternalTextureProvider(resources)
+                );
                 
+                entry.resources = resources;
                 entry.texture = location;
             }
             catch (IOException | RuntimeException e) {
@@ -164,6 +171,10 @@ public final class WikiRemoteImages {
             if (entry.texture != null) {
                 Minecraft.getInstance().getTextureManager().release(entry.texture);
                 entry.texture = null;
+            }
+            if (entry.resources != null) {
+                entry.resources.close();
+                entry.resources = null;
             }
         }
     }

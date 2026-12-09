@@ -13,12 +13,15 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 
 import java.util.List;
+import net.minecraft.client.gui.components.debug.DebugGroup;
 
 /**
  * The debug screen is built from entries now. The FPS entry is in every default profile, so it carries the portal text.
  */
 @Mixin(DebugEntryFps.class)
 public class MixinDebugScreenOverlay {
+    private static final DebugGroup IP_DEBUG_GROUP = DebugGroup.Builder.titled("Immersive Portals").build();
+    
     @Inject(method = "display", at = @At("TAIL"))
     private void onDisplay(
         DebugScreenDisplayer displayer, @Nullable Level level,
@@ -31,7 +34,7 @@ public class MixinDebugScreenOverlay {
                 displayer.addPriorityLine(line);
             }
             else {
-                displayer.addLine(line);
+                displayer.addToGroup(IP_DEBUG_GROUP, line);
             }
         }
     }
