@@ -221,6 +221,8 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         
         IPCGlobal.renderer.onBeforeTranslucentRendering(modelView);
         
+        ip_copyDepthToTransparencyTargets();
+        
         RenderSystem.setShaderFog(shaderFog);
         
         MyGameRenderer.resetDiffuseLighting();
@@ -231,6 +233,29 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         
         // The translucent entity features are drawn with the portal clipping.
         FrontClipping.updateInnerClipping(modelView);
+    }
+    
+    // Vanilla copies the main depth into the transparency targets before the translucent features are drawn.
+    // The portal views are drawn after that copy, so the targets would not occlude what is behind a portal.
+    // Without a new copy, translucent terrain, particles and items behind a portal show up inside it.
+    // The targets are null when the transparency chain is not used, such as inside a portal view.
+    @Unique
+    private void ip_copyDepthToTransparencyTargets() {
+        if (targets.main == null) {
+            return;
+        }
+        
+        RenderTarget mainTarget = targets.main.get();
+        ip_copyDepthIfPresent(targets.translucent, mainTarget);
+        ip_copyDepthIfPresent(targets.itemEntity, mainTarget);
+        ip_copyDepthIfPresent(targets.particles, mainTarget);
+    }
+    
+    @Unique
+    private static void ip_copyDepthIfPresent(@Nullable ResourceHandle<RenderTarget> target, RenderTarget source) {
+        if (target != null) {
+            target.get().copyDepthFrom(source);
+        }
     }
 
     @WrapOperation(
