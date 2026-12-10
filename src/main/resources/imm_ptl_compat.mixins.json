@@ -49,6 +49,7 @@
     "punchymods.MixinPunchyPendulum",
     "emf.MixinEntityModelFeaturesLODHandler",
     "distanthorizons.MixinDistantHorizonsActualLevel",
+    "distanthorizons.MixinDistantHorizonsRenderLevel",
     "distanthorizons.MixinDistantHorizonsLightmapLevel",
     "distanthorizons.MixinDistantHorizonsBeforeRenderEvent",
     "distanthorizons.MixinDistantHorizonsVanillaFog",
