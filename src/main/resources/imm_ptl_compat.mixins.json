@@ -54,7 +54,9 @@
     "distanthorizons.MixinDistantHorizonsBeforeRenderEvent",
     "distanthorizons.MixinDistantHorizonsVanillaFog",
     "distanthorizons.MixinDistantHorizonsCopyShader",
-    "distanthorizons.MixinDistantHorizonsBlazeCopyRenderer"
+    "distanthorizons.MixinDistantHorizonsBlazeCopyRenderer",
+    "distanthorizons.MixinDistantHorizonsFadePass",
+    "distanthorizons.MixinDistantHorizonsGlVanillaFade"
   ],
   "injectors": {
     "defaultRequire": 1
