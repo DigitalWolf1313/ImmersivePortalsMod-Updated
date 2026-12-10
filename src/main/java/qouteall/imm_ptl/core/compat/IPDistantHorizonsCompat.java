@@ -2,18 +2,21 @@ package qouteall.imm_ptl.core.compat;
 
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.config.EDhApiMcRenderingFadeMode;
+import com.seibel.distanthorizons.api.enums.config.EDhApiRenderingEngine;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfig;
-import com.seibel.distanthorizons.common.render.blaze.BlazeDhRenderApiDefinition;
+import com.seibel.distanthorizons.api.interfaces.render.IDhApiRenderProxy;
+import com.seibel.distanthorizons.api.objects.DhApiResult;
 import com.seibel.distanthorizons.common.render.openGl.GlDhMetaRenderer;
+import com.seibel.distanthorizons.common.render.openGl.postProcessing.fade.GlDhVanillaFadeShader;
+import com.seibel.distanthorizons.core.api.internal.ClientApi;
+import com.seibel.distanthorizons.core.util.math.DhMat4f;
 import com.seibel.distanthorizons.common.wrappers.world.ClientLevelWrapper;
 import com.seibel.distanthorizons.core.config.Config;
 import com.seibel.distanthorizons.core.level.ClientLevelModule;
 import com.seibel.distanthorizons.core.level.DhClientLevel;
 import com.seibel.distanthorizons.core.level.DhClientServerLevel;
 import com.seibel.distanthorizons.core.level.IDhLevel;
-import com.seibel.distanthorizons.core.dependencyInjection.SingletonInjector;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
-import com.seibel.distanthorizons.core.wrapperInterfaces.render.AbstractDhRenderApiDefinition;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import net.fabricmc.loader.api.FabricLoader;
@@ -39,14 +42,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.ArrayList;
 
 /**
  * Keeps the Distant Horizons fade input intact while portal views render.
  * Core rendering code reaches Distant Horizons only through this class,
  * so it stays safe to load when Distant Horizons is absent.
  * <p>
- * The active meta framebuffer and {@code vanillaFadeMode} are read from Distant Horizons internals,
- * because the API does not expose them.
+ * The Distant Horizons API is used wherever it exposes the needed data.
+ * The quad tree, the {@code vanillaFadeMode} config entry and the active OpenGL framebuffer
+ * are read from Distant Horizons internals, because the API does not expose them.
  */
 public class IPDistantHorizonsCompat {
     
@@ -71,12 +76,27 @@ public class IPDistantHorizonsCompat {
         long lastTickNanos;
     }
     
-    // The frame whose fade input the backup holds.
-    private static int backupFrameIndex = -1;
-    private static boolean hasBackup = false;
-    private static boolean backupUsesBlaze = false;
-    // 0 means not known yet, 1 means Blaze3D backend, 2 means OpenGL backend.
-    private static int blazeBackendState = 0;
+    /**
+     * What a portal view overwrites and its parent view reads again.
+     */
+    private static class ViewBackup {
+        // The frame whose fade input the backup holds.
+        int frameIndex = -1;
+        boolean hasFadeInput;
+        boolean usesBlaze;
+        @Nullable IPDistantHorizonsBlazeBackup blaze;
+        @Nullable IPDistantHorizonsGlBackup gl;
+        
+        @Nullable DhMat4f mcModelViewMatrix;
+        @Nullable DhMat4f mcProjectionMatrix;
+        @Nullable IClientLevelWrapper levelWrapper;
+        float partialTickTime;
+    }
+    
+    // Indexed by the number of portal views around the parent view.
+    private static final List<ViewBackup> viewBackups = new ArrayList<>();
+    private static int portalViewDepth = 0;
+    
     private static boolean failed = false;
     private static boolean loggedFirstUse = false;
     
@@ -173,60 +193,103 @@ public class IPDistantHorizonsCompat {
     }
     
     /**
-     * Backs up the fade input before an outermost portal view renders.
+     * Backs up what the parent view needs before a portal view renders.
      */
-    public static void beforeOuterPortalView() {
-        if (isDHPresent) {
-            save();
+    public static void beforePortalView() {
+        if (!isDHPresent) {
+            return;
         }
+        
+        if (viewBackups.size() <= portalViewDepth) {
+            viewBackups.add(new ViewBackup());
+        }
+        ViewBackup backup = viewBackups.get(portalViewDepth);
+        
+        // Distant Horizons only sets these at the start of a view, and fades again after its portals.
+        backup.mcModelViewMatrix = ClientApi.RENDER_STATE.mcModelViewMatrix;
+        backup.mcProjectionMatrix = ClientApi.RENDER_STATE.mcProjectionMatrix;
+        backup.levelWrapper = ClientApi.RENDER_STATE.clientLevelWrapper;
+        backup.partialTickTime = ClientApi.RENDER_STATE.partialTickTime;
+        
+        saveFadeInput(backup, portalViewDepth == 0);
+        portalViewDepth++;
     }
     
     /**
-     * Restores the fade input after an outermost portal view has rendered.
+     * Restores what {@link #beforePortalView} backed up.
      */
-    public static void afterOuterPortalView() {
-        if (isDHPresent) {
-            restore();
+    public static void afterPortalView() {
+        if (!isDHPresent) {
+            return;
         }
+        
+        portalViewDepth--;
+        ViewBackup backup = viewBackups.get(portalViewDepth);
+        
+        ClientApi.RENDER_STATE.mcModelViewMatrix = backup.mcModelViewMatrix;
+        ClientApi.RENDER_STATE.mcProjectionMatrix = backup.mcProjectionMatrix;
+        ClientApi.RENDER_STATE.clientLevelWrapper = backup.levelWrapper;
+        ClientApi.RENDER_STATE.partialTickTime = backup.partialTickTime;
+        
+        restoreFadeInput(backup);
     }
     
-    private static void save() {
-        hasBackup = false;
+    /**
+     * Returns true when the fade can be limited to the portal view that is rendering.
+     */
+    public static boolean canFadeInPortalView() {
+        return !failed && GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+    }
+    
+    private static void saveFadeInput(ViewBackup backup, boolean isOuterWorld) {
+        backup.hasFadeInput = false;
         
         if (failed || !isFadeInputNeeded()) {
             return;
         }
         
-        // Every restore writes the same contents back,
-        // so a backup taken for one portal view stays valid for the other views of the frame.
-        if (backupFrameIndex == RenderStates.frameIndex) {
-            hasBackup = true;
+        // The outer world's fade input is the same for all of its portal views in a frame,
+        // while deeper views differ from each other.
+        if (isOuterWorld && backup.frameIndex == RenderStates.frameIndex) {
+            backup.hasFadeInput = true;
             return;
         }
         
-        boolean useBlaze = isBlazeBackend();
+        EDhApiRenderingEngine engine = getRenderingEngine();
+        if (engine != EDhApiRenderingEngine.BLAZE_3D && engine != EDhApiRenderingEngine.OPEN_GL) {
+            // Distant Horizons has not bound a renderer yet, or an API override draws the LODs.
+            return;
+        }
+        boolean useBlaze = engine == EDhApiRenderingEngine.BLAZE_3D;
         
         var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         int width = mainTarget.width;
         int height = mainTarget.height;
         
         if (useBlaze) {
-            runPreservingGlState(IPDistantHorizonsBlazeBackup::save);
-            if (!IPDistantHorizonsBlazeBackup.hasContent) {
+            if (backup.blaze == null) {
+                backup.blaze = new IPDistantHorizonsBlazeBackup();
+            }
+            runPreservingGlState(backup.blaze::save);
+            if (!backup.blaze.hasContent) {
                 return;
             }
         }
         else {
-            runPreservingGlState(() -> IPDistantHorizonsGlBackup.save(width, height));
-            if (!IPDistantHorizonsGlBackup.hasContent) {
+            if (backup.gl == null) {
+                backup.gl = new IPDistantHorizonsGlBackup();
+            }
+            IPDistantHorizonsGlBackup gl = backup.gl;
+            runPreservingGlState(() -> gl.save(width, height));
+            if (!gl.hasContent) {
                 return;
             }
         }
         
         if (!failed) {
-            hasBackup = true;
-            backupUsesBlaze = useBlaze;
-            backupFrameIndex = RenderStates.frameIndex;
+            backup.hasFadeInput = true;
+            backup.usesBlaze = useBlaze;
+            backup.frameIndex = RenderStates.frameIndex;
             
             if (!loggedFirstUse) {
                 loggedFirstUse = true;
@@ -238,29 +301,35 @@ public class IPDistantHorizonsCompat {
         }
     }
     
-    private static boolean isBlazeBackend() {
-        if (blazeBackendState == 0) {
-            AbstractDhRenderApiDefinition definition =
-                SingletonInjector.INSTANCE.get(AbstractDhRenderApiDefinition.class);
-            if (definition == null) {
-                return false;
-            }
-            blazeBackendState = definition instanceof BlazeDhRenderApiDefinition ? 1 : 2;
+    /**
+     * Returns the rendering engine Distant Horizons draws with.
+     * Returns null when no renderer has been bound yet.
+     */
+    @Nullable
+    private static EDhApiRenderingEngine getRenderingEngine() {
+        IDhApiRenderProxy renderProxy = DhApi.Delayed.renderProxy;
+        if (renderProxy == null) {
+            return null;
         }
-        return blazeBackendState == 1;
+        
+        try {
+            return renderProxy.getRenderingEngine();
+        }
+        catch (IllegalStateException e) {
+            return null;
+        }
     }
     
-    private static void restore() {
-        if (!hasBackup) {
+    private static void restoreFadeInput(ViewBackup backup) {
+        if (!backup.hasFadeInput) {
             return;
         }
-        hasBackup = false;
         
-        if (backupUsesBlaze) {
-            runPreservingGlState(IPDistantHorizonsBlazeBackup::restore);
+        if (backup.usesBlaze) {
+            runPreservingGlState(backup.blaze::restore);
         }
         else {
-            runPreservingGlState(IPDistantHorizonsGlBackup::restore);
+            runPreservingGlState(backup.gl::restore);
         }
     }
     
@@ -300,45 +369,80 @@ public class IPDistantHorizonsCompat {
     public static void beforeLodCopy() {
         copyStencilAttached = false;
         
-        if (copyStencilFailed || !GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
-            return;
-        }
-        
         // A shader pack makes Distant Horizons draw through its own framebuffer override.
         if (IrisInterface.invoker.isShaders()) {
             return;
         }
         
-        int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
-        if (dhFramebuffer <= 0) {
+        copyStencilAttached = attachPortalStencil(GlDhMetaRenderer.INSTANCE.getActiveFramebufferId());
+    }
+    
+    private static boolean fadeStencilAttached = false;
+    
+    /**
+     * Must be called right before the OpenGL backend draws the vanilla fade.
+     * The fade framebuffer has no stencil bits, so a portal view's fade would cover the whole screen.
+     * The fade shader samples the attached depth texture,
+     * which works because it neither tests nor writes depth or stencil.
+     */
+    public static void beforeVanillaFade() {
+        fadeStencilAttached = attachPortalStencil(GlDhVanillaFadeShader.INSTANCE.frameBuffer);
+    }
+    
+    /**
+     * Must be called right after the OpenGL backend has drawn the vanilla fade.
+     */
+    public static void afterVanillaFade() {
+        if (!fadeStencilAttached) {
             return;
+        }
+        fadeStencilAttached = false;
+        
+        int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, GlDhVanillaFadeShader.INSTANCE.frameBuffer);
+        GL30.glFramebufferTexture2D(
+            GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL11.GL_TEXTURE_2D, 0, 0
+        );
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);
+    }
+    
+    /**
+     * Attaches Minecraft's depth-stencil texture to the framebuffer while the stencil test is active.
+     * Returns true when it was attached.
+     */
+    private static boolean attachPortalStencil(int framebuffer) {
+        if (copyStencilFailed || framebuffer <= 0 || !GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
+            return false;
         }
         
         if (!(Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTexture() instanceof GlTexture depthTexture)) {
-            return;
+            return false;
         }
         int depthTextureId = depthTexture.glId();
         if (!StencilTargetHelper.isDepthStencilTexture(depthTextureId)) {
-            return;
+            return false;
         }
         
         int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         try {
-            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, dhFramebuffer);
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
             GL30.glFramebufferTexture2D(
                 GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTextureId, 0
             );
-            copyStencilAttached = true;
             
             if (!loggedFirstCopyStencil) {
                 loggedFirstCopyStencil = true;
-                Helper.LOGGER.info("Distant Horizons LOD copy now respects the portal stencil");
+                Helper.LOGGER.info("Distant Horizons drawing now respects the portal stencil");
             }
+            return true;
         }
         catch (Throwable e) {
             copyStencilFailed = true;
-            Helper.LOGGER.error("Attaching the stencil to the Distant Horizons LOD copy failed and is disabled", e);
+            Helper.LOGGER.error("Attaching the portal stencil to Distant Horizons failed and is disabled", e);
+            return false;
         }
         finally {
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
@@ -357,7 +461,7 @@ public class IPDistantHorizonsCompat {
         copyStencilAttached = false;
         
         int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
-        int dhDepthTextureId = GlDhMetaRenderer.INSTANCE.getActiveDepthTextureId();
+        int dhDepthTextureId = getDhDepthTextureGlId();
         if (dhFramebuffer <= 0 || dhDepthTextureId <= 0) {
             return;
         }
@@ -383,6 +487,20 @@ public class IPDistantHorizonsCompat {
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);
         }
+    }
+    
+    /**
+     * Returns the OpenGL name of the depth texture Distant Horizons draws into.
+     * Returns -1 when it does not exist yet.
+     */
+    private static int getDhDepthTextureGlId() {
+        IDhApiRenderProxy renderProxy = DhApi.Delayed.renderProxy;
+        if (renderProxy == null) {
+            return -1;
+        }
+        
+        DhApiResult<Integer> result = renderProxy.getDhDepthTextureGlId();
+        return result.success && result.payload != null ? result.payload : -1;
     }
     
     private static void runPreservingGlState(Runnable action) {

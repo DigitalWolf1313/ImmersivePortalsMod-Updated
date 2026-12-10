@@ -12,21 +12,21 @@ import org.lwjgl.opengl.GL30;
  */
 public class IPDistantHorizonsGlBackup {
     
-    private static int backupFramebuffer = -1;
-    private static int colorRenderbuffer = -1;
-    private static int depthRenderbuffer = -1;
-    private static int backupWidth = 0;
-    private static int backupHeight = 0;
+    private int backupFramebuffer = -1;
+    private int colorRenderbuffer = -1;
+    private int depthRenderbuffer = -1;
+    private int backupWidth = 0;
+    private int backupHeight = 0;
     
     /**
      * True when the last save copied something.
      */
-    public static boolean hasContent = false;
+    public boolean hasContent = false;
     
     /**
      * Must be called with the raw GL framebuffer and renderbuffer bindings preserved by the caller.
      */
-    public static void save(int width, int height) {
+    public void save(int width, int height) {
         hasContent = false;
     
         int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
@@ -42,7 +42,7 @@ public class IPDistantHorizonsGlBackup {
     /**
      * Must be called with the raw GL framebuffer bindings preserved by the caller.
      */
-    public static void restore() {
+    public void restore() {
         if (!hasContent) {
             return;
         }
@@ -55,7 +55,7 @@ public class IPDistantHorizonsGlBackup {
         blit(backupFramebuffer, dhFramebuffer, backupWidth, backupHeight);
     }
     
-    private static void ensureBackupBuffers(int width, int height) {
+    private void ensureBackupBuffers(int width, int height) {
         if (backupFramebuffer == -1) {
             backupFramebuffer = GL30.glGenFramebuffers();
             colorRenderbuffer = GL30.glGenRenderbuffers();
@@ -90,7 +90,7 @@ public class IPDistantHorizonsGlBackup {
         backupHeight = height;
     }
     
-    private static void blit(int readFramebuffer, int drawFramebuffer, int width, int height) {
+    private void blit(int readFramebuffer, int drawFramebuffer, int width, int height) {
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
         GL11.glDisable(GL11.GL_SCISSOR_TEST);

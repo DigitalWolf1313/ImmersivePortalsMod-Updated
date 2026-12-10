@@ -140,10 +140,7 @@ public class MyGameRenderer {
         WorldRenderInfo worldRenderInfo,
         Consumer<Runnable> invokeWrapper
     ) {
-        boolean isOutermost = !WorldRenderInfo.isRendering();
-        if (isOutermost) {
-            IPDistantHorizonsCompat.beforeOuterPortalView();
-        }
+        IPDistantHorizonsCompat.beforePortalView();
         
         WorldRenderInfo.pushRenderInfo(worldRenderInfo);
         
@@ -158,9 +155,7 @@ public class MyGameRenderer {
         
         WorldRenderInfo.popRenderInfo();
         
-        if (isOutermost) {
-            IPDistantHorizonsCompat.afterOuterPortalView();
-        }
+        IPDistantHorizonsCompat.afterPortalView();
     }
     
     private static void switchAndRenderTheWorld(
