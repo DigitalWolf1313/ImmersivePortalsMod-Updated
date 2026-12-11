@@ -90,6 +90,10 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return DHLoaded;
         }
         
+        if (mixinClassName.contains("Xaero")) {
+            return fabricLoader.isModLoaded("xaeroworldmap");
+        }
+        
         return false;
     }
     
