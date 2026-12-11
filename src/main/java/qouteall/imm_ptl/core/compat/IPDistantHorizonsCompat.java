@@ -18,6 +18,7 @@ import com.seibel.distanthorizons.core.level.DhClientServerLevel;
 import com.seibel.distanthorizons.core.level.IDhLevel;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -32,7 +33,10 @@ import org.lwjgl.opengl.GL30;
 
 import qouteall.imm_ptl.core.compat.distanthorizons_compatibility.IPDistantHorizonsBlazeBackup;
 import qouteall.imm_ptl.core.compat.distanthorizons_compatibility.IPDistantHorizonsGlBackup;
+import qouteall.imm_ptl.core.compat.distanthorizons_compatibility.IPDistantHorizonsVulkanBackup;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
+import qouteall.imm_ptl.core.render.IPBackend;
+import qouteall.imm_ptl.core.render.IPVulkanStencil;
 import qouteall.imm_ptl.core.render.StencilTargetHelper;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
@@ -84,6 +88,8 @@ public class IPDistantHorizonsCompat {
         int frameIndex = -1;
         boolean hasFadeInput;
         boolean usesBlaze;
+        boolean usesVulkan;
+        @Nullable IPDistantHorizonsVulkanBackup vulkan;
         @Nullable IPDistantHorizonsBlazeBackup blaze;
         @Nullable IPDistantHorizonsGlBackup gl;
         
@@ -238,7 +244,34 @@ public class IPDistantHorizonsCompat {
      * Returns true when the fade can be limited to the portal view that is rendering.
      */
     public static boolean canFadeInPortalView() {
-        return !failed && GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+        if (failed) {
+            return false;
+        }
+        
+        if (IPBackend.isVulkan()) {
+            return getVulkanStencilDepth() != null;
+        }
+        
+        return GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+    }
+    
+    /**
+     * Returns Minecraft's depth texture when the portal stencil is active and the texture has stencil bits.
+     * Returns null on the OpenGL backend.
+     * A Vulkan render pass only tests the stencil when its depth attachment has a stencil aspect.
+     * The compare mask is zero while no portal view limits the drawing.
+     */
+    @Nullable
+    public static GpuTexture getVulkanStencilDepth() {
+        if (!IPBackend.isVulkan() || IPVulkanStencil.getCompareMask() == 0) {
+            return null;
+        }
+        
+        GpuTexture depthTexture = Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTexture();
+        if (depthTexture == null || !depthTexture.getFormat().hasStencilAspect()) {
+            return null;
+        }
+        return depthTexture;
     }
     
     private static void saveFadeInput(ViewBackup backup, boolean isOuterWorld) {
@@ -266,7 +299,17 @@ public class IPDistantHorizonsCompat {
         int width = mainTarget.width;
         int height = mainTarget.height;
         
-        if (useBlaze) {
+        boolean useVulkan = IPBackend.isVulkan();
+        if (useVulkan) {
+            if (backup.vulkan == null) {
+                backup.vulkan = new IPDistantHorizonsVulkanBackup();
+            }
+            runPreservingGlState(backup.vulkan::save);
+            if (!backup.vulkan.hasContent) {
+                return;
+            }
+        }
+        else if (useBlaze) {
             if (backup.blaze == null) {
                 backup.blaze = new IPDistantHorizonsBlazeBackup();
             }
@@ -289,13 +332,14 @@ public class IPDistantHorizonsCompat {
         if (!failed) {
             backup.hasFadeInput = true;
             backup.usesBlaze = useBlaze;
+            backup.usesVulkan = useVulkan;
             backup.frameIndex = RenderStates.frameIndex;
             
             if (!loggedFirstUse) {
                 loggedFirstUse = true;
                 Helper.LOGGER.info(
                     "Distant Horizons fade input backup is active ({}x{}, {} backend)",
-                    width, height, useBlaze ? "Blaze3D" : "OpenGL"
+                    width, height, useVulkan ? "Vulkan" : useBlaze ? "Blaze3D" : "OpenGL"
                 );
             }
         }
@@ -325,7 +369,10 @@ public class IPDistantHorizonsCompat {
             return;
         }
         
-        if (backup.usesBlaze) {
+        if (backup.usesVulkan) {
+            runPreservingGlState(backup.vulkan::restore);
+        }
+        else if (backup.usesBlaze) {
             runPreservingGlState(backup.blaze::restore);
         }
         else {
@@ -369,6 +416,10 @@ public class IPDistantHorizonsCompat {
     public static void beforeLodCopy() {
         copyStencilAttached = false;
         
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         // A shader pack makes Distant Horizons draw through its own framebuffer override.
         if (IrisInterface.invoker.isShaders()) {
             return;
@@ -386,6 +437,10 @@ public class IPDistantHorizonsCompat {
      * which works because it neither tests nor writes depth or stencil.
      */
     public static void beforeVanillaFade() {
+        if (IPBackend.isVulkan()) {
+            return;
+        }
+        
         fadeStencilAttached = attachPortalStencil(GlDhVanillaFadeShader.INSTANCE.frameBuffer);
     }
     
@@ -413,7 +468,7 @@ public class IPDistantHorizonsCompat {
      * Returns true when it was attached.
      */
     private static boolean attachPortalStencil(int framebuffer) {
-        if (copyStencilFailed || framebuffer <= 0 || !GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
+        if (copyStencilFailed || IPBackend.isVulkan() || framebuffer <= 0 || !GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
             return false;
         }
         
@@ -504,6 +559,18 @@ public class IPDistantHorizonsCompat {
     }
     
     private static void runPreservingGlState(Runnable action) {
+        if (IPBackend.isVulkan()) {
+            // Raw OpenGL calls are invalid on the Vulkan backend.
+            try {
+                action.run();
+            }
+            catch (Throwable e) {
+                failed = true;
+                Helper.LOGGER.error("Distant Horizons fade input backup failed and is disabled", e);
+            }
+            return;
+        }
+        
         int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int previousRenderbuffer = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
