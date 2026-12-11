@@ -666,7 +666,7 @@ public class BlockManipulationServer {
      * interaction logic uses the target's dimension. Restores the player unless the
      * interaction mounted them, in which case it completes the teleport.
      */
-    private static void withPlayerRelocatedThroughPortals(
+    static void withPlayerRelocatedThroughPortals(
         ServerPlayer player, List<Portal> portals, ServerLevel world, Runnable action
     ) {
         if (portals.isEmpty()) {
