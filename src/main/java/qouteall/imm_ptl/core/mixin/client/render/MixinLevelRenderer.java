@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -362,6 +363,14 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                 OptionalDouble.empty()
             )) {
             RenderSystem.bindDefaultUniforms(newPass);
+            
+            // The terrain pipelines bind the water mask sampler, but the default uniforms do not include it.
+            newPass.setUniform(
+                "WaterMaskSampler",
+                targets.waterMask.get().getColorTextureView(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+            );
+            
             original.call(instance, sections, improvedFogTextures, featureFrame, newPass, hasWaterMask);
         }
     }
