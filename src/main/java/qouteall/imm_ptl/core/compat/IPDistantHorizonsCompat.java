@@ -6,6 +6,7 @@ import com.seibel.distanthorizons.api.enums.config.EDhApiRenderingEngine;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfig;
 import com.seibel.distanthorizons.api.interfaces.render.IDhApiRenderProxy;
 import com.seibel.distanthorizons.api.objects.DhApiResult;
+import com.seibel.distanthorizons.common.render.blaze.apply.BlazeDhMcCompositeRenderer;
 import com.seibel.distanthorizons.common.render.openGl.GlDhMetaRenderer;
 import com.seibel.distanthorizons.common.render.openGl.postProcessing.fade.GlDhVanillaFadeShader;
 import com.seibel.distanthorizons.core.api.internal.ClientApi;
@@ -238,6 +239,42 @@ public class IPDistantHorizonsCompat {
         ClientApi.RENDER_STATE.partialTickTime = backup.partialTickTime;
         
         restoreFadeInput(backup);
+    }
+    
+    private static boolean compositeFailed = false;
+    private static boolean loggedFirstComposite = false;
+    
+    /**
+     * Must be called while no render pass is open, right before the portal views of a view render.
+     * Since Minecraft 26.4 the Blaze3D backend of Distant Horizons draws a view's LODs into Minecraft's main pass.
+     * That draw only happens after the portal views, which is too late.
+     * Each portal view re-renders the shared Distant Horizons textures and replaces the uniforms and the pending flag.
+     * The outer view would then composite nothing, or the LODs of a portal view.
+     * Compositing here draws the LODs while the textures still belong to this view.
+     * A portal view draws over its own screen area afterwards.
+     * The composite does nothing when Distant Horizons has not rendered a frame for this view.
+     */
+    public static void compositeLodsBeforePortalViews() {
+        if (!isDHPresent || compositeFailed || IrisInterface.invoker.isShaders()) {
+            return;
+        }
+        
+        if (getRenderingEngine() != EDhApiRenderingEngine.BLAZE_3D) {
+            return;
+        }
+        
+        try {
+            BlazeDhMcCompositeRenderer.INSTANCE.tryRenderWithOwnRenderPass();
+            
+            if (!loggedFirstComposite) {
+                loggedFirstComposite = true;
+                Helper.LOGGER.info("Distant Horizons LODs are now composited before the portal views");
+            }
+        }
+        catch (Throwable e) {
+            compositeFailed = true;
+            Helper.LOGGER.error("Compositing Distant Horizons LODs before the portal views failed and is disabled", e);
+        }
     }
     
     /**

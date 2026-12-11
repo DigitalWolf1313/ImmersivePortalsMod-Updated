@@ -19,6 +19,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.SubmitNodeCollection;
+import qouteall.imm_ptl.core.compat.IPDistantHorizonsCompat;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IESubmitNodeStorage;
 import java.util.ArrayDeque;
@@ -391,6 +392,9 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     @Unique
     private void ip_renderPortalsBeforeTranslucent(GpuBufferSlice terrainFog) {
         Matrix4f modelView = ip_currentModelView();
+        
+        // The portal views overwrite the Distant Horizons textures and uniforms that this view's LODs need.
+        IPDistantHorizonsCompat.compositeLodsBeforePortalViews();
         
         ip_drawDeferredOuterClippedEntities();
         
