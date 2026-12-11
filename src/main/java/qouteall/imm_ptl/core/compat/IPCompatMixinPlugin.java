@@ -67,6 +67,10 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return fabricLoader.isModLoaded("distanthorizons");
         }
         
+        if (mixinClassName.contains("Xaero")) {
+            return fabricLoader.isModLoaded("xaeroworldmap");
+        }
+        
         return false;
     }
     

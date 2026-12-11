@@ -46,6 +46,7 @@
     "sodium.MixinSodiumWorldRenderer"
   ],
   "client": [
+    "xaero.MixinXaeroMapProcessor",
     "punchymods.MixinPunchyMovement",
     "punchymods.MixinPunchyPendulum",
     "emf.MixinEntityModelFeaturesLODHandler",
