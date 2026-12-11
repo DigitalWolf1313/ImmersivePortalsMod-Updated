@@ -2,6 +2,7 @@ package qouteall.imm_ptl.core.compat.mixin.distanthorizons;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.seibel.distanthorizons.common.render.blaze.wrappers.RenderPassWrapper;
 import com.seibel.distanthorizons.common.render.blaze.wrappers.texture.BlazeTextureViewWrapper;
@@ -12,7 +13,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import qouteall.imm_ptl.core.compat.IPDistantHorizonsCompat;
+import qouteall.imm_ptl.core.render.IPBackend;
 import qouteall.imm_ptl.core.render.StencilTargetHelper;
+import qouteall.q_misc_util.Helper;
 
 import java.util.function.Supplier;
 
@@ -30,7 +34,10 @@ import java.util.function.Supplier;
 )
 public abstract class MixinDistantHorizonsBlazeCopyRenderer {
     @Unique
-    private final BlazeTextureViewWrapper ip$mcDepthWrapper = new BlazeTextureViewWrapper();
+    private BlazeTextureViewWrapper ip$mcDepthWrapper;
+    
+    @Unique
+    private static boolean ip$loggedVulkanStencil = false;
     
     @WrapOperation(
         method = "render",
@@ -53,7 +60,22 @@ public abstract class MixinDistantHorizonsBlazeCopyRenderer {
     
     @Unique
     private IDhBlazeTexture ip$getStencilDepth() {
-        if (!GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
+        // A Unique field is not set by the target's constructor, so it is created on first use.
+        if (ip$mcDepthWrapper == null) {
+            ip$mcDepthWrapper = new BlazeTextureViewWrapper();
+        }
+        
+        GpuTexture vulkanDepth = IPDistantHorizonsCompat.getVulkanStencilDepth();
+        if (vulkanDepth != null) {
+            ip$mcDepthWrapper.tryWrap(vulkanDepth);
+            if (!ip$loggedVulkanStencil) {
+                ip$loggedVulkanStencil = true;
+                Helper.LOGGER.info("Distant Horizons Blaze copy now uses the portal stencil on Vulkan");
+            }
+            return ip$mcDepthWrapper;
+        }
+        
+        if (IPBackend.isVulkan() || !GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
             return null;
         }
         
