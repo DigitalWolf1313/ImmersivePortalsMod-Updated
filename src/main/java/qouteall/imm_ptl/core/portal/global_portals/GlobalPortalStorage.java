@@ -51,6 +51,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 /**
@@ -60,6 +61,9 @@ import java.util.function.Predicate;
 @SuppressWarnings("resource")
 public class GlobalPortalStorage extends SavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
+    
+    // Server entity IDs are positive, so counting downwards avoids colliding with them.
+    private static final AtomicInteger CLIENT_PORTAL_ID_COUNTER = new AtomicInteger(-1000);
     
     public List<Portal> data;
     public final WeakReference<ServerLevel> world;
@@ -263,6 +267,13 @@ public class GlobalPortalStorage extends SavedData {
         EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(entityId).orElseThrow().value();
         
         Entity e = entityType.create(currWorld, EntitySpawnReason.LOAD);
+        
+        // The client level does not assign IDs, and a global portal gets none from a spawn packet.
+        // Hashing or comparing an entity without an ID throws.
+        if (currWorld.isClientSide()) {
+            e.setId(CLIENT_PORTAL_ID_COUNTER.getAndDecrement());
+        }
+        
         NbtBridge.loadEntity(e, compoundTag);
         
         ((Portal) e).isGlobalPortal = true;
