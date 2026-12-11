@@ -54,6 +54,7 @@
     "sodium.MixinSodiumWorldRenderer"
   ],
   "client": [
+    "xaero.MixinXaeroMapProcessor",
     "vanillabackport.MixinVanillaBackportPlatformEntityDataPayload",
     "distanthorizons.MixinDistantHorizonsActualLevel",
     "distanthorizons.MixinDistantHorizonsLightmapLevel",
