@@ -9,6 +9,7 @@ import org.lwjgl.vulkan.EXTExtendedDynamicState;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkGraphicsPipelineCreateInfo;
 import org.lwjgl.vulkan.VkPhysicalDeviceExtendedDynamicStateFeaturesEXT;
+import org.lwjgl.vulkan.VkPipelineDynamicStateCreateInfo;
 import qouteall.q_misc_util.Helper;
 
 import java.nio.IntBuffer;
@@ -48,6 +49,7 @@ public class IPVulkanFrontFace {
     /**
      * Called when a pipeline is compiled.
      * The dynamic state buffer is shared by all pipelines and is never freed.
+     * Create infos without a dynamic state, such as pipeline library parts, are left unchanged.
      */
     public static void onPipelineCompile(boolean deviceSupportsIt, VkGraphicsPipelineCreateInfo.Buffer createInfo) {
         if (!deviceSupportsIt) {
@@ -59,7 +61,18 @@ public class IPVulkanFrontFace {
             Helper.LOGGER.info("Immersive Portals renders mirrors with a dynamic Vulkan front face");
         }
         
-        createInfo.pDynamicState().pDynamicStates(getPipelineDynamicStates());
+        VkPipelineDynamicStateCreateInfo dynamicState = createInfo.pDynamicState();
+        if (dynamicState != null) {
+            dynamicState.pDynamicStates(getPipelineDynamicStates());
+        }
+    }
+    
+    /**
+     * Returns whether pipelines compiled from now on have a dynamic front face.
+     * It becomes true when the first Minecraft pipeline is compiled on a device that supports it.
+     */
+    public static boolean isDynamicEnabled() {
+        return dynamicEnabled;
     }
     
     private static synchronized IntBuffer getPipelineDynamicStates() {

@@ -30,6 +30,8 @@
     "iris.MixinIrisShadowRenderer",
     "iris.MixinIrisTransformPatcher",
     "iris.MixinIrisShaderSynthesizer",
+    "iris.MixinIrisVulkanGraphicsPipeline",
+    "iris.MixinIrisVulkanShaderLibrary",
     "sodium.IESodiumWorldRenderer",
     "sodium.IESodiumUniformBufferManager",
     "sodium.MixinSodiumFlawlessFrames",
