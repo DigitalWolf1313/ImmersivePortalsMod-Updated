@@ -59,6 +59,8 @@
     "distanthorizons.MixinDistantHorizonsLightmapLevel",
     "distanthorizons.MixinDistantHorizonsBeforeRenderEvent",
     "distanthorizons.MixinDistantHorizonsVanillaFog",
+    "distanthorizons.MixinDistantHorizonsFadePass",
+    "distanthorizons.MixinDistantHorizonsGlVanillaFade",
     "vista.MixinVistaCameraController",
     "vista.MixinVistaLevelRenderer",
     "vista.MixinVistaFrustumState",
