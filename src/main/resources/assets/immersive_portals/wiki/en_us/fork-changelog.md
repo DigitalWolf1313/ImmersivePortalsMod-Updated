@@ -3,26 +3,38 @@ title: "Fork Changelog"
 category: "Getting Started"
 order: 2
 description: "The latest updates of this fork."
-updated: 2026-11-27
+updated: 2026-12-11
 ---
 
 ## 6.4.0
 
 :::tip Highlights in this update:
-Added a new Animation portal wand, portals that emit light, an ingame wiki and several rendering and performance improvements.
+Added a new Animation wand, Portals can emit light, an in-game wiki was added, and many rendering and compatibility improvements.
 :::
 
-- **Added the Animation portal wand.** Drag the portal to a state, add a keyframe, and the wand builds a portal animation from the keyframes. Each keyframe has its own duration and easing, animations can loop, and both sides of a bi-way portal can be edited. Several portals can be linked to share one animation. See [Animate Portal Wand](wiki:animate-wand).
-- **Portals can emit light.** A portal with `lightLevel` from 1 to 15 keeps invisible light blocks around its plane, so a portal can light up its surroundings. The command stick has entries for every level and for turning the light off. [`/portal copy_light_to_destination`](wiki:commands-reference#portal-copy-light-to-destination) copies the existing light around a portal onto the destination side. See [Light Attributes](wiki:portal-attributes#light-attributes).
-- **Added an in-game wiki.** You're reading it right now! Open it inside the config screen or the by default unbound key. The pages work offline and the images are downloaded the first time they are needed.
-- Added an option so that Portal Wands Keeps Locks Per Portal.
-- Enabled Sodium's cave culling for both the outer view and the portal view.
-- Entities that are touching a portal cast shadows.
-- Fixed the biome fog inside a portal changing while the player moves.
+- **Added the Animation portal wand.** You can drag a portal, add keyframes, and it builds a portal animation. Portals can be linked so that they share one animation. See [Animate Portal Wand](wiki:animate-wand).
+- **Portals can emit light.** A Portal can now emit light through invisible light blocks. The level is set with the command stick's "Portal Light Level" commands. See [Light Attributes](wiki:portal-attributes#light-attributes).
+- **Added an in-game wiki.** You're reading it right now! Open it inside the config screen or the by default unbound key.
+- Added the "Portal Wand Keeps Locks Per Portal" option. See [Portal Wand Keeps Locks Per Portal](wiki:config-options#portal-wand-keeps-locks-per-portal).
+- Cross Portal Entity Rendering now casts shadows, including in shader packs.
+- Made particles render half way through portals.
+- Made particles be swallowed by animated portals.
+- Enabled Sodium's cave culling for both the outer view and the portal views.
+- Tried to squeeze out a bit more FPS
+- Made vanilla Voxy work with shader packs.
+- Improved Distant Horizons compatibility and fixed the latest version. (Its fade now stays inside the portal view)
+- Fixed the newest Sodium.
+- Fixed Voxy erroring when teleporting through cross-dimension portals.
+- Fixed Xaero's World Map causing lag spikes when the dimension changes.
+- Attempted to fix macOS crashing with shader packs.
+- Fixed the portal's biome fog changing while the player moves.
 - Fixed the third person camera not colliding with blocks when it is looking through a portal.
 - Fixed the third person view inside a portal breaking some GUI.
-- Improved performance without Sodium a little. Just still use sodium.
-- Squeezed out a bit more FPS from portal rendering and client chunk handling.
+- Fixed the Nether portal overlay so it is usable. See [Enable Nether Portal Overlay](wiki:config-options#enable-nether-portal-overlay).
+- Fixed mirrors not having the correct shape.
+- Fixed particles dropping down a little after teleporting
+- Fixed the create portal wand forgetting the portal being created after a conventional dimension travel.
+- Changed a little about how the smooth entity teleportation works.
 
 ## 6.3.1
 
