@@ -48,6 +48,7 @@
   ],
   "client": [
     "xaero.MixinXaeroMapProcessor",
+    "vanillabackport.MixinVanillaBackportPlatformEntityDataPacket",
     "vanillabackport.MixinVanillaBackportPlatformEntityDataPayload",
     "distanthorizons.MixinDistantHorizonsActualLevel",
     "distanthorizons.MixinDistantHorizonsLightmapLevel",
