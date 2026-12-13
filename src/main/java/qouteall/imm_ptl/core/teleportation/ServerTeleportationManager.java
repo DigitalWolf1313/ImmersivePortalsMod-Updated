@@ -369,7 +369,7 @@ public class ServerTeleportationManager {
         player.connection.resetPosition();
         
         PortalCollisionHandler.updateCollidingPortalAfterTeleportation(
-            player, newEyePos, newEyePos, 1
+            player, newEyePos, newEyePos
         );
         
         server.getProfiler().pop();
@@ -427,7 +427,7 @@ public class ServerTeleportationManager {
         
         Vec3 newEyePos = McHelper.getEyePos(player);
         PortalCollisionHandler.updateCollidingPortalAfterTeleportation(
-            player, newEyePos, newEyePos, 1
+            player, newEyePos, newEyePos
         );
         
         ImmPtlChunkTracking.immediatelyUpdateForPlayer(player);
