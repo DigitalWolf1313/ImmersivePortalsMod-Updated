@@ -52,17 +52,12 @@ public class PortalCollisionHandler {
                 return true;
             }
             
-            // because that teleportation is based on rendering camera pos,
-            // the camera pos is behind this tick pos,
-            // this tick pos may go behind the portal before teleportation.
-            // use last tick pos to check whether it should collide
-            if (!CollisionHelper.mayEntityCollideWithPortal(
-                entity, p.portal, entity.getEyePosition(0), entity.getBoundingBox()
-            )) {
-                return true;
-            }
-            
-            return false;
+            // Teleportation follows the camera, so this tick's position can be behind the portal before teleporting.
+            // Right after teleporting, the last tick's position is behind the destination portal.
+            // Dropping the entry then makes the entity fall through blocks on the other side.
+            AABB box = entity.getBoundingBox();
+            return !CollisionHelper.mayEntityCollideWithPortal(entity, p.portal, entity.getEyePosition(0), box)
+                && !CollisionHelper.mayEntityCollideWithPortal(entity, p.portal, entity.getEyePosition(), box);
         });
     }
     
@@ -422,22 +417,15 @@ public class PortalCollisionHandler {
     }
     
     public static void updateCollidingPortalAfterTeleportation(
-        Entity entity, Vec3 newEyePos, Vec3 newLastTickEyePos, float partialTicks
+        Entity entity, Vec3 newEyePos, Vec3 newLastTickEyePos
     ) {
         ((IEEntity) entity).ip_clearCollidingPortal();
         
-        McHelper.findEntitiesByBox(
-            Portal.class,
-            entity.level(),
-            CollisionHelper.getStretchedBoundingBox(entity),
-            IPGlobal.maxNormalPortalRadius,
-            p -> true
-        ).forEach(p -> CollisionHelper.notifyCollidingPortals(p, partialTicks));
-        
-        // don't tickCollidingPortal() as it only removes collisions
-        
+        // The position must be set first, because a gravity change moves the eye position.
         McHelper.setEyePos(entity, newEyePos, newLastTickEyePos);
         McHelper.updateBoundingBox(entity);
+        
+        CollisionHelper.notifyCollidingPortalsForEntity(entity);
     }
     
     public boolean hasCollisionEntry() {
