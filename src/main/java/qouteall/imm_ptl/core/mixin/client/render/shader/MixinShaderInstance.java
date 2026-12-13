@@ -31,6 +31,9 @@ public abstract class MixinShaderInstance implements IEShader {
     @Nullable
     private Uniform ip_clippingEquation;
     
+    @Nullable
+    private Uniform ip_secondaryClippingEquation;
+    
     @Inject(
         method = "Lnet/minecraft/client/renderer/ShaderInstance;updateLocations()V",
         at = @At("HEAD")
@@ -50,7 +53,19 @@ public abstract class MixinShaderInstance implements IEShader {
                 7, 4, this_
             );
             uniforms.add(ip_clippingEquation);
+            
+            ip_secondaryClippingEquation = new Uniform(
+                "iportal_ClippingEquation2",
+                7, 4, this_
+            );
+            uniforms.add(ip_secondaryClippingEquation);
         }
+    }
+    
+    @Nullable
+    @Override
+    public Uniform ip_getSecondaryClippingEquationUniform() {
+        return ip_secondaryClippingEquation;
     }
     
     @Nullable
