@@ -251,11 +251,12 @@ public class CrossPortalEntityRenderer {
     /**
      * Returns the portal whose outer clipping plane must clip the entity of the render state.
      * Returns null when the entity is drawn without clipping.
+     * While a portal is being rendered, the portal view's own plane stays active, so this plane is the secondary one.
      * The entity is drawn in its own batch when this returns a portal, because one clipping plane applies to a whole batch.
      */
     @Nullable
     public static Portal getOuterClippingPortal(EntityRenderState state) {
-        if (!isCrossPortalRenderingEnabled() || PortalRendering.isRendering()) {
+        if (!isCrossPortalRenderingEnabled()) {
             return null;
         }
         
@@ -279,8 +280,30 @@ public class CrossPortalEntityRenderer {
         return result;
     }
     
+    /**
+     * Sets up the outer clipping of the portal for the entity batch that is about to be drawn.
+     * The portal view already uses the primary plane, so the secondary plane is used while a portal is being rendered.
+     */
     public static void setupOuterClipping(Portal portal) {
-        FrontClipping.setupOuterClipping(entityModelView, portal);
+        if (PortalRendering.isRendering()) {
+            FrontClipping.setupSecondaryOuterClipping(portal);
+        }
+        else {
+            FrontClipping.setupOuterClipping(entityModelView, portal);
+        }
+    }
+    
+    /**
+     * Turns off the clipping that {@link #setupOuterClipping} turned on.
+     * Only the secondary plane is turned off while a portal is being rendered, because the primary plane belongs to the portal view.
+     */
+    public static void clearOuterClipping() {
+        if (PortalRendering.isRendering()) {
+            FrontClipping.disableSecondaryClipping();
+        }
+        else {
+            FrontClipping.disableClipping();
+        }
     }
     
     //if an entity is in overworld but halfway through a nether portal

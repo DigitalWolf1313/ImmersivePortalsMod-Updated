@@ -45,7 +45,10 @@ configs:
           )*\{
         replacement: |-
           uniform vec4 iportal_ClippingEquation;
+          uniform vec4 iportal_ClippingEquation2;
           void main() {
+              gl_ClipDistance[1] = dot(Position.xyz, iportal_ClippingEquation2.xyz) +
+                  iportal_ClippingEquation2.w;
               gl_ClipDistance[0] = dot(Position.xyz, iportal_ClippingEquation.xyz) + 
                   iportal_ClippingEquation.w;
     debugOutput: false
@@ -83,7 +86,10 @@ configs:
           )*\{
         replacement: |-
           uniform vec4 iportal_ClippingEquation;
+          uniform vec4 iportal_ClippingEquation2;
           void main() {
+              gl_ClipDistance[1] = dot(iris_Position, iportal_ClippingEquation2.xyz) +
+                iportal_ClippingEquation2.w;
               gl_ClipDistance[0] = dot(iris_Position, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
     debugOutput: false

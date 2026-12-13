@@ -29,9 +29,47 @@ public class FrontClipping {
     
     public static boolean isClippingEnabled = false;
     
+    // The secondary plane is an extra outer clipping plane that is used together with the primary plane.
+    // Only entity shaders read it, so it is only enabled while entities are being rendered.
+    private static double[] secondaryClipPlaneEquationBeforeModelView;
+    
+    public static boolean isSecondaryClippingEnabled = false;
+    
     public static final double ADJUSTMENT = 0.01;
     
+    public static void disableSecondaryClipping() {
+        if (isSecondaryClippingEnabled) {
+            GL11.glDisable(GL11.GL_CLIP_PLANE1);
+            isSecondaryClippingEnabled = false;
+        }
+        secondaryClipPlaneEquationBeforeModelView = null;
+    }
+    
+    /**
+     * Clips the entity by the outer clipping plane of the portal in addition to the primary plane.
+     * Does nothing when the primary plane is not enabled, because then the single-plane path is used instead.
+     */
+    public static void setupSecondaryOuterClipping(Portal portal) {
+        if (!IPCGlobal.useFrontClipping || !IPGlobal.enableClippingMechanism || !isClippingEnabled) {
+            return;
+        }
+        
+        double[] equation = getClipEquationOuter(portal);
+        if (equation == null) {
+            disableSecondaryClipping();
+            return;
+        }
+        
+        secondaryClipPlaneEquationBeforeModelView = equation;
+        
+        if (!isSecondaryClippingEnabled) {
+            GL11.glEnable(GL11.GL_CLIP_PLANE1);
+            isSecondaryClippingEnabled = true;
+        }
+    }
+    
     public static void disableClipping() {
+        disableSecondaryClipping();
         if (IPGlobal.enableClippingMechanism) {
             if (isClippingEnabled) {
                 GL11.glDisable(GL11.GL_CLIP_PLANE0);
@@ -226,6 +264,21 @@ public class FrontClipping {
         }
         else {
             setClippingUniform(shader, uniformLocation, 0, 0, 0, 1);
+        }
+        
+        int secondaryLocation = shader.ip_getSecondaryClippingEquationUniformLocation();
+        if (secondaryLocation != -1) {
+            if (shouldClip && isSecondaryClippingEnabled && secondaryClipPlaneEquationBeforeModelView != null) {
+                double[] secondary = secondaryClipPlaneEquationBeforeModelView;
+                setClippingUniform(
+                    shader, secondaryLocation,
+                    (float) secondary[0], (float) secondary[1],
+                    (float) secondary[2], (float) secondary[3]
+                );
+            }
+            else {
+                setClippingUniform(shader, secondaryLocation, 0, 0, 0, 1);
+            }
         }
     }
     

@@ -698,7 +698,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                 renderBuffers.bufferSource().endBatch();
             }
             finally {
-                FrontClipping.disableClipping();
+                CrossPortalEntityRenderer.clearOuterClipping();
                 IPSubmitNodePool.pop(submitNodeStorage);
             }
         }

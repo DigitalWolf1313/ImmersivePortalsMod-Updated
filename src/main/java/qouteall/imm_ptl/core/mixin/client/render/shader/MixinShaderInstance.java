@@ -21,17 +21,26 @@ public abstract class MixinShaderInstance implements IEShader {
     @Unique
     private int ip_clippingEquationLoccation = -1;
     
+    @Unique
+    private int ip_secondaryClippingEquationLocation = -1;
+    
     @Inject(
         method = "setupUniforms",
         at = @At("RETURN")
     )
     private void onSetupUniforms(CallbackInfo ci) {
         ip_clippingEquationLoccation = GL20.glGetUniformLocation(programId, "iportal_ClippingEquation");
+        ip_secondaryClippingEquationLocation = GL20.glGetUniformLocation(programId, "iportal_ClippingEquation2");
     }
     
     @Override
     public int ip_getClippingEquationUniformLocation() {
         return ip_clippingEquationLoccation;
+    }
+    
+    @Override
+    public int ip_getSecondaryClippingEquationUniformLocation() {
+        return ip_secondaryClippingEquationLocation;
     }
     
     @Override
