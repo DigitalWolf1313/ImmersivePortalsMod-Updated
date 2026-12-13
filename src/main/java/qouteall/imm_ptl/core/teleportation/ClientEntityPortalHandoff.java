@@ -5,6 +5,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.resources.ResourceKey;
@@ -458,6 +459,8 @@ public class ClientEntityPortalHandoff {
             Entity entity = world.getEntity(entityId);
             Portal portal = findPortal(world, portalId, portalUuid);
             if (entity == null || portal == null) return;
+            // The server also sends the call to the teleporting player, whose client has already teleported itself.
+            if (entity instanceof LocalPlayer) return;
             
             boolean alreadyCrossed = hasCrossedPlane(portal, entity);
             if (!alreadyCrossed && !passesThroughPortal(entity, portal, sourceTarget)) return;
@@ -492,6 +495,8 @@ public class ClientEntityPortalHandoff {
                 Helper.err("cannot find entity to update position through portal");
                 return;
             }
+            // The server also sends the call to the teleporting player, whose client has already teleported itself.
+            if (entity instanceof LocalPlayer) return;
             
             PendingEntityTeleport previous = pendingEntityTeleports.get(entityId);
             if (previous != null) previous.finish();
