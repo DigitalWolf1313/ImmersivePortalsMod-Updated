@@ -278,11 +278,12 @@ public class CrossPortalEntityRenderer {
     /**
      * Returns the portal whose outer clipping plane must clip the entity of the render state.
      * Returns null when the entity is drawn without clipping.
+     * While a portal is being rendered, the portal view's own plane stays active, so this plane is the secondary one.
      * The entity is drawn in its own batch when this returns a portal, because one clipping plane applies to a whole batch.
      */
     @Nullable
     public static Portal getOuterClippingPortal(EntityRenderState state) {
-        if (!isCrossPortalRenderingEnabled() || PortalRendering.isRendering()) {
+        if (!isCrossPortalRenderingEnabled()) {
             return null;
         }
         
@@ -330,8 +331,35 @@ public class CrossPortalEntityRenderer {
         return result;
     }
     
+    /**
+     * Sets up the outer clipping of the portal for the entity batch that is about to be drawn.
+     * The portal view keeps its own plane on the primary slot, so the outer plane goes to the secondary slot.
+     */
     public static void setupOuterClipping(Portal portal) {
-        FrontClipping.setupOuterClipping(entityModelView, portal);
+        isOuterClippingSecondary = PortalRendering.isRendering() && FrontClipping.isClippingEnabled;
+        if (isOuterClippingSecondary) {
+            FrontClipping.setupSecondaryOuterClipping(portal);
+        }
+        else {
+            FrontClipping.setupOuterClipping(entityModelView, portal);
+        }
+    }
+    
+    // Whether the batch that is being drawn uses the secondary slot for its outer plane.
+    private static boolean isOuterClippingSecondary = false;
+    
+    /**
+     * Turns off the clipping that {@link #setupOuterClipping} turned on.
+     * Only the secondary plane is turned off when it was used, because the primary plane then belongs to the portal view.
+     */
+    public static void clearOuterClipping() {
+        if (isOuterClippingSecondary) {
+            FrontClipping.disableSecondaryClipping();
+        }
+        else {
+            FrontClipping.disableClipping();
+        }
+        isOuterClippingSecondary = false;
     }
     
     //if an entity is in overworld but halfway through a nether portal

@@ -35,9 +35,51 @@ public class FrontClipping {
     
     public static boolean isClippingEnabled = false;
     
+    // The secondary plane is an extra outer clipping plane that is used together with the primary plane.
+    // Only entity shaders read it, so it is only enabled while entities are being rendered.
+    private static double[] secondaryClipPlaneEquationBeforeModelView;
+    
+    public static boolean isSecondaryClippingEnabled = false;
+    
     public static final double ADJUSTMENT = 0.01;
     
+    public static void disableSecondaryClipping() {
+        if (isSecondaryClippingEnabled) {
+            if (!IPBackend.isVulkan()) {
+                GL11.glDisable(GL11.GL_CLIP_PLANE1);
+            }
+            isSecondaryClippingEnabled = false;
+        }
+        secondaryClipPlaneEquationBeforeModelView = null;
+    }
+    
+    /**
+     * Clips the entity by the outer clipping plane of the portal in addition to the primary plane.
+     * Does nothing when the primary plane is not enabled, because then the single-plane path is used instead.
+     */
+    public static void setupSecondaryOuterClipping(Portal portal) {
+        if (!IPCGlobal.useFrontClipping || !IPGlobal.enableClippingMechanism || !isClippingEnabled) {
+            return;
+        }
+        
+        double[] equation = getClipEquationOuter(portal);
+        if (equation == null) {
+            disableSecondaryClipping();
+            return;
+        }
+        
+        secondaryClipPlaneEquationBeforeModelView = equation;
+        
+        if (!isSecondaryClippingEnabled) {
+            if (!IPBackend.isVulkan()) {
+                GL11.glEnable(GL11.GL_CLIP_PLANE1);
+            }
+            isSecondaryClippingEnabled = true;
+        }
+    }
+    
     public static void disableClipping() {
+        disableSecondaryClipping();
         if (IPGlobal.enableClippingMechanism) {
             if (isClippingEnabled) {
                 if (!IPBackend.isVulkan()) {
@@ -212,8 +254,8 @@ public class FrontClipping {
     public static final String CLIPPING_BLOCK_NAME = "IPClipping";
     
     private static int clippingBuffer = 0;
-    private static final float[] uploadedEquation = new float[]{Float.NaN, 0, 0, 0};
-    private static final float[] equationScratch = new float[4];
+    private static final float[] uploadedEquation = new float[]{Float.NaN, 0, 0, 0, 0, 0, 0, 0};
+    private static final float[] equationScratch = new float[8];
     
     /**
      * Called by the command encoder mixin after a program is set up for a draw.
@@ -242,7 +284,7 @@ public class FrontClipping {
         if (clippingBuffer == 0) {
             clippingBuffer = GL15.glGenBuffers();
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, clippingBuffer);
-            GL15.glBufferData(GL31.GL_COPY_WRITE_BUFFER, 16L, GL15.GL_DYNAMIC_DRAW);
+            GL15.glBufferData(GL31.GL_COPY_WRITE_BUFFER, 32L, GL15.GL_DYNAMIC_DRAW);
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, 0);
         }
         
@@ -250,7 +292,7 @@ public class FrontClipping {
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, clippingBuffer);
             GL15.glBufferSubData(GL31.GL_COPY_WRITE_BUFFER, 0L, equationScratch);
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, 0);
-            System.arraycopy(equationScratch, 0, uploadedEquation, 0, 4);
+            System.arraycopy(equationScratch, 0, uploadedEquation, 0, 8);
         }
         
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, binding, clippingBuffer);
@@ -270,22 +312,32 @@ public class FrontClipping {
                 RenderStates.isRenderingPortalWeather
         );
         
-        if (shouldClip && activeClipPlaneEquationBeforeModelView != null) {
-            double[] equation = activeClipPlaneEquationBeforeModelView;
-            equationScratch[0] = (float) equation[0];
-            equationScratch[1] = (float) equation[1];
-            equationScratch[2] = (float) equation[2];
-            equationScratch[3] = (float) equation[3];
+        writeEquation(0, shouldClip ? activeClipPlaneEquationBeforeModelView : null);
+        writeEquation(4, shouldClip && isSecondaryClippingEnabled ? secondaryClipPlaneEquationBeforeModelView : null);
+    }
+    
+    /**
+     * Writes four floats into the scratch array from the given offset.
+     * A null equation writes one that clips nothing.
+     */
+    private static void writeEquation(int offset, double @Nullable [] equation) {
+        if (equation != null) {
+            for (int i = 0; i < 4; i++) {
+                equationScratch[offset + i] = (float) equation[i];
+            }
         }
         else {
-            equationScratch[0] = 0;
-            equationScratch[1] = 0;
-            equationScratch[2] = 0;
-            equationScratch[3] = 1;
+            equationScratch[offset] = 0;
+            equationScratch[offset + 1] = 0;
+            equationScratch[offset + 2] = 0;
+            equationScratch[offset + 3] = 1;
         }
     }
     
-    private record VulkanClippingKey(float x, float y, float z, float w) {}
+    private record VulkanClippingKey(
+        float x, float y, float z, float w,
+        float x2, float y2, float z2, float w2
+    ) {}
     
     // A multiple of every uniform offset alignment that Vulkan devices report.
     private static final long VULKAN_UNIFORM_ALIGNMENT = 256L;
@@ -306,7 +358,8 @@ public class FrontClipping {
         }
         
         VulkanClippingKey key = new VulkanClippingKey(
-            equationScratch[0], equationScratch[1], equationScratch[2], equationScratch[3]
+            equationScratch[0], equationScratch[1], equationScratch[2], equationScratch[3],
+            equationScratch[4], equationScratch[5], equationScratch[6], equationScratch[7]
         );
         GpuBufferSlice slice = vulkanClippingSlices.get(key);
         if (slice != null && !slice.buffer().isClosed()) {
@@ -314,8 +367,9 @@ public class FrontClipping {
         }
         
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer data = stack.malloc(16);
+            ByteBuffer data = stack.malloc(32);
             data.putFloat(key.x()).putFloat(key.y()).putFloat(key.z()).putFloat(key.w());
+            data.putFloat(key.x2()).putFloat(key.y2()).putFloat(key.z2()).putFloat(key.w2());
             data.flip();
             
             slice = RenderSystem.getDevice().createCommandEncoder().transientMemory().uploadGpu(
