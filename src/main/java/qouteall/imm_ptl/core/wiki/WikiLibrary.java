@@ -166,7 +166,7 @@ public final class WikiLibrary {
         while (p.startsWith("./") || p.startsWith("/")) {
             p = p.substring(p.startsWith("./") ? 2 : 1);
         }
-        return ResourceLocation.fromNamespaceAndPath(NAMESPACE, "wiki/" + p);
+        return new ResourceLocation(NAMESPACE, "wiki/" + p);
     }
     
     /**
@@ -220,7 +220,7 @@ public final class WikiLibrary {
     
     @Nullable
     private static String readText(String path) {
-        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(NAMESPACE, path);
+        ResourceLocation location = new ResourceLocation(NAMESPACE, path);
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(location);
         if (resource.isEmpty()) {
             return null;

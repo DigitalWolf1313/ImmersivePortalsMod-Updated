@@ -3,10 +3,6 @@ package qouteall.imm_ptl.core.chunk_loading;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import net.fabricmc.fabric.impl.attachment.AttachmentTargetImpl;
-import net.fabricmc.fabric.impl.attachment.sync.AttachmentChange;
-import net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket;
-import net.minecraft.network.protocol.game.ClientboundChunkBatchStartPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -14,7 +10,6 @@ import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.PlayerChunkSender;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -33,7 +28,7 @@ import java.util.Set;
 
 /**
  * Per-player chunk-loading related info.
- * Also do chunk packet sending throttling {@link PlayerChunkSender}
+ * Also do chunk packet sending throttling vanilla chunk sender
  */
 @SuppressWarnings({"JavadocReference", "DanglingJavadoc", "UnstableApiUsage"})
 public class PlayerChunkLoading {
@@ -62,14 +57,12 @@ public class PlayerChunkLoading {
     public PerformanceLevel performanceLevel = PerformanceLevel.bad;
     
     /**
-     * Do similar functionality as {@link PlayerChunkSender},
+     * Do similar functionality as vanilla chunk sender,
      * but for multi-dim and non-near-loading-only
      */
     public final boolean isMemoryConnection;
     private float desiredChunksPerTick = 9.0F;
     private float batchQuota;
-    private int unacknowledgedBatches;
-    private int maxUnacknowledgedBatches = 1;
     
     public PlayerChunkLoading(boolean isMemoryConnection) {
         this.isMemoryConnection = isMemoryConnection;
@@ -87,14 +80,10 @@ public class PlayerChunkLoading {
     }
     
     /**
-     * {@link PlayerChunkSender#sendNextChunks(ServerPlayer)}
+     * vanilla chunk sender
      */
     @IPVanillaCopy
     public void doChunkSending(ServerPlayer serverPlayer) {
-        if (this.unacknowledgedBatches >= this.maxUnacknowledgedBatches) {
-            return;
-        }
-        
         if (isMemoryConnection) {
             this.batchQuota = 256;
         }
@@ -161,10 +150,6 @@ public class PlayerChunkLoading {
                 
                 record.isLoadedToPlayer = true;
                 
-                if (sentNum.getValue() == 0) {
-                    ++this.unacknowledgedBatches;
-                    connection.send(ClientboundChunkBatchStartPacket.INSTANCE);
-                }
                 sentNum.increment();
                 
                 sendChunkPacket(
@@ -179,15 +164,11 @@ public class PlayerChunkLoading {
             });
         }
         
-        if (sentNum.getValue() != 0) {
-            connection.send(new ClientboundChunkBatchFinishedPacket(sentNum.getValue()));
-        }
-        
         this.batchQuota -= (float) sentNum.getValue();
     }
     
     /**
-     * {@link PlayerChunkSender#sendChunk(ServerGamePacketListenerImpl, ServerLevel, LevelChunk)}
+     * vanilla chunk sender
      */
     @IPVanillaCopy
     private static void sendChunkPacket(
@@ -203,41 +184,7 @@ public class PlayerChunkLoading {
                         levelChunk, serverLevel.getLightEngine(), null, null
                     )
                 );
-                
-                onSendPacket(serverGamePacketListenerImpl, levelChunk);
             }
         );
-    }
-    
-    /**
-     * Fabric API's mixin {@link net.fabricmc.fabric.mixin.attachment.ChunkDataSenderMixin}
-     * is cancelled in {@link qouteall.imm_ptl.core.mixin.common.chunk_sync.MixinPlayerChunkSender}.
-     * So manually implement it here.
-     * */
-    @IPVanillaCopy
-    private static void onSendPacket(ServerGamePacketListenerImpl listener, LevelChunk chunk) {
-        ServerPlayer player = listener.player;
-        
-        List<AttachmentChange> changes = new ArrayList<>();
-        ((AttachmentTargetImpl) chunk).fabric_computeInitialSyncChanges(player, changes::add);
-        
-        if (!changes.isEmpty()) {
-            AttachmentChange.partitionAndSendPackets(changes, player);
-        }
-    }
-    
-    /**
-     * {@link PlayerChunkSender#onChunkBatchReceivedByClient(float)}
-     */
-    @IPVanillaCopy
-    public void onChunkBatchReceivedByClient(float clientDesiredChunkPerTick) {
-        --this.unacknowledgedBatches;
-        this.desiredChunksPerTick = Double.isNaN((double) clientDesiredChunkPerTick) ?
-            0.01F : Mth.clamp(clientDesiredChunkPerTick, 0.01F, 64.0F);
-        if (this.unacknowledgedBatches == 0) {
-            this.batchQuota = 1.0F;
-        }
-        
-        this.maxUnacknowledgedBatches = 10;
     }
 }

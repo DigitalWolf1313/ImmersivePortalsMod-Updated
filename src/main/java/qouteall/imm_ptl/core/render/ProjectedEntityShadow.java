@@ -28,7 +28,7 @@ import org.joml.Vector3f;
 @Environment(EnvType.CLIENT)
 public class ProjectedEntityShadow {
     private static final RenderType SHADOW_RENDER_TYPE = RenderType.entityShadow(
-        ResourceLocation.withDefaultNamespace("textures/misc/shadow.png")
+        new ResourceLocation("textures/misc/shadow.png")
     );
     
     /**
@@ -121,6 +121,11 @@ public class ProjectedEntityShadow {
         float x, float y, float z, float u, float v
     ) {
         Vector3f p = pose.transformPosition(x, y, z, new Vector3f());
-        consumer.addVertex(p.x(), p.y(), p.z(), color, u, v, OverlayTexture.NO_OVERLAY, 15728880, 0.0F, 1.0F, 0.0F);
+        consumer.vertex(
+            p.x(), p.y(), p.z(),
+            ((color >> 16) & 255) / 255.0F, ((color >> 8) & 255) / 255.0F,
+            (color & 255) / 255.0F, ((color >>> 24) & 255) / 255.0F,
+            u, v, OverlayTexture.NO_OVERLAY, 15728880, 0.0F, 1.0F, 0.0F
+        );
     }
 }

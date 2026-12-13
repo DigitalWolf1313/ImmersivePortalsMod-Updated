@@ -3,18 +3,18 @@ package qouteall.imm_ptl.core.network;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import qouteall.q_misc_util.backport.network.ClientPlayNetworking;
+import qouteall.q_misc_util.backport.network.PayloadTypeRegistry;
+import qouteall.q_misc_util.backport.network.ServerPlayNetworking;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import qouteall.q_misc_util.backport.network.RegistryFriendlyByteBuf;
+import qouteall.q_misc_util.backport.network.ByteBufCodecs;
+import qouteall.q_misc_util.backport.network.StreamCodec;
+import qouteall.q_misc_util.backport.network.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -47,7 +47,7 @@ public class ImmPtlNetworking {
     ) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<TeleportPacket> TYPE =
             new CustomPacketPayload.Type<>(
-                ResourceLocation.fromNamespaceAndPath("imm_ptl", "teleport")
+                new ResourceLocation("imm_ptl", "teleport")
             );
         
         public static final StreamCodec<FriendlyByteBuf, TeleportPacket> CODEC = StreamCodec.of(
@@ -218,7 +218,7 @@ public class ImmPtlNetworking {
                 
                 portal.readPortalDataFromNbt(extraData);
                 
-                world.addEntity(entity);
+                world.putNonPlayerEntity(entity.getId(), entity);
                 
                 ClientWorldLoader.getWorld(portal.getDestDim());
                 Portal.CLIENT_PORTAL_SPAWN_EVENT.invoker().accept(portal);

@@ -464,7 +464,6 @@ public class ClientWorldLoader {
             ((IEClientLevel_Accessor) newWorld).ip_setMapData(mapData);
             
             // all worlds share the same tick rate manager
-            ((IEClientWorld) newWorld).ip_setTickRateManager(CLIENT.level.tickRateManager());
             
             worldRenderer.setLevel(newWorld);
             

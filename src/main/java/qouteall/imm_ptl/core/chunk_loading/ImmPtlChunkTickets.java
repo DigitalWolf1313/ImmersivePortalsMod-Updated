@@ -8,7 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongPredicate;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
-import net.minecraft.server.level.ChunkResult;
+import com.mojang.datafixers.util.Either;
 import net.minecraft.server.level.ChunkTaskPriorityQueue;
 import net.minecraft.server.level.ChunkTaskPriorityQueueSorter;
 import net.minecraft.server.level.DistanceManager;
@@ -193,16 +193,16 @@ public class ImmPtlChunkTickets {
                 return true;
             }
             
-            ChunkResult<LevelChunk> resultNow = chunkHolder.getEntityTickingChunkFuture()
+            Either<LevelChunk, ChunkHolder.ChunkLoadingFailure> resultNow = chunkHolder.getEntityTickingChunkFuture()
                 .getNow(null);
             
             if (resultNow == null) {
                 return false;
             }
             
-            if (!resultNow.isSuccess()) {
+            if (resultNow.left().isEmpty()) {
                 LOGGER.error(
-                    "Chunk loading failure {} {} {}",
+                    "Chunk loading failure {} {}",
                     world, new ChunkPos(chunkPos)
                 );
             }

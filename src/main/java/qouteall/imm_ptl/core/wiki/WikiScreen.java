@@ -300,8 +300,8 @@ public class WikiScreen extends Screen {
     }
     
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+    public void renderBackground(GuiGraphics g) {
+        super.renderBackground(g);
         g.fill(0, HEADER_HEIGHT, sideWidth, height, 0x90000000);
         g.fill(sideWidth + 4, contentTop - CONTENT_PADDING - 2, width - 4, contentBottom + CONTENT_PADDING + 2, 0x90000000);
     }
@@ -311,6 +311,7 @@ public class WikiScreen extends Screen {
         backButton.active = historyIndex > 0;
         forwardButton.active = historyIndex < history.size() - 1;
         
+        renderBackground(g);
         super.render(g, mouseX, mouseY, partialTick);
         
         WikiLibrary.PageInfo info = library.getPageInfo(currentSlug);
@@ -371,13 +372,14 @@ public class WikiScreen extends Screen {
                 if (sy + cmd.height() < contentTop || sy > contentBottom) {
                     continue;
                 }
-                switch (cmd) {
-                    case WikiLayout.Cmd.Text t -> drawText(g, t, contentX + t.x(), sy);
-                    case WikiLayout.Cmd.Fill f ->
-                        g.fill(contentX + f.x(), sy, contentX + f.x() + f.width(), sy + f.height(), f.color());
-                    case WikiLayout.Cmd.Image im -> drawImage(g, im, contentX + im.x(), sy);
-                    case WikiLayout.Cmd.Toggle ignored -> {
-                    }
+                if (cmd instanceof WikiLayout.Cmd.Text t) {
+                    drawText(g, t, contentX + t.x(), sy);
+                }
+                else if (cmd instanceof WikiLayout.Cmd.Fill f) {
+                    g.fill(contentX + f.x(), sy, contentX + f.x() + f.width(), sy + f.height(), f.color());
+                }
+                else if (cmd instanceof WikiLayout.Cmd.Image im) {
+                    drawImage(g, im, contentX + im.x(), sy);
                 }
             }
         }
@@ -618,7 +620,7 @@ public class WikiScreen extends Screen {
     }
     
     @Override
-    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mx, double my, double scrollY) {
         if (zoomedImage != null) {
             return true;
         }

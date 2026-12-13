@@ -1,11 +1,12 @@
 package qouteall.imm_ptl.core.render;
 
+import org.joml.Vector4f;
+import org.joml.Vector3f;
+import net.minecraft.core.Vec3i;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
@@ -50,7 +51,7 @@ public class OverlayRendering {
     private static final List<PendingOverlay> pending = new ArrayList<>();
     
     @Nullable
-    private static ByteBufferBuilder byteBuffer;
+    private static BufferBuilder overlayBuffer;
     
     public static boolean shouldRenderOverlay(Portal portal) {
         if (portal instanceof BreakablePortalEntity breakablePortalEntity) {
@@ -138,22 +139,18 @@ public class OverlayRendering {
             return;
         }
         
-        if (byteBuffer == null) {
-            byteBuffer = new ByteBufferBuilder(262144);
+        if (overlayBuffer == null) {
+            overlayBuffer = new BufferBuilder(262144);
         }
         
-        BufferBuilder buffer = new BufferBuilder(
-            byteBuffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY
-        );
+        BufferBuilder buffer = overlayBuffer;
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
         
         for (PendingOverlay overlay : toRender) {
             buildOverlay(overlay, buffer);
         }
         
-        MeshData mesh = buffer.build();
-        if (mesh == null) {
-            return;
-        }
+        BufferBuilder.RenderedBuffer mesh = buffer.end();
         
         RenderType renderType = Sheets.translucentCullBlockSheet();
         renderType.setupRenderState();
@@ -224,18 +221,41 @@ public class OverlayRendering {
             
             for (BakedQuad quad : quads) {
                 SodiumInterface.invoker.markSpriteActive(quad.getSprite());
-                buffer.putBulkData(
-                    matrixStack.last(),
-                    quad,
-                    new float[]{1.0F, 1.0F, 1.0F, 1.0F},
-                    1.0f, 1.0f, 1.0f, (float) overlay.opacity(),
-                    new int[]{14680304, 14680304, 14680304, 14680304},//packed light value
-                    OverlayTexture.NO_OVERLAY,
-                    true
-                );
+                putQuadWithAlpha(buffer, matrixStack.last(), quad, (float) overlay.opacity());
             }
             
             matrixStack.popPose();
+        }
+    }
+    
+    /**
+     * Vanilla 1.20.1 bulk quad upload has no alpha parameter, so the vertices are written by hand.
+     */
+    private static void putQuadWithAlpha(
+        BufferBuilder buffer, PoseStack.Pose pose, BakedQuad quad, float alpha
+    ) {
+        int[] data = quad.getVertices();
+        Vec3i faceNormal = quad.getDirection().getNormal();
+        Vector3f normal = pose.normal().transform(
+            new Vector3f(faceNormal.getX(), faceNormal.getY(), faceNormal.getZ())
+        );
+        Matrix4f matrix = pose.pose();
+        
+        for (int i = 0; i < 4; i++) {
+            int base = i * 8;
+            Vector4f position = matrix.transform(new Vector4f(
+                Float.intBitsToFloat(data[base]),
+                Float.intBitsToFloat(data[base + 1]),
+                Float.intBitsToFloat(data[base + 2]),
+                1.0F
+            ));
+            buffer.vertex(
+                position.x(), position.y(), position.z(),
+                1.0F, 1.0F, 1.0F, alpha,
+                Float.intBitsToFloat(data[base + 4]), Float.intBitsToFloat(data[base + 5]),
+                OverlayTexture.NO_OVERLAY, 14680304,
+                normal.x(), normal.y(), normal.z()
+            );
         }
     }
 }

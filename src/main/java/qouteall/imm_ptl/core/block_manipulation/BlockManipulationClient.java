@@ -98,7 +98,7 @@ public class BlockManipulationClient {
         
         Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
         
-        double reachDistance = client.player.blockInteractionRange();
+        double reachDistance = client.gameMode.getPickRange();
         
         PortalUtils.raytracePortalFromEntityView(client.player, partialTick, reachDistance, true, portal1 -> portal1.isInteractableBy(client.player)).ifPresent(pair -> {
             Portal portal = pair.getFirst();

@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.render;
 
+import net.minecraft.Util;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -13,8 +15,8 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.RenderBuffers;
-import net.minecraft.client.renderer.SectionBufferBuilderPack;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.ChunkBufferBuilderPack;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
@@ -40,7 +42,6 @@ import qouteall.imm_ptl.core.ducks.IEMinecraftClient;
 import qouteall.imm_ptl.core.ducks.IEParticleManager;
 import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
-import qouteall.imm_ptl.core.mixin.client.render.IERenderSystem;
 import qouteall.imm_ptl.core.mixin.client.render.IESectionRenderDispatcher;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.DimensionRenderHelper;
@@ -86,7 +87,7 @@ public class MyGameRenderer {
         usingRenderBuffersObjectNum++;
         
         if (secondaryRenderBuffers.isEmpty()) {
-            return new RenderBuffers(0);
+            return new RenderBuffers();
         }
         else {
             return secondaryRenderBuffers.pop();
@@ -156,24 +157,23 @@ public class MyGameRenderer {
         LightTexture oldLightmap = client.gameRenderer.lightTexture();
         boolean oldNoClip = client.player.noPhysics;
         boolean oldDoRenderHand = ieGameRenderer.ip_getDoRenderHand();
-        ObjectArrayList<SectionRenderDispatcher.RenderSection> oldChunkInfoList =
+        ObjectArrayList<LevelRenderer.RenderChunkInfo> oldChunkInfoList =
             ((IEWorldRenderer) oldWorldRenderer).portal_getChunkInfoList();
         HitResult oldCrosshairTarget = client.hitResult;
         Camera oldCamera = client.gameRenderer.getMainCamera();
         PostChain oldTransparencyShader = ((IEWorldRenderer) worldRenderer).portal_getTransparencyShader();
         RenderBuffers oldRenderBuffers = ((IEWorldRenderer) worldRenderer).ip_getRenderBuffers();
         RenderBuffers oldClientRenderBuffers = client.renderBuffers();
-        SectionBufferBuilderPack oldSectionRenderDispatcherFixedBuffers =
-            ((IESectionRenderDispatcher) worldRenderer.getSectionRenderDispatcher())
+        ChunkBufferBuilderPack oldSectionRenderDispatcherFixedBuffers =
+            ((IESectionRenderDispatcher) worldRenderer.getChunkRenderDispatcher())
                 .ip_getFixedBuffers();
         Frustum oldFrustum = ((IEWorldRenderer) worldRenderer).portal_getFrustum();
         
         // the projection matrix contains view bobbing.
         // the view bobbing is related with scale
         Matrix4f oldProjectionMatrix = RenderSystem.getProjectionMatrix();
-        Matrix4fStack oldModelViewStack = IERenderSystem.ip_getModelViewStack();
         
-        ObjectArrayList<SectionRenderDispatcher.RenderSection> newChunkInfoList =
+        ObjectArrayList<LevelRenderer.RenderChunkInfo> newChunkInfoList =
             VisibleSectionDiscovery.takeList();
         ((IEWorldRenderer) oldWorldRenderer).portal_setChunkInfoList(newChunkInfoList);
         
@@ -213,7 +213,7 @@ public class MyGameRenderer {
                   Reusing that may cause "Already Building" error in Buffer Builder when doing main-thread chunk rebuilding.
                   This does not occur in vanilla because vanilla does main-thread chunk rebuilding before entity rendering. With portal rendering it could do chunk rebuilding after some entity rendering.
                  */
-                ((IESectionRenderDispatcher) worldRenderer.getSectionRenderDispatcher())
+                ((IESectionRenderDispatcher) worldRenderer.getChunkRenderDispatcher())
                     .ip_setFixedBuffers(newRenderBuffers.fixedBufferPack());
             }
             else{
@@ -224,15 +224,10 @@ public class MyGameRenderer {
             }
         }
         
-        Object newSodiumContext = SodiumInterface.invoker.createNewContext(
-            renderDistance, new Vector3d(thisTickCameraPos.x(), thisTickCameraPos.y(), thisTickCameraPos.z())
-        );
+        Object newSodiumContext = SodiumInterface.invoker.createNewContext(renderDistance);
         SodiumInterface.invoker.switchContextWithCurrentWorldRenderer(newSodiumContext);
         
         ((IEWorldRenderer) worldRenderer).portal_setTransparencyShader(null);
-        
-        IERenderSystem.ip_setModelViewStack(new Matrix4fStack(16));
-        RenderSystem.applyModelViewMatrix();
         
         IrisInterface.invoker.setPipeline(worldRenderer, null);
         
@@ -248,7 +243,7 @@ public class MyGameRenderer {
                 invokeWrapper.accept(() -> {
                     client.getProfiler().push("render_portal_content");
                     client.gameRenderer.renderLevel(
-                        client.getTimer()
+                        RenderStates.getPartialTick(), Util.getNanos(), new PoseStack()
                     );
                     client.getProfiler().pop();
                 }));
@@ -256,7 +251,7 @@ public class MyGameRenderer {
                 invokeWrapper.accept(() -> {
                     client.getProfiler().push("render_portal_content");
                     client.gameRenderer.renderLevel(
-                        client.getTimer()
+                        RenderStates.getPartialTick(), Util.getNanos(), new PoseStack()
                     );
                     client.getProfiler().pop();
                 });
@@ -265,13 +260,6 @@ public class MyGameRenderer {
             RenderStates.portalSectionsRenderedThisFrame += SodiumInterface.invoker.getVisibleSectionCount();
             
             SodiumInterface.invoker.switchContextWithCurrentWorldRenderer(newSodiumContext);
-            if (PortalRendering.getPortalLayer() == 1 &&
-                Portal.isSameDimensionPortal(PortalRendering.getRenderingPortal())) {
-                // After the swap above, newSodiumContext's render list now holds the
-                // portal's own (just-finished) render list, which is the "other view"
-                // relative to the outer camera we've just returned to.
-                SodiumInterface.invoker.forceBlockingSortCatchUp();
-            }
         }
         finally {
             //recover
@@ -296,7 +284,7 @@ public class MyGameRenderer {
             
             ((IEWorldRenderer) worldRenderer).ip_setRenderBuffers(oldRenderBuffers);
             ((IEMinecraftClient) client).ip_setRenderBuffers(oldClientRenderBuffers);
-            ((IESectionRenderDispatcher) worldRenderer.getSectionRenderDispatcher())
+            ((IESectionRenderDispatcher) worldRenderer.getChunkRenderDispatcher())
                 .ip_setFixedBuffers(oldSectionRenderDispatcherFixedBuffers);
             if (newRenderBuffers != null) {
                 returnRenderBuffersObject(newRenderBuffers);
@@ -305,8 +293,6 @@ public class MyGameRenderer {
             ((IEWorldRenderer) worldRenderer).portal_setFrustum(oldFrustum);
             
             client.gameRenderer.resetProjectionMatrix(oldProjectionMatrix);
-            IERenderSystem.ip_setModelViewStack(oldModelViewStack);
-            RenderSystem.applyModelViewMatrix();
             
             IrisInterface.invoker.setPipeline(worldRenderer, irisPipeline);
             // restore the outer pipeline, otherwise hand and GUI use the destination pipeline
@@ -361,14 +347,14 @@ public class MyGameRenderer {
      * {@link LevelRenderer#renderLevel}
      */
     @IPVanillaCopy
-    public static void resetDiffuseLighting() {
+    public static void resetDiffuseLighting(PoseStack matrixStack) {
         ClientLevel world = client.level;
         assert world != null;
         if (world.effects().constantAmbientLight()) {
-            Lighting.setupNetherLevel();
+            Lighting.setupNetherLevel(matrixStack.last().pose());
         }
         else {
-            Lighting.setupLevel();
+            Lighting.setupLevel(matrixStack.last().pose());
         }
     }
     

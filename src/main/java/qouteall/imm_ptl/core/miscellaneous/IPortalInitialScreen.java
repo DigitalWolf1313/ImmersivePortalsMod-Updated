@@ -1,12 +1,8 @@
 package qouteall.imm_ptl.core.miscellaneous;
 
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.ImageWidget;
-import net.minecraft.client.gui.components.MultiLineTextWidget;
-import net.minecraft.client.gui.components.StringWidget;
-import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -17,54 +13,16 @@ public class IPortalInitialScreen extends Screen {
     
     private final Runnable onClose;
     
-    private final Button prevButton;
-    private final StringWidget pageNumberWidget;
-    private final Button iKnowButton;
-    
-    private final ImageWidget iconWidget;
-    private final StringWidget titleWidget;
-    
-    private final MultiLineTextWidget contentWidget;
+    private Button prevButton;
+    private Button iKnowButton;
     
     private int currentPageIndex = 0;
+    
+    private MultiLineLabel contentLabel = MultiLineLabel.EMPTY;
     
     public IPortalInitialScreen(Runnable onClose) {
         super(Component.empty());
         this.onClose = onClose;
-        
-        this.minecraft = Minecraft.getInstance();
-        this.font = minecraft.font;
-        
-        prevButton = Button.builder(
-            Component.translatable("iportal.initial_screen.prev"),
-            button -> onPrevious()
-        ).build();
-        
-        pageNumberWidget = new StringWidget(
-            Component.empty(),
-            font
-        );
-        
-        iKnowButton = Button.builder(
-            Component.translatable("iportal.initial_screen.i_know"),
-            button -> onIKnow()
-        ).build();
-        
-        iconWidget = ImageWidget.texture(
-            30, 30,
-            ResourceLocation.fromNamespaceAndPath("immersive_portals", "icon.png"),
-            30, 30
-        );
-        
-        titleWidget = new StringWidget(
-            Component.translatable("iportal.initial_screen.title"),
-            font
-        ).alignCenter();
-        
-        contentWidget = new MultiLineTextWidget(
-            Component.empty(),
-            font
-        );
     }
     
     private void onPrevious() {
@@ -91,16 +49,14 @@ public class IPortalInitialScreen extends Screen {
     private void updateUiStatus(int newPageIndex) {
         this.currentPageIndex = newPageIndex;
         
-        prevButton.visible = newPageIndex > 0;
+        if (prevButton != null) {
+            prevButton.visible = newPageIndex > 0;
+        }
         
-        pageNumberWidget.setMessage(
-            Component.literal("%d / %d".formatted(newPageIndex + 1, PAGE_NUM))
-        );
-        
-        contentWidget.setMessage(
-            Component.translatable(
-                "iportal.initial_screen.content." + newPageIndex
-            )
+        contentLabel = MultiLineLabel.create(
+            font,
+            Component.translatable("iportal.initial_screen.content." + newPageIndex),
+            this.width - 40
         );
     }
     
@@ -111,37 +67,48 @@ public class IPortalInitialScreen extends Screen {
     
     @Override
     public void init() {
-        contentWidget.setMaxWidth(this.width - 40);
-        pageNumberWidget.setWidth(50);
-        pageNumberWidget.setHeight(iKnowButton.getHeight());
-        pageNumberWidget.alignCenter();
-        titleWidget.setHeight(iconWidget.getHeight());
+        this.font = this.minecraft.font;
+        
+        int centerX = this.width / 2;
+        
+        prevButton = Button.builder(
+            Component.translatable("iportal.initial_screen.prev"),
+            button -> onPrevious()
+        ).pos(centerX - 100, this.height - 40).size(60, 20).build();
+        
+        iKnowButton = Button.builder(
+            Component.translatable("iportal.initial_screen.i_know"),
+            button -> onIKnow()
+        ).pos(centerX + 40, this.height - 40).size(60, 20).build();
         
         addRenderableWidget(prevButton);
-        addRenderableWidget(pageNumberWidget);
         addRenderableWidget(iKnowButton);
-        addRenderableWidget(iconWidget);
-        addRenderableWidget(titleWidget);
-        addRenderableWidget(contentWidget);
-        
-        HeaderAndFooterLayout layout = new HeaderAndFooterLayout(
-            this, 60, 33
-        );
-        
-        LinearLayout headerLayout = layout.addToHeader(LinearLayout.horizontal());
-        headerLayout.addChild(iconWidget, headerLayout.defaultCellSetting().padding(5));
-        headerLayout.addChild(titleWidget, headerLayout.defaultCellSetting().padding(5));
-        
-        LinearLayout contentLayout = layout.addToContents(LinearLayout.vertical());
-        contentLayout.addChild(contentWidget, headerLayout.defaultCellSetting().padding(5));
-        
-        LinearLayout footerLayout = layout.addToFooter(LinearLayout.horizontal());
-        footerLayout.addChild(prevButton, footerLayout.defaultCellSetting().padding(5));
-        footerLayout.addChild(pageNumberWidget, footerLayout.defaultCellSetting().padding(5));
-        footerLayout.addChild(iKnowButton, footerLayout.defaultCellSetting().padding(5));
-        
-        layout.arrangeElements();
         
         updateUiStatus(currentPageIndex);
+    }
+    
+    @Override
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(guiGraphics);
+        
+        int centerX = this.width / 2;
+        
+        // Draw icon
+        ResourceLocation iconTexture = new ResourceLocation("immersive_portals", "icon.png");
+        guiGraphics.blit(iconTexture, centerX - 55, 10, 0, 0, 30, 30, 30, 30);
+        
+        // Draw title
+        Component title = Component.translatable("iportal.initial_screen.title");
+        guiGraphics.drawString(font, title, centerX - 15, 18, 0xFFFFFF, false);
+        
+        // Draw content
+        contentLabel.renderCentered(guiGraphics, centerX, 60, 15, 0xFFFFFF);
+        
+        // Draw page number
+        Component pageText = Component.literal(String.format("%d / %d", currentPageIndex + 1, PAGE_NUM));
+        int pageTextWidth = font.width(pageText);
+        guiGraphics.drawString(font, pageText, centerX - pageTextWidth / 2, this.height - 60, 0xFFFFFF, false);
+        
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 }

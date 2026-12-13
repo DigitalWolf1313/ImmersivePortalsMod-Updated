@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import qouteall.q_misc_util.backport.network.ServerPlayNetworking;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,7 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.ClientCommonPacketListener;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -95,18 +95,15 @@ public class GlobalPortalStorage extends SavedData {
         ServerLevel world
     ) {
         return world.getDataStorage().computeIfAbsent(
-            new SavedData.Factory<>(
-                () -> {
-                    LOGGER.info("Global portal storage initialized {}", world.dimension().location());
-                    return new GlobalPortalStorage(world);
-                },
-                (nbt, holderLookup) -> {
-                    GlobalPortalStorage globalPortalStorage = new GlobalPortalStorage(world);
-                    globalPortalStorage.fromNbt(nbt);
-                    return globalPortalStorage;
-                },
-                null
-            ),
+            (nbt) -> {
+                GlobalPortalStorage globalPortalStorage = new GlobalPortalStorage(world);
+                globalPortalStorage.fromNbt(nbt);
+                return globalPortalStorage;
+            },
+            () -> {
+                LOGGER.info("Global portal storage initialized {}", world.dimension().location());
+                return new GlobalPortalStorage(world);
+            },
             "global_portal"
         );
     }
@@ -137,7 +134,7 @@ public class GlobalPortalStorage extends SavedData {
             world -> {
                 GlobalPortalStorage storage = get(world);
                 if (!storage.data.isEmpty()) {
-                    Packet<ClientCommonPacketListener> packet = createSyncPacket(world, storage);
+                    Packet<ClientGamePacketListener> packet = createSyncPacket(world, storage);
                     player.connection.send(packet);
                 }
             }
@@ -145,13 +142,13 @@ public class GlobalPortalStorage extends SavedData {
         
     }
     
-    public static Packet<ClientCommonPacketListener> createSyncPacket(
+    public static Packet<ClientGamePacketListener> createSyncPacket(
         ServerLevel world, GlobalPortalStorage storage
     ) {
         return ServerPlayNetworking.createS2CPacket(
             new ImmPtlNetworking.GlobalPortalSyncPacket(
                 PortalAPI.serverDimKeyToInt(world.getServer(), world.dimension()),
-                storage.save(new CompoundTag(), world.registryAccess())
+                storage.save(new CompoundTag())
             )
         );
     }
@@ -263,7 +260,7 @@ public class GlobalPortalStorage extends SavedData {
     }
     
     @Override
-    public @NotNull CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public @NotNull CompoundTag save(CompoundTag tag) {
         if (data == null) {
             return tag;
         }

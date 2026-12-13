@@ -33,8 +33,9 @@ public class SelectDimensionScreen extends Screen {
     protected void init() {
         dimListWidget = new DimListWidget(
             width,
-            height - 20 - 40,
+            height,
             20,
+            height - 30,
             DimEntryWidget.widgetHeight,
             this,
             DimListWidget.Type.addDimensionList,
@@ -73,9 +74,11 @@ public class SelectDimensionScreen extends Screen {
     
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
+        this.renderBackground(guiGraphics);
         
         dimListWidget.render(guiGraphics, mouseX, mouseY, delta);
+        
+        super.render(guiGraphics, mouseX, mouseY, delta);
         
         guiGraphics.drawCenteredString(
             this.font, this.title.getString(), this.width / 2, 10, -1

@@ -96,6 +96,8 @@
   "imm_ptl.command_desc.create_5_connected_rooms": "",
   "imm_ptl.command.reset_iportal_scale": "Reset your scaling made by portals",
   "imm_ptl.command_desc.reset_iportal_scale": "Resets iPortal's scale modifier. Does not reset base scale.",
+  "imm_ptl.command.reset_scale": "Reset your scale",
+  "imm_ptl.command_desc.reset_scale": "Sets your Pehkui base scale back to 1.",
   "imm_ptl.command.long_reach": "Extend your reach distance",
   "imm_ptl.command_desc.long_reach": "",
   "imm_ptl.command.block_on_feet": "Put a grass block on feet",

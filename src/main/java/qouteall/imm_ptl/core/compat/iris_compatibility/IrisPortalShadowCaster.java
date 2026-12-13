@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.irisshaders.iris.gl.IrisRenderSystem;
 import net.irisshaders.iris.shadows.ShadowRenderer;
@@ -17,7 +16,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
@@ -58,8 +57,8 @@ public class IrisPortalShadowCaster {
         Vector3d cameraPos = CameraUniforms.getUnshiftedCameraPosition();
         Vec3 cameraVec = new Vec3(cameraPos.x, cameraPos.y, cameraPos.z);
         
-        BufferBuilder builder = RenderSystem.renderThreadTesselator()
-            .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = RenderSystem.renderThreadTesselator().getBuilder();
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         
         Vector3f transformed = new Vector3f();
         
@@ -74,15 +73,15 @@ public class IrisPortalShadowCaster {
             );
         }
         
-        MeshData mesh = builder.build();
+        BufferBuilder.RenderedBuffer mesh = builder.end();
         if (mesh == null) {
             return;
         }
         
         // Vertices are already in shadow view space.
-        Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
-        modelViewStack.pushMatrix();
-        modelViewStack.identity();
+        PoseStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushPose();
+        modelViewStack.setIdentity();
         RenderSystem.applyModelViewMatrix();
         
         // Iris uses the pack's shadow shader here, so bind opaque white for its texture samples.
@@ -102,7 +101,7 @@ public class IrisPortalShadowCaster {
         CHelper.disableDepthClamp();
         GlStateManager._disableCull();
         
-        modelViewStack.popMatrix();
+        modelViewStack.popPose();
         RenderSystem.applyModelViewMatrix();
         
         // Iris expects culling to remain disabled for the rest of the shadow pass.
@@ -137,7 +136,7 @@ public class IrisPortalShadowCaster {
         double x, double y, double z
     ) {
         modelView.transformPosition((float) x, (float) y, (float) z, temp);
-        builder.addVertex(temp.x, temp.y, temp.z).setColor(1.0f, 1.0f, 1.0f, 1.0f);
+        builder.vertex(temp.x, temp.y, temp.z).color(1.0f, 1.0f, 1.0f, 1.0f).endVertex();
     }
     
     private static int getWhiteTexture() {

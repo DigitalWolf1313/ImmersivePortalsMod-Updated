@@ -1,7 +1,6 @@
 package qouteall.imm_ptl.core.chunk_loading;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.ServerTickRateManager;
 
 public enum PerformanceLevel {
     good, medium, bad;
@@ -23,10 +22,9 @@ public enum PerformanceLevel {
     
     
     public static PerformanceLevel getServerPerformanceLevel(MinecraftServer server) {
-        ServerTickRateManager tickRateManager = server.tickRateManager();
-        long averageTickTimeNanos = server.getAverageTickTimeNanos();
+        long averageTickTimeNanos = (long) (server.getAverageTickTime() * 1_000_000.0F);
         
-        long nanosecondsPerTick = tickRateManager.nanosecondsPerTick();
+        long nanosecondsPerTick = 50_000_000L;
         
         if (averageTickTimeNanos < nanosecondsPerTick * 0.8) {
             return good;

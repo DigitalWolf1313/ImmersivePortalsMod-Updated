@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.compat.mixin.sodium;
 
-import net.caffeinemc.mods.sodium.client.render.viewport.Viewport;
-import net.caffeinemc.mods.sodium.client.render.viewport.frustum.Frustum;
+import me.jellysquid.mods.sodium.client.render.viewport.Viewport;
+import me.jellysquid.mods.sodium.client.render.viewport.frustum.Frustum;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -13,52 +13,22 @@ public class MixinSodiumViewport {
         method = "isBoxVisible",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/caffeinemc/mods/sodium/client/render/viewport/frustum/Frustum;testSection(FFF)Z"
+            target = "Lme/jellysquid/mods/sodium/client/render/viewport/frustum/Frustum;testAab(FFFFFF)Z"
         )
     )
-    private boolean redirectTestSection(
+    private boolean redirectTestAab(
         Frustum instance,
-        float centerX, float centerY, float centerZ
+        float minX, float minY, float minZ, float maxX, float maxY, float maxZ
     ) {
-        boolean inFrustum = instance.testSection(centerX, centerY, centerZ);
+        boolean inFrustum = instance.testAab(
+            minX, minY, minZ, maxX, maxY, maxZ
+        );
         
         if (inFrustum) {
             if (SodiumInterface.frustumCuller != null) {
-                float radius = Viewport.CHUNK_SECTION_PADDED_RADIUS;
                 boolean canDetermineInvisible =
                     SodiumInterface.frustumCuller.canDetermineInvisibleWithCameraCoord(
-                        centerX - radius, centerY - radius, centerZ - radius,
-                        centerX + radius, centerY + radius, centerZ + radius
-                    );
-                return !canDetermineInvisible;
-            }
-        }
-        
-        return inFrustum;
-    }
-    
-    // Sodium uses this test for the sections around the camera section, which are not found by the graph traversal.
-    @Redirect(
-        method = "isBoxVisibleLooser",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/caffeinemc/mods/sodium/client/render/viewport/frustum/Frustum;testSectionExpanded(FFFF)Z"
-        )
-    )
-    private boolean redirectTestSectionExpanded(
-        Frustum instance,
-        float centerX, float centerY, float centerZ, float extra
-    ) {
-        boolean inFrustum = instance.testSectionExpanded(centerX, centerY, centerZ, extra);
-        
-        if (inFrustum) {
-            if (SodiumInterface.frustumCuller != null) {
-                // The expanded radius is the padded radius plus the extra margin.
-                float radius = Viewport.CHUNK_SECTION_PADDED_RADIUS + extra;
-                boolean canDetermineInvisible =
-                    SodiumInterface.frustumCuller.canDetermineInvisibleWithCameraCoord(
-                        centerX - radius, centerY - radius, centerZ - radius,
-                        centerX + radius, centerY + radius, centerZ + radius
+                        minX, minY, minZ, maxX, maxY, maxZ
                     );
                 return !canDetermineInvisible;
             }

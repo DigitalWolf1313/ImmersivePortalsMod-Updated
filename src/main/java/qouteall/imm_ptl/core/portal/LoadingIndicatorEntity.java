@@ -106,10 +106,10 @@ public class LoadingIndicatorEntity extends Entity {
     }
     
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(TEXT, Component.literal("Loading..."));
-        builder.define(BOX_LOW_POS, BlockPos.ZERO);
-        builder.define(BOX_HIGH_POS, BlockPos.ZERO);
+    protected void defineSynchedData() {
+        this.entityData.define(TEXT, Component.literal("Loading..."));
+        this.entityData.define(BOX_LOW_POS, BlockPos.ZERO);
+        this.entityData.define(BOX_HIGH_POS, BlockPos.ZERO);
     }
     
     @Override

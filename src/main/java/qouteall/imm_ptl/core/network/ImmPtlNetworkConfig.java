@@ -4,36 +4,37 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
-import net.fabricmc.fabric.api.client.networking.v1.ClientLoginConnectionEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.server.network.ConfigurationTask;
-import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
+import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.McHelper;
-import qouteall.imm_ptl.core.mixin.common.other_sync.IEServerConfigurationPacketListenerImpl;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.platform_specific.O_O;
+import qouteall.q_misc_util.backport.network.ClientPlayNetworking;
+import qouteall.q_misc_util.backport.network.CustomPacketPayload;
+import qouteall.q_misc_util.backport.network.PayloadTypeRegistry;
+import qouteall.q_misc_util.backport.network.ServerPlayNetworking;
+import qouteall.q_misc_util.backport.network.StreamCodec;
 
-import java.util.function.Consumer;
-
+/**
+ * The version handshake runs right after joining, because 1.20.1 has no configuration phase.
+ */
 public class ImmPtlNetworkConfig {
     private static final Logger LOGGER = LogUtils.getLogger();
+    
+    // The server may take a while to send its version after the client joins.
+    private static final int SERVER_VERSION_WAIT_TICKS = 200;
     
     public static record ModVersion(
         int major, int minor, int patch
@@ -70,26 +71,6 @@ public class ImmPtlNetworkConfig {
     
     public static ModVersion immPtlVersion;
     
-    public static record ImmPtlConfigurationTask(
-    ) implements ConfigurationTask {
-        public static final ConfigurationTask.Type TYPE =
-            new ConfigurationTask.Type("iportal:config");
-        
-        @Override
-        public void start(Consumer<Packet<?>> consumer) {
-            consumer.accept(
-                ServerConfigurationNetworking.createS2CPacket(new S2CConfigStartPacket(
-                    immPtlVersion
-                ))
-            );
-        }
-        
-        @Override
-        public @NotNull Type type() {
-            return TYPE;
-        }
-    }
-    
     public static record S2CConfigStartPacket(
         ModVersion versionFromServer
     ) implements CustomPacketPayload {
@@ -113,15 +94,19 @@ public class ImmPtlNetworkConfig {
         
         // handled on client side
         @Environment(EnvType.CLIENT)
-        public void handle(ClientConfigurationNetworking.Context context) {
+        public void handle(ClientPlayNetworking.Context context) {
             LOGGER.info(
                 "Client received ImmPtl config packet. Server mod version: {}", versionFromServer
             );
             
             serverVersion = versionFromServer;
-            context.responseSender().sendPacket(new C2SConfigCompletePacket(
+            waitingForServerVersion = false;
+            
+            ClientPlayNetworking.send(new C2SConfigCompletePacket(
                 immPtlVersion, IPConfig.getConfig().clientTolerantVersionMismatchWithServer
             ));
+            
+            warnPatchVersionMismatch();
         }
         
         @Override
@@ -154,13 +139,9 @@ public class ImmPtlNetworkConfig {
         }
         
         // handled on server side
-        public void handle(
-            ServerConfigurationNetworking.Context context
-        ) {
-            ServerConfigurationPacketListenerImpl networkHandler = context.networkHandler();
-            
-            GameProfile gameProfile =
-                ((IEServerConfigurationPacketListenerImpl) networkHandler).ip_getGameProfile();
+        public void handle(ServerPlayNetworking.Context context) {
+            ServerPlayer player = context.player();
+            GameProfile gameProfile = player.getGameProfile();
             
             LOGGER.info(
                 "Server received ImmPtl config packet. Mod version: {} Player: {} {}",
@@ -173,7 +154,7 @@ public class ImmPtlNetworkConfig {
                     !IPConfig.getConfig().serverTolerantVersionMismatchWithClient &&
                     !clientTolerantVersionMismatch
                 ) {
-                    networkHandler.disconnect(Component.translatable(
+                    player.connection.disconnect(Component.translatable(
                         "imm_ptl.mod_major_minor_version_mismatch",
                         immPtlVersion.toString(),
                         versionFromClient.toString()
@@ -186,11 +167,8 @@ public class ImmPtlNetworkConfig {
                             Server ImmPtl version: {}""",
                         gameProfile, versionFromClient, immPtlVersion
                     );
-                    return;
                 }
             }
-            
-            networkHandler.completeTask(ImmPtlConfigurationTask.TYPE);
         }
         
         @Override
@@ -204,17 +182,19 @@ public class ImmPtlNetworkConfig {
         
         LOGGER.info("Immersive Portals Core version {}", immPtlVersion);
         
-        PayloadTypeRegistry.configurationS2C().register(
+        PayloadTypeRegistry.playS2C().register(
             S2CConfigStartPacket.TYPE, S2CConfigStartPacket.CODEC
         );
         
-        PayloadTypeRegistry.configurationC2S().register(
+        PayloadTypeRegistry.playC2S().register(
             C2SConfigCompletePacket.TYPE, C2SConfigCompletePacket.CODEC
         );
         
-        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
-            if (ServerConfigurationNetworking.canSend(handler, S2CConfigStartPacket.TYPE)) {
-                handler.addTask(new ImmPtlConfigurationTask());
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayer player = handler.player;
+            
+            if (ServerPlayNetworking.canSend(handler, S2CConfigStartPacket.TYPE)) {
+                ServerPlayNetworking.send(player, new S2CConfigStartPacket(immPtlVersion));
             }
             else {
                 if (server.isDedicatedServer()) {
@@ -231,8 +211,7 @@ public class ImmPtlNetworkConfig {
                         ));
                     }
                     else {
-                        GameProfile gameProfile =
-                            ((IEServerConfigurationPacketListenerImpl) handler).ip_getGameProfile();
+                        GameProfile gameProfile = player.getGameProfile();
                         
                         LOGGER.warn(
                             "Fabric API's sendable channel sync detected that client does not install ImmPtl. {} {}",
@@ -246,7 +225,7 @@ public class ImmPtlNetworkConfig {
             }
         });
         
-        ServerConfigurationNetworking.registerGlobalReceiver(
+        ServerPlayNetworking.registerGlobalReceiver(
             C2SConfigCompletePacket.TYPE,
             C2SConfigCompletePacket::handle
         );
@@ -254,56 +233,63 @@ public class ImmPtlNetworkConfig {
     
     @Environment(EnvType.CLIENT)
     public static void initClient() {
-        // ClientConfigurationNetworking.ConfigurationPacketHandler does not provide
-        // ClientConfigurationPacketListenerImpl argument
-        ClientConfigurationNetworking.registerGlobalReceiver(
+        ClientPlayNetworking.registerGlobalReceiver(
             S2CConfigStartPacket.TYPE,
             S2CConfigStartPacket::handle
         );
         
-        ClientLoginConnectionEvents.INIT.register(
-            (handler, client) -> {
-                LOGGER.info("Client login init");
-                // if the config packet is not received,
-                // serverProtocolInfo will always be nul
-                // it will become not null when receiving ImmPtl config packet
-                serverVersion = null;
-            }
-        );
-        
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            onClientJoin();
+            // It becomes not null when receiving the ImmPtl config packet.
+            serverVersion = null;
+            waitingForServerVersion = true;
+            waitedTicks = 0;
+        });
+        
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            waitingForServerVersion = false;
+        });
+        
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!waitingForServerVersion) {
+                return;
+            }
+            
+            waitedTicks++;
+            if (waitedTicks > SERVER_VERSION_WAIT_TICKS) {
+                waitingForServerVersion = false;
+                if (serverVersion == null) {
+                    warnServerMissingImmPtl();
+                }
+            }
         });
     }
     
-    private static void onClientJoin() {
-        if (serverVersion == null) {
-            warnServerMissingImmPtl();
-        }
-        else {
-            if (serverVersion.isNormalVersion() &&
-                immPtlVersion.isNormalVersion() &&
-                !serverVersion.equals(immPtlVersion)
-            ) {
-                if (IPConfig.getConfig().shouldDisplayWarning("mod_version_mismatch")) {
-                    MutableComponent text =
-                        Component.translatable(
-                            "imm_ptl.mod_patch_version_mismatch",
-                            Component.literal(serverVersion.toString())
-                                .withStyle(ChatFormatting.GOLD),
-                            Component.literal(immPtlVersion.toString())
-                                .withStyle(ChatFormatting.GOLD)
-                        ).append(
-                            IPMcHelper.getDisableWarningText("mod_version_mismatch")
-                        );
-                    CHelper.printChat(text);
-                }
+    private static void warnPatchVersionMismatch() {
+        if (serverVersion != null &&
+            serverVersion.isNormalVersion() &&
+            immPtlVersion.isNormalVersion() &&
+            !serverVersion.equals(immPtlVersion)
+        ) {
+            if (IPConfig.getConfig().shouldDisplayWarning("mod_version_mismatch")) {
+                MutableComponent text =
+                    Component.translatable(
+                        "imm_ptl.mod_patch_version_mismatch",
+                        Component.literal(serverVersion.toString())
+                            .withStyle(ChatFormatting.GOLD),
+                        Component.literal(immPtlVersion.toString())
+                            .withStyle(ChatFormatting.GOLD)
+                    ).append(
+                        IPMcHelper.getDisableWarningText("mod_version_mismatch")
+                    );
+                CHelper.printChat(text);
             }
         }
     }
     
     // used on client
     private static @Nullable ImmPtlNetworkConfig.ModVersion serverVersion = null;
+    private static boolean waitingForServerVersion = false;
+    private static int waitedTicks = 0;
     
     // should be called from client
     public static boolean doesServerHaveImmPtl() {

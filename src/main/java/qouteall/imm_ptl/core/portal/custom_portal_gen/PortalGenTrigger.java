@@ -111,7 +111,7 @@ public abstract class PortalGenTrigger {
         
         triggerCodec = codecRegistry.byNameCodec().dispatchStable(
             PortalGenTrigger::getCodec,
-            Function.identity()
+            MapCodec::codec
         );
     }
     

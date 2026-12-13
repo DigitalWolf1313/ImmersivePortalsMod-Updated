@@ -51,7 +51,7 @@ public abstract class MixinLevelRenderer_Clouds {
         at = @At("HEAD")
     )
     private void onBeginRenderClouds(
-        PoseStack poseStack, Matrix4f projectionMatrix, Matrix4f frustrumMatrix, float partialTick, double camX, double camY, double camZ, CallbackInfo ci
+        PoseStack poseStack, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, CallbackInfo ci
     ) {
         if (RenderStates.getRenderedPortalNum() == 0) {
             return;
@@ -66,7 +66,7 @@ public abstract class MixinLevelRenderer_Clouds {
         method = "renderClouds",
         at = @At("RETURN")
     )
-    private void onEndRenderClouds(PoseStack poseStack, Matrix4f projectionMatrix, Matrix4f frustrumMatrix, float partialTick, double camX, double camY, double camZ, CallbackInfo ci) {
+    private void onEndRenderClouds(PoseStack poseStack, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, CallbackInfo ci) {
         if (RenderStates.getRenderedPortalNum() == 0) {
             return;
         }

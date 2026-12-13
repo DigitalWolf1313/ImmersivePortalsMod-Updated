@@ -268,7 +268,7 @@ public class BlockManipulationServer {
             byte[] packetBytes
         ) {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
-            ServerboundPlayerActionPacket packet = ServerboundPlayerActionPacket.STREAM_CODEC.decode(buf);
+            ServerboundPlayerActionPacket packet = new ServerboundPlayerActionPacket(buf);
             
             ServerLevel world = player.server.getLevel(dimension);
             Validate.notNull(world, "missing %s", dimension.location());
@@ -291,7 +291,7 @@ public class BlockManipulationServer {
             byte[] packetBytes
         ) {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
-            ServerboundUseItemOnPacket packet = ServerboundUseItemOnPacket.STREAM_CODEC.decode(buf);
+            ServerboundUseItemOnPacket packet = new ServerboundUseItemOnPacket(buf);
             
             ServerLevel world = player.server.getLevel(dimension);
             Validate.notNull(world, "missing %s", dimension.location());
@@ -314,7 +314,7 @@ public class BlockManipulationServer {
             byte[] packetBytes
         ) {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
-            ServerboundUseItemPacket packet = ServerboundUseItemPacket.STREAM_CODEC.decode(buf);
+            ServerboundUseItemPacket packet = new ServerboundUseItemPacket(buf);
             
             ServerLevel world = player.server.getLevel(dimension);
             Validate.notNull(world, "missing %s", dimension.location());
@@ -335,7 +335,7 @@ public class BlockManipulationServer {
             byte[] packetBytes
         ) {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
-            ServerboundInteractPacket packet = ServerboundInteractPacket.STREAM_CODEC.decode(buf);
+            ServerboundInteractPacket packet = new ServerboundInteractPacket(buf);
             
             ServerLevel world = player.server.getLevel(dimension);
             Validate.notNull(world, "missing %s", dimension.location());
@@ -513,7 +513,7 @@ public class BlockManipulationServer {
         newLook = newLook.normalize();
         double newYaw = Math.toDegrees(Math.atan2(-newLook.x, newLook.z));
         double newPitch = Math.toDegrees(Math.asin(
-            Math.clamp(-newLook.y, -1.0, 1.0)
+            Mth.clamp(-newLook.y, -1.0, 1.0)
         ));
         
         player.setPos(newPos);
@@ -568,7 +568,7 @@ public class BlockManipulationServer {
         }
         
         double playerScale = ScaleUtils.computeBlockReachScale(player);
-        double reach = player.entityInteractionRange() + 1.0;
+        double reach = ServerGamePacketListenerImpl.MAX_INTERACTION_DISTANCE;
         double distanceSquareLimit = reach * reach * playerScale * playerScale;
         
         return findPortalChain(
@@ -647,17 +647,11 @@ public class BlockManipulationServer {
             return;
         }
         
-        float yRot = Mth.wrapDegrees(packet.getYRot());
-        float xRot = Mth.wrapDegrees(packet.getXRot());
-        if (xRot != player.getXRot() || yRot != player.getYRot()) {
-            player.absRotateTo(yRot, xRot);
-        }
-        
         PortalUtils.PortalAwareRaytraceResult raytrace = PortalUtils.portalAwareRayTraceFull(
             player.level(),
             player.getEyePosition(),
             player.getViewVector(1),
-            Math.max(5.0, player.blockInteractionRange()),
+            5.0,
             player,
             ClipContext.Block.OUTLINE,
             ClipContext.Fluid.ANY,

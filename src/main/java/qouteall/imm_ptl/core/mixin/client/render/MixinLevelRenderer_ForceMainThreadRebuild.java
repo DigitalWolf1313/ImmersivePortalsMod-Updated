@@ -8,13 +8,12 @@ import qouteall.imm_ptl.core.render.ForceMainThreadRebuild;
 
 @Mixin(LevelRenderer.class)
 public class MixinLevelRenderer_ForceMainThreadRebuild {
+    // The only boolean local in compileChunks decides whether a dirty chunk is rebuilt synchronously.
     @ModifyVariable(
-        method = "compileSections",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/Options;prioritizeChunkUpdates()Lnet/minecraft/client/OptionInstance;",
-            ordinal = 0
-        )
+        method = "compileChunks",
+        at = @At("LOAD"),
+        ordinal = 0,
+        require = 0
     )
     private boolean modifyShouldImmediatelyRebuild(boolean originalValue) {
         if (ForceMainThreadRebuild.isCurrentFrameForceMainThreadRebuild()) {

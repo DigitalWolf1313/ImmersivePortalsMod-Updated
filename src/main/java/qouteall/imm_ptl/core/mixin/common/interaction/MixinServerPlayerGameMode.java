@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -108,18 +109,18 @@ public class MixinServerPlayerGameMode {
         method = "handleBlockBreakAction",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ServerPlayer;canInteractWithBlock(Lnet/minecraft/core/BlockPos;D)Z"
+            target = "Lnet/minecraft/world/phys/Vec3;distanceToSqr(Lnet/minecraft/world/phys/Vec3;)D"
         )
     )
-    private boolean wrapDistanceInHandleBlockBreakAction(
-        ServerPlayer instance, BlockPos blockPos, double v, Operation<Boolean> original
+    private double wrapDistanceInHandleBlockBreakAction(
+        Vec3 instance, Vec3 vec, Operation<Double> original
     ) {
         BlockManipulationServer.Context redirect =
             BlockManipulationServer.REDIRECT_CONTEXT.get();
         if (redirect != null) {
-            return true;
+            return 0;
         }
-        return original.call(instance, blockPos, v);
+        return original.call(instance, vec);
     }
     
     // record the world for the destroying pos

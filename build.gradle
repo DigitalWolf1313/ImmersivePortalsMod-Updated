@@ -96,7 +96,7 @@ dependencies {
         officialMojangMappings() {
             setNameSyntheticMembers(false)
         }
-        parchment("org.parchmentmc.data:parchment-1.21:2024.07.28")
+        parchment("org.parchmentmc.data:parchment-1.20.1:2023.06.26")
     }
 
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -128,23 +128,13 @@ dependencies {
         transitive(false)
     }
 
-    modApi("com.github.iPortalTeam:DimLib:${dimlib_version}") {
+    modApi("com.github.DigitalWolf1313:DimLib:${dimlib_version}") {
         exclude(group: "net.fabricmc.fabric-api")
     }
-    include("com.github.iPortalTeam:DimLib:${dimlib_version}")
+    include("com.github.DigitalWolf1313:DimLib:${dimlib_version}")
 
 
-    modCompileOnly("dev.ryanhcode.sable:sable-common-${project.minecraft_version}:2.0.3") {
-    exclude (group: "io.github.ocelot")
-    exclude group: "foundry.veil"
-    }
 
-    modCompileOnly("foundry.veil:veil-fabric-${project.minecraft_version}:4.3.0") {
-    exclude group: "maven.modrinth"
-    exclude group: "io.github.ocelot"
-    exclude group: "me.fallenbreath"
-    exclude(group: "net.fabricmc.fabric-api")
-    }
 
     modCompileOnly "maven.modrinth:distanthorizons:${distant_horizons_version}"
 
@@ -240,6 +230,9 @@ loom {
             vmArg "-Dfabric-api.gametest.report-file=${project.buildDir}/reports/client-gametest.xml"
             runDir "build/gametest-client"
         }
+        client {
+        vmArg "-Dsodium.checks.issue2561=false"
+        }
     }
 }
 
@@ -252,7 +245,7 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
+    it.options.release = 17
 }
 
 java {
@@ -261,8 +254,8 @@ java {
     // If you remove this line, sources will not be generated.
     withSourcesJar()
 
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 

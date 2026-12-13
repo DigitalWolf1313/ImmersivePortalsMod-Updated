@@ -8,10 +8,30 @@ import qouteall.imm_ptl.core.ducks.IEEntityInterpolation;
 @Mixin(AbstractMinecart.class)
 public interface IEMinecartInterpolation extends IEEntityInterpolation {
     @Override
-    @Accessor("lerpSteps")
+    @Accessor("lx")
+    double ip_getLerpX();
+    
+    @Override
+    @Accessor("ly")
+    double ip_getLerpY();
+    
+    @Override
+    @Accessor("lz")
+    double ip_getLerpZ();
+    
+    @Override
+    @Accessor("lyr")
+    double ip_getLerpYRot();
+    
+    @Override
+    @Accessor("lxr")
+    double ip_getLerpXRot();
+    
+    @Override
+    @Accessor("lSteps")
     int ip_getLerpSteps();
     
     @Override
-    @Accessor("lerpSteps")
+    @Accessor("lSteps")
     void ip_setLerpSteps(int steps);
 }

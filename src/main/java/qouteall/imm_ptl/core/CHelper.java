@@ -156,7 +156,7 @@ public class CHelper {
     public static ResourceLocation getDimensionIconPath(ResourceKey<Level> dimension) {
         ResourceLocation dimensionId = dimension.location();
         
-        ResourceLocation dimIconPath = ResourceLocation.fromNamespaceAndPath(
+        ResourceLocation dimIconPath = new ResourceLocation(
             dimensionId.getNamespace(),
             "textures/dimension/" + dimensionId.getPath() + ".png"
         );

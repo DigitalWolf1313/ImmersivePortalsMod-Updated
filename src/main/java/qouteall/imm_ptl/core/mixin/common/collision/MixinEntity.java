@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.mixin.common.collision;
 
+import org.spongepowered.asm.mixin.Overwrite;
+import net.minecraft.world.entity.Pose;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
@@ -80,7 +82,7 @@ public abstract class MixinEntity implements IEEntity, ImmPtlEntityExtension {
     private ChunkPos chunkPosition;
     
     @Shadow @Final private static Logger LOGGER;
-    @Shadow private @Nullable BlockState inBlockState;
+    @Shadow private @Nullable BlockState feetBlockState;
     @Unique
     private static final CountDownInt IMM_PTL_LOG_COUNTER = new CountDownInt(20);
     
@@ -236,8 +238,27 @@ public abstract class MixinEntity implements IEEntity, ImmPtlEntityExtension {
         }
     }
     
+    @Shadow
+    protected abstract AABB getBoundingBoxForPose(Pose pose);
+    
+    /**
+     * @author qouteall
+     * @reason mixin does not allow cancel in redirect
+     */
+    @Overwrite
+    public boolean canEnterPose(Pose pose) {
+        Entity this_ = (Entity) (Object) this;
+        AABB activeCollisionBox = ip_getActiveCollisionBox(getBoundingBoxForPose(pose));
+        if (activeCollisionBox == null) {
+            return true;
+        }
+        return this_.level().noCollision(
+            this_, activeCollisionBox.deflate(1.0E-7)
+        );
+    }
+    
     // fix climbing onto ladder cross portal
-    @Inject(method = "getInBlockState", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "Lnet/minecraft/world/entity/Entity;getFeetBlockState()Lnet/minecraft/world/level/block/state/BlockState;", at = @At("HEAD"), cancellable = true)
     private void onGetInBlockState(CallbackInfoReturnable<BlockState> cir) {
         Portal collidingPortal = ((IEEntity) this).ip_getCollidingPortal();
         Entity this_ = (Entity) (Object) this;
@@ -356,7 +377,7 @@ public abstract class MixinEntity implements IEEntity, ImmPtlEntityExtension {
                 || bz != this.blockPosition.getZ()
             ) {
                 this.blockPosition = new BlockPos(bx, by, bz);
-                this.inBlockState = null;
+                this.feetBlockState = null;
                 if (SectionPos.blockToSectionCoord(bx) != this.chunkPosition.x
                     || SectionPos.blockToSectionCoord(bz) != this.chunkPosition.z
                 ) {

@@ -8,7 +8,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
@@ -51,8 +50,7 @@ public class MixinPlayerList {
     
     @Inject(method = "placeNewPlayer", at = @At("TAIL"))
     private void onOnPlayerConnect(
-        Connection connection, ServerPlayer player,
-        CommonListenerCookie commonListenerCookie, CallbackInfo ci
+        Connection connection, ServerPlayer player, CallbackInfo ci
     ) {
         ImmPtlChunkTracking.immediatelyUpdateForPlayer(player);
         

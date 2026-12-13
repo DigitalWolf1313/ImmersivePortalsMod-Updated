@@ -22,7 +22,12 @@ public class MixinRenderSystem_Clipping {
     )
     private static void onSetShader(Supplier<ShaderInstance> supplier, CallbackInfo ci) {
         if (IPGlobal.enableClippingMechanism) {
-            if (CrossPortalEntityRenderer.isRenderingEntityNormally ||
+            // Particles are checked first, because the entity flags can be set while they render.
+            // Their vertices need the equation from before the model view.
+            if (RenderStates.isRenderingPortalParticles) {
+                FrontClipping.updateClippingEquationUniformForCurrentShader(false);
+            }
+            else if (CrossPortalEntityRenderer.isRenderingEntityNormally ||
                 CrossPortalEntityRenderer.isRenderingEntityProjection
             ) {
                 FrontClipping.updateClippingEquationUniformForCurrentShader(true);

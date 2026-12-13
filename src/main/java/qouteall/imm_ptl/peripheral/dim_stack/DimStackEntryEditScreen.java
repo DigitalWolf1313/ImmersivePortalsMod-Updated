@@ -44,7 +44,7 @@ public class DimStackEntryEditScreen extends Screen {
         DimEntryWidget editing,
         Runnable callback
     ) {
-        super(Component.literal("you cannot see me"));
+        super(Component.translatable("imm_ptl.dim_stack_edit_screen"));
         
         this.parent = parent;
         this.editing = editing;
@@ -161,6 +161,8 @@ public class DimStackEntryEditScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        scaleField.tick();
+        horizontalRotationField.tick();
     }
     
     @Override
@@ -292,7 +294,7 @@ public class DimStackEntryEditScreen extends Screen {
     
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        this.renderBackground(guiGraphics, mouseX, mouseY, delta);
+        this.renderBackground(guiGraphics);
         
         super.render(guiGraphics, mouseX, mouseY, delta);
         

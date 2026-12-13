@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core;
 
+import net.minecraft.core.Direction;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
@@ -87,11 +88,11 @@ public class McHelper {
     public static final Placeholder placeholder = new Placeholder();
     
     public static ResourceLocation newResourceLocation(String a, String b) {
-        return ResourceLocation.fromNamespaceAndPath(a, b);
+        return new ResourceLocation(a, b);
     }
     
     public static ResourceLocation newResourceLocation(String a) {
-        return ResourceLocation.parse(a);
+        return new ResourceLocation(a);
     }
     
     @Deprecated
@@ -241,7 +242,7 @@ public class McHelper {
     public static int getPlayerLoadDistance(ServerPlayer player) {
         assert player.getServer() != null;
         int loadDistanceOnServer = getLoadDistanceOnServer(player.getServer());
-        return Mth.clamp(player.requestedViewDistance(), 2, loadDistanceOnServer);
+        return loadDistanceOnServer;
     }
     
     public static void setPosAndLastTickPos(
@@ -297,9 +298,10 @@ public class McHelper {
      * TODO fix for non-default gravity
      */
     public static Vec3 getVehicleOffsetFromPassenger(Entity vehicle, Entity passenger) {
-        Vec3 vehicleAttachmentPoint = passenger.getVehicleAttachmentPoint(vehicle);
-        
-        return vehicleAttachmentPoint;
+        double ridingOffset = passenger.getMyRidingOffset() + vehicle.getPassengersRidingOffset();
+        Direction gravity = GravityChangerInterface.invoker.getGravityDirection(passenger);
+        Vec3 gravityVec = Vec3.atLowerCornerOf(gravity.getNormal());
+        return gravityVec.scale(ridingOffset);
     }
     
     public static void adjustVehicle(Entity entity) {
@@ -320,7 +322,7 @@ public class McHelper {
         vehicle.setPos(newVehiclePos.x(), newVehiclePos.y(), newVehiclePos.z());
         vehicle.lerpTo(
             newVehiclePos.x(), newVehiclePos.y(), newVehiclePos.z(),
-            vehicle.getYRot(), vehicle.getXRot(), 0
+            vehicle.getYRot(), vehicle.getXRot(), 0, false
         );
         
         McHelper.setPosAndLastTickPos(
@@ -746,7 +748,9 @@ public class McHelper {
     
     public static <T> String serializeToJson(T object, Codec<T> codec) {
         DataResult<JsonElement> r = codec.encode(object, JsonOps.INSTANCE, new JsonObject());
-        JsonElement result = r.getOrThrow();
+        JsonElement result = r.getOrThrow(false, s -> {
+            throw new RuntimeException(s);
+        });
         return IPGlobal.gson.toJson(result);
     }
     
@@ -763,7 +767,7 @@ public class McHelper {
         Serialized target
     ) {
         return codec.decode(ops, target)
-            .getOrThrow(s -> {
+            .getOrThrow(false, s -> {
                 throw new MyDecodeException("Cannot decode" + s + target);
             }).getFirst();
     }
@@ -773,7 +777,7 @@ public class McHelper {
         Serialized target,
         String key
     ) {
-        return ops.get(target, key).getOrThrow(s -> {
+        return ops.get(target, key).getOrThrow(false, s -> {
             throw new MyDecodeException("Cannot find" + key + s + target);
         });
     }

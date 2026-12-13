@@ -1,18 +1,19 @@
 package qouteall.imm_ptl.core.compat.mixin.sodium;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.caffeinemc.mods.sodium.client.render.immediate.CloudRenderer;
-import org.jetbrains.annotations.Nullable;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import me.jellysquid.mods.sodium.client.render.immediate.CloudRenderer;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Minecraft;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumCloudContext;
+import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumCloudContext.CloudGeometryParameters;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
-
-import java.util.Objects;
 
 /**
  * Optimizes Sodium's cloud rendering the same way
@@ -24,59 +25,110 @@ import java.util.Objects;
  * view. {@link CloudRenderer} only keeps a single built geometry at a time,
  * so without this, every switch between views with different cloud cell
  * positions forces a full rebuild, which can take upward of 20ms.
+ * <p>
+ * Sodium 0.5.13 rebuilds its cloud mesh whenever
+ * {@code vertexBuffer == null}, or the cloud cell position / render distance /
+ * cloud render mode changed. We redirect the read of {@code vertexBuffer}
+ * inside that rebuild condition (its first read, ordinal 0) to swap the
+ * current geometry for a cached one belonging to the view being rendered, and
+ * to archive the previous view's geometry so it is not lost when Sodium
+ * rebuilds.
  */
 @Mixin(value = CloudRenderer.class, remap = false)
 public abstract class MixinSodiumCloudRenderer {
     
     @Shadow
-    @Nullable
-    private CloudRenderer.CloudGeometry builtGeometry;
+    private VertexBuffer vertexBuffer;
+    
+    @Shadow
+    private int prevCenterCellX;
+    
+    @Shadow
+    private int prevCenterCellY;
+    
+    @Shadow
+    private int cachedRenderDistance;
+    
+    @Shadow
+    private CloudStatus cloudRenderMode;
     
     /**
      * {@link CloudRenderer#render}
      */
-    @Redirect(
+    @ModifyExpressionValue(
         method = "render",
         at = @At(
             value = "FIELD",
             opcode = Opcodes.GETFIELD,
-            target = "Lnet/caffeinemc/mods/sodium/client/render/immediate/CloudRenderer;builtGeometry:Lnet/caffeinemc/mods/sodium/client/render/immediate/CloudRenderer$CloudGeometry;"
+            target = "Lme/jellysquid/mods/sodium/client/render/immediate/CloudRenderer;vertexBuffer:Lcom/mojang/blaze3d/vertex/VertexBuffer;",
+            ordinal = 0,
+            remap = true
         )
     )
-    private CloudRenderer.CloudGeometry ip_onReadBuiltGeometry(
-        CloudRenderer instance,
-        @Local(ordinal = 0) CloudRenderer.CloudGeometryParameters parameters
+    private VertexBuffer ip_onReadVertexBuffer(
+        VertexBuffer original,
+        @Local(type = double.class, ordinal = 0) double cameraX,
+        @Local(type = double.class, ordinal = 2) double cameraZ,
+        @Local(type = float.class, ordinal = 0) float ticks,
+        @Local(type = float.class, ordinal = 1) float tickDelta
     ) {
         if (RenderStates.getRenderedPortalNum() == 0 || !IPGlobal.cloudOptimization) {
-            return this.builtGeometry;
+            return original;
         }
         
-        CloudRenderer.CloudGeometry current = this.builtGeometry;
+        // mirror the parameters Sodium itself computes to decide the rebuild
+        double cloudTime = (ticks + tickDelta) * 0.03F;
+        double cloudCenterX = cameraX + cloudTime;
+        double cloudCenterZ = cameraZ + 0.33D;
+        int renderDistance = Minecraft.getInstance().options.getEffectiveRenderDistance();
+        int centerCellX = (int) Math.floor(cloudCenterX / 12);
+        int centerCellZ = (int) Math.floor(cloudCenterZ / 12);
+        CloudStatus currentStatus = Minecraft.getInstance().options.getCloudsType();
+        CloudGeometryParameters parameters =
+            new CloudGeometryParameters(centerCellX, centerCellZ, renderDistance, currentStatus);
+        
+        VertexBuffer current = original;
         
         // the currently-built geometry already matches this view -- nothing to swap
-        if (current != null && Objects.equals(current.params(), parameters)) {
+        if (current != null
+            && this.prevCenterCellX == centerCellX
+            && this.prevCenterCellY == centerCellZ
+            && this.cachedRenderDistance == renderDistance
+            && this.cloudRenderMode == currentStatus) {
             return current;
         }
         
         // the currently-built geometry (if any) belongs to a different view
-        // (different cell position/orientation/render mode). Archive it
-        // instead of letting Sodium overwrite or discard it, so it can be
-        // reused without rebuilding next time that view is rendered
-        if (current != null && current.vertexBuffer() != null) {
-            SodiumCloudContext.appendContext(new SodiumCloudContext(current));
+        // (different cell position/render distance/mode). Archive it instead
+        // of letting Sodium overwrite or discard it, so it can be reused
+        // without rebuilding next time that view is rendered
+        if (current != null) {
+            SodiumCloudContext.appendContext(new SodiumCloudContext(
+                current,
+                new CloudGeometryParameters(
+                    this.prevCenterCellX, this.prevCenterCellY, this.cachedRenderDistance, this.cloudRenderMode
+                )
+            ));
         }
         
-        CloudRenderer.CloudGeometry cached = SodiumCloudContext.findAndTakeGeometry(parameters);
+        SodiumCloudContext cached = SodiumCloudContext.findAndTakeGeometry(parameters);
         
         if (cached != null) {
-            this.builtGeometry = cached;
-            return cached;
+            this.vertexBuffer = cached.vertexBuffer;
+            // make Sodium's rebuild condition evaluate to false so it reuses
+            // the cached geometry instead of rebuilding
+            this.prevCenterCellX = centerCellX;
+            this.prevCenterCellY = centerCellZ;
+            this.cachedRenderDistance = renderDistance;
+            this.cloudRenderMode = currentStatus;
+            return this.vertexBuffer;
         }
         
-        // no cached geometry available for this view. Return null (instead
-        // of the archived geometry above) so that Sodium allocates a fresh
+        // no cached geometry available for this view. Return null (instead of
+        // the archived geometry above) so that Sodium allocates a fresh
         // VertexBuffer rather than reusing (and corrupting) the one we just
         // archived
+        this.vertexBuffer = null;
         return null;
     }
 }

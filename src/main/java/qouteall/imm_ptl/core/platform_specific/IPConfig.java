@@ -90,10 +90,6 @@ public class IPConfig implements ConfigData {
     public boolean saveMemoryInBufferPack = false;
     @ConfigEntry.Gui.Excluded
     public boolean initialScreenShown = false;
-    @ConfigEntry.Gui.Excluded
-    public boolean forceBlockingSortCatchUpEnabled = false;
-    @ConfigEntry.Gui.Excluded
-    public int forceBlockingSortCatchUpRadius = 32;
     
     // common visible configs
     
@@ -214,8 +210,6 @@ public class IPConfig implements ConfigData {
         IPGlobal.enableDatapackPortalGen = enableDatapackPortalGen;
         IPGlobal.enableCrossPortalView = enableCrossPortalView;
         IPGlobal.enableClippingMechanism = enableClippingMechanism;
-        IPGlobal.forceBlockingSortCatchUpEnabled = forceBlockingSortCatchUpEnabled;
-        IPGlobal.forceBlockingSortCatchUpRadius = forceBlockingSortCatchUpRadius < 0 ? -1.0 : forceBlockingSortCatchUpRadius;
         IPGlobal.lightVanillaNetherPortalWhenCrouching = lightVanillaNetherPortalWhenCrouching;
         IPGlobal.enableNetherPortalEffect = enableNetherPortalEffect;
         IPGlobal.enableClientPerformanceAdjustment = enableClientPerformanceAdjustment;

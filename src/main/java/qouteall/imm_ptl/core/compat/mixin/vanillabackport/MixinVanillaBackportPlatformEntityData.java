@@ -1,8 +1,8 @@
 package qouteall.imm_ptl.core.compat.mixin.vanillabackport;
 
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import qouteall.q_misc_util.backport.network.ServerPlayNetworking;
+import qouteall.q_misc_util.backport.network.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;

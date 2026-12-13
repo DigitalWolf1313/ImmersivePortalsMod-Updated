@@ -1,21 +1,18 @@
 package qouteall.imm_ptl.core.compat.sodium_compatibility;
 
-import net.caffeinemc.mods.sodium.client.gl.device.RenderDevice;
-import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
-import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
-import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkStatus;
-import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkTrackerHolder;
+import me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer;
+import me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager;
+import me.jellysquid.mods.sodium.client.render.chunk.map.ChunkStatus;
+import me.jellysquid.mods.sodium.client.render.chunk.map.ChunkTrackerHolder;
+import me.jellysquid.mods.sodium.client.world.WorldRendererExtended;
 import net.caffeinemc.mods.sodium.api.texture.SpriteUtil;
-import net.caffeinemc.mods.sodium.client.world.LevelRendererExtension;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3d;
-
-import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.mixin.sodium.IESodiumWorldRenderer;
 import qouteall.imm_ptl.core.render.FrustumCuller;
 
@@ -30,7 +27,7 @@ public class SodiumInterface {
             return false;
         }
         
-        public Object createNewContext(int renderDistance, Vector3d initialCameraPos) {
+        public Object createNewContext(int renderDistance) {
             return null;
         }
         
@@ -40,13 +37,6 @@ public class SodiumInterface {
         
         public int getVisibleSectionCount() {
             return 0;
-        }
-        
-        /**
-         * Forces a synchronous translucent sort catch-up for the current view.
-         */
-        public void forceBlockingSortCatchUp() {
-        
         }
         
         public void markSpriteActive(TextureAtlasSprite sprite) {
@@ -60,6 +50,14 @@ public class SodiumInterface {
         public void onClientChunkUnloaded(ClientLevel world, int chunkX, int chunkZ) {
         
         }
+        
+        /**
+         * Returns null when Sodium is absent.
+         */
+        @Nullable
+        public String getSectionDebugString(LevelRenderer worldRenderer) {
+            return null;
+        }
     }
     
     public static Invoker invoker = new Invoker();
@@ -71,14 +69,15 @@ public class SodiumInterface {
         }
         
         @Override
-        public Object createNewContext(int renderDistance, Vector3d initialCameraPos) {
-            return new SodiumRenderingContext(renderDistance, initialCameraPos);
+        public Object createNewContext(int renderDistance) {
+            return new SodiumRenderingContext(renderDistance);
         }
         
         @Override
         public void switchContextWithCurrentWorldRenderer(Object context) {
             SodiumWorldRenderer swr =
-                ((LevelRendererExtension) Minecraft.getInstance().levelRenderer).sodium$getWorldRenderer();
+                ((WorldRendererExtended) Minecraft.getInstance().levelRenderer).sodium$getWorldRenderer();
+            swr.scheduleTerrainUpdate();
             
             RenderSectionManager renderSectionManager =
                 ((IESodiumWorldRenderer) swr).ip_getRenderSectionManager();
@@ -86,41 +85,14 @@ public class SodiumInterface {
             ((IESodiumRenderSectionManager) renderSectionManager)
                 .ip_swapContext(((SodiumRenderingContext) context));
             
-            // Swap cached camera position to avoid Sodium thinking the camera moved every Portal render
-            // And reduces unnecessary GFNI calls and reduces flickering with the blocking sort catch-up disabled.
-            var tmp = ((IESodiumWorldRenderer) swr).ip_getLastCameraPos();
-            ((IESodiumWorldRenderer) swr).ip_setLastCameraPos(((SodiumRenderingContext) context).lastCameraPos);
-            ((SodiumRenderingContext) context).lastCameraPos = tmp;
-            
             swr.scheduleTerrainUpdate();
         }
         
         @Override
         public int getVisibleSectionCount() {
             SodiumWorldRenderer swr =
-                ((LevelRendererExtension) Minecraft.getInstance().levelRenderer).sodium$getWorldRenderer();
+                ((WorldRendererExtended) Minecraft.getInstance().levelRenderer).sodium$getWorldRenderer();
             return swr.getVisibleChunkCount();
-        }
-        
-        @Override
-        public void forceBlockingSortCatchUp() {
-            if (!IPGlobal.forceBlockingSortCatchUpEnabled) {
-                return;
-            }
-            
-            RenderDevice.enterManagedCode();
-            
-            SodiumWorldRenderer swr =
-                ((LevelRendererExtension) Minecraft.getInstance().levelRenderer)
-                    .sodium$getWorldRenderer();
-            
-            RenderSectionManager renderSectionManager =
-                ((IESodiumWorldRenderer) swr).ip_getRenderSectionManager();
-            
-            ((IESodiumRenderSectionManager) renderSectionManager)
-                .ip_forceBlockingSortCatchUp();
-            
-            RenderDevice.exitManagedCode();
         }
         
         @Override
@@ -138,6 +110,24 @@ public class SodiumInterface {
         public void onClientChunkUnloaded(ClientLevel world, int chunkX, int chunkZ) {
             ChunkTrackerHolder.get(world)
                 .onChunkStatusRemoved(chunkX, chunkZ, ChunkStatus.FLAG_HAS_BLOCK_DATA);
+        }
+        
+        @Override
+        public String getSectionDebugString(LevelRenderer worldRenderer) {
+            SodiumWorldRenderer swr = ((WorldRendererExtended) worldRenderer).sodium$getWorldRenderer();
+            if (swr == null) {
+                return "Sodium world renderer not created";
+            }
+            
+            RenderSectionManager manager = ((IESodiumWorldRenderer) swr).ip_getRenderSectionManager();
+            if (manager == null) {
+                return "Sodium section manager not created";
+            }
+            
+            return String.format(
+                "Sodium Sections:%s Visible Sections:%s",
+                manager.getTotalSections(), manager.getVisibleChunkCount()
+            );
         }
     }
     

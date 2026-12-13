@@ -794,7 +794,7 @@ public class ClientPortalWandPortalAnimate {
     private static boolean isHoldingAnimateWand(LocalPlayer player) {
         ItemStack stack = player.getMainHandItem();
         return stack.getItem() == PortalWandItem.instance &&
-            stack.getOrDefault(PortalWandItem.COMPONENT_TYPE, PortalWandItem.Mode.FALLBACK)
+            PortalWandItem.Mode.fromTag(stack.getOrCreateTag())
                 == PortalWandItem.Mode.ANIMATE_PORTAL;
     }
     

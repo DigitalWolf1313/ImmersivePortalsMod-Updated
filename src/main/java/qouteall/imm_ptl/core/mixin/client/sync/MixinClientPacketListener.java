@@ -2,15 +2,18 @@ package qouteall.imm_ptl.core.mixin.client.sync;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.ints.IntConsumer;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.CommonListenerCookie;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.telemetry.WorldSessionTelemetryManager;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -77,7 +80,7 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     private static Logger LOGGER;
     
     @Shadow
-    public abstract RegistryAccess.Frozen registryAccess();
+    public abstract RegistryAccess registryAccess();
     
     @Shadow
     protected abstract void enableChunkLight(LevelChunk chunk, int x, int z);
@@ -133,7 +136,7 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         at = @At("RETURN")
     )
     private void onInit(
-        Minecraft minecraft, Connection connection, CommonListenerCookie commonListenerCookie, CallbackInfo ci
+        Minecraft minecraft, Screen callbackScreen, Connection connection, ServerData serverData, GameProfile profile, WorldSessionTelemetryManager telemetry, CallbackInfo ci
     ) {
         isReProcessingPassengerPacket = false;
     }
@@ -350,7 +353,7 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         if (IPGlobal.chunkPacketDebug) {
             LOGGER.info(
                 "Chunk Unload Packet {} {} {}",
-                level.dimension().location(), packet.pos().x, packet.pos().z
+                level.dimension().location(), packet.getX(), packet.getZ()
             );
         }
     }

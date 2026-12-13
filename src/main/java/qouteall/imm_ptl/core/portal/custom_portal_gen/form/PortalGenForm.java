@@ -53,7 +53,7 @@ public abstract class PortalGenForm {
     
     public static final Codec<PortalGenForm> GENERAL_CODEC =
         CODEC_REGISTRY.byNameCodec().dispatchStable(
-            PortalGenForm::getCodec, Function.identity()
+            PortalGenForm::getCodec, MapCodec::codec
         );
     
     public abstract MapCodec<? extends PortalGenForm> getCodec();

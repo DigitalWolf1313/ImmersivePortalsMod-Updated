@@ -32,6 +32,8 @@ import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
 
+import org.spongepowered.asm.mixin.Unique;
+
 import java.util.List;
 import java.util.function.Function;
 
@@ -182,14 +184,24 @@ public abstract class MixinMinecraft implements IEMinecraftClient {
         }
     }
     
+    @Unique
+    private int ip_initialScreenTicks = 0;
+    
     @Inject(
-        method = "addInitialScreens",
-        at = @At("RETURN")
+        method = "Lnet/minecraft/client/Minecraft;tick()V",
+        at = @At("HEAD")
     )
-    private void onAddInitialScreens(List<Function<Runnable, Screen>> output, CallbackInfo ci) {
-        IPConfig config = IPConfig.getConfig();
-        if (!config.initialScreenShown) {
-            output.add(IPortalInitialScreen::new);
+    private void onTickInitialScreen(CallbackInfo ci) {
+        if (ip_initialScreenTicks >= 0 && ip_initialScreenTicks < 10) {
+            ip_initialScreenTicks++;
+            if (ip_initialScreenTicks == 5) {
+                IPConfig config = IPConfig.getConfig();
+                if (!config.initialScreenShown) {
+                    Minecraft.getInstance().setScreen(new IPortalInitialScreen(() -> {
+                        Minecraft.getInstance().setScreen(null);
+                    }));
+                }
+            }
         }
     }
     

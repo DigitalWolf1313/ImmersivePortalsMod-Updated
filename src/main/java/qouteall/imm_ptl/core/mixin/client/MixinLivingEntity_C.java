@@ -11,7 +11,7 @@ import qouteall.imm_ptl.core.IPGlobal;
 public class MixinLivingEntity_C {
     // Applies the target position immediately when client entity interpolation is disabled.
     @Inject(
-        method = "lerpTo",
+        method = "Lnet/minecraft/world/entity/LivingEntity;lerpTo(DDDFFIZ)V",
         at = @At("RETURN")
     )
     private void onUpdateTrackedPositionAndAngles(
@@ -21,6 +21,7 @@ public class MixinLivingEntity_C {
         float yaw,
         float pitch,
         int interpolationSteps,
+        boolean interpolate,
         CallbackInfo ci
     ) {
         LivingEntity this_ = ((LivingEntity) (Object) this);

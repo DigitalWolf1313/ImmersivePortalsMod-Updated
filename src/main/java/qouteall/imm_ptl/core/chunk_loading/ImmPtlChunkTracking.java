@@ -21,7 +21,6 @@ import org.slf4j.Logger;
 import qouteall.dimlib.api.DimensionAPI;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.ducks.IEChunkMap;
-import qouteall.imm_ptl.core.mixin.common.chunk_sync.IEServerCommonPacketListenerImpl;
 import qouteall.imm_ptl.core.network.PacketRedirection;
 import qouteall.q_misc_util.my_util.IntBox;
 
@@ -139,8 +138,7 @@ public class ImmPtlChunkTracking {
         return playerInfoMap.computeIfAbsent(
             player,
             (ServerPlayer p) -> new PlayerChunkLoading(
-                ((IEServerCommonPacketListenerImpl) p.connection)
-                    .ip_getConnection().isMemoryConnection()
+                p.connection.connection.isMemoryConnection()
             )
         );
     }
@@ -264,9 +262,7 @@ public class ImmPtlChunkTracking {
                                 PacketRedirection.createRedirectedMessage(
                                     player.getServer(),
                                     record.dimension,
-                                    new ClientboundForgetLevelChunkPacket(
-                                        new ChunkPos(record.chunkPos)
-                                    )
+                                    new ClientboundForgetLevelChunkPacket(ChunkPos.getX(record.chunkPos), ChunkPos.getZ(record.chunkPos))
                                 )
                             );
                         }
@@ -375,6 +371,9 @@ public class ImmPtlChunkTracking {
                 updateForPlayer(player);
                 updates = true;
             }
+            
+            // Vanilla 1.20.1 has no per-tick chunk sender, so the throttled sending runs from here.
+            playerInfo.doChunkSending(player);
         }
         if (gameTime % updateInterval == 0) {
             var additionalLoadedChunks = refreshAdditionalChunkLoaders(server);
@@ -507,7 +506,7 @@ public class ImmPtlChunkTracking {
                 PlayerWatchRecord rec = records.remove(oldPlayer);
                 if (rec != null) {
                     PacketRedirection.sendRedirectedMessage(
-                        oldPlayer, dim, new ClientboundForgetLevelChunkPacket(new ChunkPos(chunkPos))
+                        oldPlayer, dim, new ClientboundForgetLevelChunkPacket(ChunkPos.getX(chunkPos), ChunkPos.getZ(chunkPos))
                     );
                 }
                 
@@ -530,7 +529,7 @@ public class ImmPtlChunkTracking {
         map.forEach((chunkPos, records) -> {
             var unloadPacket = PacketRedirection.createRedirectedMessage(
                 server,
-                dim, new ClientboundForgetLevelChunkPacket(new ChunkPos(chunkPos))
+                dim, new ClientboundForgetLevelChunkPacket(ChunkPos.getX(chunkPos), ChunkPos.getZ(chunkPos))
             );
             for (PlayerWatchRecord record : records.values()) {
                 if (record.isValid && record.isLoadedToPlayer) {

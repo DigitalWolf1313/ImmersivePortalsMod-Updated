@@ -3,7 +3,6 @@ package qouteall.imm_ptl.core.platform_specific.mixin.common;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.portal.DimensionTransition;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,7 +17,7 @@ import qouteall.imm_ptl.core.portal.custom_portal_gen.CustomPortalGenManager;
 public class MixinServerPlayerEntity_MA {
     @Inject(method = "changeDimension", at = @At("HEAD"))
     private void onChangeDimensionByVanilla(
-        DimensionTransition dimensionTransition, CallbackInfoReturnable<Entity> cir
+        ServerLevel serverLevel, CallbackInfoReturnable<Entity> cir
     ) {
         ServerPlayer this_ = (ServerPlayer) (Object) this;
         onBeforeDimensionTravel(this_);

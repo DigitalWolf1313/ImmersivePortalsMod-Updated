@@ -90,12 +90,10 @@ public class CustomPortalGeneration {
             return registry;
         });
     
-    public static final MapCodec<CustomPortalGeneration> MAP_CODEC =
-        SCHEMA_REGISTRY.byNameCodec().dispatchMap(
-            "schema_version", e -> codecV1, Function.identity()
+    public static final Codec<CustomPortalGeneration> CODEC =
+        SCHEMA_REGISTRY.byNameCodec().dispatch(
+            "schema_version", e -> codecV1, MapCodec::codec
         );
-    
-    public static final Codec<CustomPortalGeneration> CODEC = MAP_CODEC.codec();
     
     public final List<ResourceKey<Level>> fromDimensions;
     public final ResourceKey<Level> toDimension;
@@ -229,7 +227,7 @@ public class CustomPortalGeneration {
     public String toString() {
         return McHelper.serializeToJson(
             this,
-            MAP_CODEC.codec()
+            CODEC
         );
     }
     

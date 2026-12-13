@@ -45,7 +45,7 @@ configs:
               gl_ClipDistance[0] = dot(Position.xyz, iportal_ClippingEquation.xyz) + 
                   iportal_ClippingEquation.w;
     debugOutput: false
-  - comment: For iris entity rendering
+  - comment: For iris entity and particle rendering
     type: vs
     affectedShaders:
       - entities_alpha
@@ -57,8 +57,10 @@ configs:
       - entities_solid_bright
       - entities_solid_diffuse
       - entities_translucent
+      - particles
+      - particles_trans
     transformations:
-      # Iris fallback entity shaders use Position, while shaderpack entity shaders use iris_Position.
+      # Iris fallback shaders use Position, while shaderpack shaders use iris_Position.
       - pattern: '(?s)\A(#version[^\n]*\n)(?![\s\S]*\biris_Position\b)'
         replacement: |
           $1#define iris_Position Position

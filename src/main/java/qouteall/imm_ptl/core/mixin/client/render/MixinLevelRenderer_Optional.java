@@ -1,11 +1,12 @@
 package qouteall.imm_ptl.core.mixin.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ViewArea;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
@@ -33,7 +34,7 @@ public class MixinLevelRenderer_Optional {
     
     //avoid translucent sort while rendering portal
     @Redirect(
-        method = "renderSectionLayer",
+        method = "renderChunkLayer",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/RenderType;translucent()Lnet/minecraft/client/renderer/RenderType;",
@@ -54,13 +55,11 @@ public class MixinLevelRenderer_Optional {
         method = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;setCamera(Lnet/minecraft/world/phys/Vec3;)V"
+            target = "Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher;setCamera(Lnet/minecraft/world/phys/Vec3;)V"
         ),
         require = 0
     )
-    private void onSetChunkBuilderCameraPosition(
-        SectionRenderDispatcher chunkBuilder, Vec3 cameraPosition
-    ) {
+    private void onSetChunkBuilderCameraPosition(ChunkRenderDispatcher chunkBuilder, Vec3 cameraPosition) {
         if (PortalRendering.isRendering()) {
             if (minecraft.level.dimension() == RenderStates.originalPlayerDimension) {
                 return;
@@ -70,7 +69,7 @@ public class MixinLevelRenderer_Optional {
     }
     
     @Inject(
-        method = "renderSectionLayer",
+        method = "renderChunkLayer",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/ShaderInstance;apply()V"
@@ -78,7 +77,8 @@ public class MixinLevelRenderer_Optional {
         require = 0
     )
     private void onGetShaderInRenderingLayer(
-        RenderType renderType, double x, double y, double z, Matrix4f projectionMatrix, Matrix4f frustrumMatrix, CallbackInfo ci
+        RenderType renderLayer, PoseStack matrices,
+        double x, double y, double z, Matrix4f matrix4f, CallbackInfo ci
     ) {
         FrontClipping.updateClippingEquationUniformForCurrentShader(false);
     }

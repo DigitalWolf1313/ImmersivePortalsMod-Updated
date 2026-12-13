@@ -9,13 +9,15 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.vehicle.VehicleEntity;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.pathfinder.Path;
@@ -125,7 +127,7 @@ public class ServerTeleportationManager {
         if (entity.isRemoved()) {
             return;
         }
-        if (!entity.canChangeDimensions(entity.level(), portal.getDestinationWorld())) {
+        if (!entity.canChangeDimensions()) {
             return;
         }
         if (isJustTeleported(entity, 1)) {
@@ -724,7 +726,7 @@ public class ServerTeleportationManager {
      * Returns whether the client interpolates the entity's movement and can carry it smoothly through a portal.
      */
     private static boolean isSmoothHandoffEntity(Entity entity) {
-        return entity instanceof LivingEntity || entity instanceof VehicleEntity || entity instanceof ItemEntity;
+        return entity instanceof LivingEntity || entity instanceof Boat || entity instanceof AbstractMinecart || entity instanceof ItemEntity;
     }
     
     /**
@@ -746,7 +748,7 @@ public class ServerTeleportationManager {
         
         float newYaw = (float) Math.toDegrees(Math.atan2(-newLookAngle.x, newLookAngle.z));
         float newPitch = (float) Math.toDegrees(Math.asin(
-            Math.clamp(-newLookAngle.y, -1.0, 1.0)
+            Mth.clamp(-newLookAngle.y, -1.0, 1.0)
         ));
         
         entity.setYRot(newYaw);

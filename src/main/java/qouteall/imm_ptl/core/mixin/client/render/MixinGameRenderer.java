@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -20,6 +19,7 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -84,7 +84,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     
     @Inject(method = "render", at = @At("HEAD"))
     private void onFarBeforeRendering(
-        DeltaTracker deltaTracker, boolean renderWorldIn, CallbackInfo ci
+        float partialTick, long nanoTime, boolean renderWorldIn, CallbackInfo ci
     ) {
         minecraft.getProfiler().push("ip_pre_total_render");
         IPGlobal.PRE_TOTAL_RENDER_TASK_LIST.processTasks();
@@ -96,8 +96,6 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
             return;
         }
         minecraft.getProfiler().push("ip_pre_render");
-        // Note do not use delta tick. use partial tick.
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
         RenderStates.updatePreRenderInfo(partialTick);
         StableClientTimer.update(
             minecraft.level.getGameTime(), partialTick
@@ -118,11 +116,11 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJLcom/mojang/blaze3d/vertex/PoseStack;)V"
         )
     )
     private void onBeforeRenderingCenter(
-        DeltaTracker deltaTracker, boolean bl, CallbackInfo ci
+        float partialTick, long nanoTime, boolean bl, CallbackInfo ci
     ) {
         PortalRenderer.switchToCorrectRenderer();
         
@@ -134,12 +132,12 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJLcom/mojang/blaze3d/vertex/PoseStack;)V",
             shift = At.Shift.AFTER
         )
     )
     private void onAfterRenderingCenter(
-        DeltaTracker deltaTracker, boolean bl, CallbackInfo ci
+        float partialTick, long nanoTime, boolean bl, CallbackInfo ci
     ) {
         IPCGlobal.renderer.finishRendering();
         
@@ -159,22 +157,22 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJLcom/mojang/blaze3d/vertex/PoseStack;)V"
         )
     )
     private void redirectRenderingWorld(
-        GameRenderer gameRenderer, DeltaTracker deltaTracker
+        GameRenderer gameRenderer, float partialTick, long nanoTime, PoseStack poseStack
     ) {
         if (CrossPortalViewRendering.renderCrossPortalView()) {
             return;
         }
         
-        gameRenderer.renderLevel(deltaTracker);
+        gameRenderer.renderLevel(partialTick, nanoTime, poseStack);
     }
     
     @Inject(method = "renderLevel", at = @At("TAIL"))
     private void onRenderCenterEnded(
-        DeltaTracker deltaTracker, CallbackInfo ci
+        float partialTick, long nanoTime, PoseStack poseStack, CallbackInfo ci
     ) {
         IPCGlobal.renderer.onHandRenderingEnded();
     }
@@ -183,17 +181,20 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         method = "renderLevel",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V"
         )
     )
     private void wrapRenderLevel(
-        LevelRenderer instance, DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f projection, Operation<Void> original
+        LevelRenderer instance, PoseStack poseStack, float partialTick, long nanoTime, boolean renderBlockOutline,
+        Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projection,
+        Operation<Void> original
     ) {
         original.call(
-            instance, deltaTracker, bl, camera, gameRenderer, lightTexture, modelView, projection
+            instance, poseStack, partialTick, nanoTime, renderBlockOutline,
+            camera, gameRenderer, lightTexture, projection
         );
         
-        IPCGlobal.renderer.onBeforeHandRendering(modelView);
+        IPCGlobal.renderer.onBeforeHandRendering(poseStack.last().pose());
     }
     
     //resize all world renderers when resizing window
@@ -213,12 +214,12 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     private static boolean portal_isRenderingHand = false;
     
     @Inject(method = "renderItemInHand", at = @At("HEAD"))
-    private void onRenderHandBegins(Camera camera, float f, Matrix4f matrix4f, CallbackInfo ci) {
+    private void onRenderHandBegins(PoseStack poseStack, Camera camera, float f, CallbackInfo ci) {
         portal_isRenderingHand = true;
     }
     
     @Inject(method = "renderItemInHand", at = @At("RETURN"))
-    private void onRenderHandEnds(Camera camera, float f, Matrix4f matrix4f, CallbackInfo ci) {
+    private void onRenderHandEnds(PoseStack poseStack, Camera camera, float f, CallbackInfo ci) {
         portal_isRenderingHand = false;
     }
     
@@ -314,19 +315,31 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         return result;
     }
     
-    @WrapOperation(
+    // Applies the extra transformation after the camera pitch and yaw rotations.
+    // The slice keeps the ordinal from counting the screen-effect rotations earlier in the method.
+    @Inject(
         method = "renderLevel",
+        slice = @Slice(
+            from = @At(
+                value = "INVOKE",
+                target = "Lnet/minecraft/client/Camera;setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V"
+            ),
+            to = @At(
+                value = "INVOKE",
+                target = "Lcom/mojang/blaze3d/systems/RenderSystem;setInverseViewRotationMatrix(Lorg/joml/Matrix3f;)V"
+            )
+        ),
         at = @At(
             value = "INVOKE",
-            target = "Lorg/joml/Matrix4f;rotation(Lorg/joml/Quaternionfc;)Lorg/joml/Matrix4f;",
-            remap = false
+            target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionf;)V",
+            ordinal = 1,
+            shift = At.Shift.AFTER
         )
     )
-    private Matrix4f wrapCameraTransformation(
-        Matrix4f instance, Quaternionfc quat, Operation<Matrix4f> original
+    private void applyCameraTransformation(
+        float partialTick, long nanoTime, PoseStack poseStack, CallbackInfo ci
     ) {
-        Matrix4f r = original.call(instance, quat);
-        return TransformationManager.processTransformation(mainCamera, r);
+        TransformationManager.processTransformation(mainCamera, poseStack);
     }
     
     @Override

@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.peripheral;
 
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
@@ -105,24 +105,24 @@ public class PeripheralModMain {
     }
     
     public static void registerChunkGenerators(
-        BiConsumer<ResourceLocation, MapCodec<? extends ChunkGenerator>> regFunc
+        BiConsumer<ResourceLocation, Codec<? extends ChunkGenerator>> regFunc
     ) {
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals:error_terrain_generator"),
-            ErrorTerrainGenerator.MAP_CODEC
+            ErrorTerrainGenerator.codec
         );
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals:normal_skyland_generator"),
-            NormalSkylandGenerator.MAP_CODEC
+            NormalSkylandGenerator.codec
         );
     }
     
     public static void registerBiomeSources(
-        BiConsumer<ResourceLocation, MapCodec<? extends BiomeSource>> regFunc
+        BiConsumer<ResourceLocation, Codec<? extends BiomeSource>> regFunc
     ) {
         regFunc.accept(
             McHelper.newResourceLocation("immersive_portals:chaos_biome_source"),
-            ChaosBiomeSource.MAP_CODEC
+            ChaosBiomeSource.CODEC
         );
     }
     

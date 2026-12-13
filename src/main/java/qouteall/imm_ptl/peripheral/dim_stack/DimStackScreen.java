@@ -101,6 +101,7 @@ public class DimStackScreen extends Screen {
             width,
             height,
             100,
+            200,
             DimEntryWidget.widgetHeight,
             this,
             DimListWidget.Type.mainDimensionList,
@@ -188,8 +189,10 @@ public class DimStackScreen extends Screen {
             ),
             GuiHelper.blankSpace(5),
             new GuiHelper.LayoutElement(false, 1, (from, to) -> {
-                dimListWidget.setSize(width, to - from);
-                dimListWidget.setPosition(0, from);
+                dimListWidget.updateSize(
+                    width, height,
+                    from, to
+                );
             }),
             GuiHelper.blankSpace(5),
             new GuiHelper.LayoutElement(true, 20, (from, to) -> {
@@ -256,11 +259,13 @@ public class DimStackScreen extends Screen {
     
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
+        this.renderBackground(guiGraphics);
         
         if (isEnabled) {
             dimListWidget.render(guiGraphics, mouseX, mouseY, partialTick);
         }
+        
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
         
         Font font = Minecraft.getInstance().font;
         guiGraphics.drawString(

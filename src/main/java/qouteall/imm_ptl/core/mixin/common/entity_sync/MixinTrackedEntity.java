@@ -9,7 +9,6 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.world.entity.Entity;
@@ -110,7 +109,7 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
      *   In ImmPtl, adding entity is handled in
      *   {@link MixinChunkMap_E#onAddEntityReturn(Entity, CallbackInfo)}
      *   player login is handled in
-     *   {@link MixinPlayerList#onOnPlayerConnect(Connection, ServerPlayer, CommonListenerCookie, CallbackInfo)}
+     *   {@link MixinPlayerList}
      *
      * - {@link ChunkMap#tick()}
      *   If a player's section pos changes, all entities in curr dim updates to that player.
@@ -289,7 +288,7 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
         // avoid sending wrong position delta update packet
         ((IEEntityTrackerEntry) serverEntity).ip_updateTrackedEntityPosition();
         
-        Packet spawnPacket = entity.getAddEntityPacket(serverEntity);
+        Packet spawnPacket = entity.getAddEntityPacket();
         Packet<ClientGamePacketListener> redirected = PacketRedirection.createRedirectedMessage(
             entity.getServer(),
             entity.level().dimension(), spawnPacket

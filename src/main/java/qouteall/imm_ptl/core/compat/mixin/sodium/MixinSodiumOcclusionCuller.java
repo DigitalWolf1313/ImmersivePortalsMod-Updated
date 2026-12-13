@@ -1,11 +1,10 @@
 package qouteall.imm_ptl.core.compat.mixin.sodium;
 
-import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
-import net.caffeinemc.mods.sodium.client.render.chunk.lists.RenderSectionVisitor;
-import net.caffeinemc.mods.sodium.client.render.chunk.occlusion.GraphDirectionSet;
-import net.caffeinemc.mods.sodium.client.render.chunk.occlusion.OcclusionCuller;
-import net.caffeinemc.mods.sodium.client.render.viewport.Viewport;
-import net.caffeinemc.mods.sodium.client.util.collections.WriteQueue;
+import me.jellysquid.mods.sodium.client.render.chunk.RenderSection;
+import me.jellysquid.mods.sodium.client.render.chunk.occlusion.GraphDirectionSet;
+import me.jellysquid.mods.sodium.client.render.chunk.occlusion.OcclusionCuller;
+import me.jellysquid.mods.sodium.client.render.viewport.Viewport;
+import me.jellysquid.mods.sodium.client.util.collections.WriteQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.phys.Vec3;
@@ -34,8 +33,6 @@ public abstract class MixinSodiumOcclusionCuller {
         throw new RuntimeException();
     }
     
-    @Shadow(remap = false)
-    private int outOfWorldRadius;
     
     @Unique
     private @Nullable SectionPos ip_modifiedStartPoint;
@@ -55,7 +52,7 @@ public abstract class MixinSodiumOcclusionCuller {
     )
     boolean modifyUseOcclusionCulling(
         boolean originalValue,
-        RenderSectionVisitor visitor, Viewport viewport, float searchDistance, boolean useOcclusionCulling, int frame
+        OcclusionCuller.Visitor visitor, Viewport viewport, float searchDistance, boolean useOcclusionCulling, int frame
     ) {
         // Portal rendering turns the smart cull setting off when cave culling is not suitable for the portal.
         // The original value is not used there, because Sodium disables culling for a spectator inside a solid block.
@@ -102,8 +99,8 @@ public abstract class MixinSodiumOcclusionCuller {
     // which is valid for rays from the camera.
     @Inject(method = "init", at = @At("HEAD"), cancellable = true, remap = false)
     private void onInit(
-        RenderSectionVisitor visitor, WriteQueue<RenderSection> queue,
-        Viewport viewport, boolean useOcclusionCulling, int frame,
+        OcclusionCuller.Visitor visitor, WriteQueue<RenderSection> queue,
+        Viewport viewport, float searchDistance, boolean useOcclusionCulling, int frame,
         CallbackInfo ci
     ) {
         long[] openingSections = ip_openingSections;
@@ -111,7 +108,6 @@ public abstract class MixinSodiumOcclusionCuller {
             return;
         }
         
-        this.outOfWorldRadius = -1;
         
         for (long packed : openingSections) {
             RenderSection section = getRenderSection(
@@ -137,7 +133,7 @@ public abstract class MixinSodiumOcclusionCuller {
         method = "init",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/caffeinemc/mods/sodium/client/render/viewport/Viewport;getChunkCoord()Lnet/minecraft/core/SectionPos;",
+            target = "Lme/jellysquid/mods/sodium/client/render/viewport/Viewport;getChunkCoord()Lnet/minecraft/core/SectionPos;",
             remap = true
         ),
         remap = false
@@ -155,7 +151,7 @@ public abstract class MixinSodiumOcclusionCuller {
         method = "initWithinWorld",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/caffeinemc/mods/sodium/client/render/viewport/Viewport;getChunkCoord()Lnet/minecraft/core/SectionPos;"
+            target = "Lme/jellysquid/mods/sodium/client/render/viewport/Viewport;getChunkCoord()Lnet/minecraft/core/SectionPos;"
         ),
         remap = false
     )

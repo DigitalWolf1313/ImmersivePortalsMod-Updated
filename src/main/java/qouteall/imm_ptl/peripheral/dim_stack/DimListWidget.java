@@ -1,12 +1,12 @@
 package qouteall.imm_ptl.peripheral.dim_stack;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import org.jetbrains.annotations.Nullable;
 import qouteall.q_misc_util.Helper;
+
+import org.jetbrains.annotations.Nullable;
 
 public class DimListWidget extends AbstractSelectionList<DimEntryWidget> {
     
@@ -21,6 +21,10 @@ public class DimListWidget extends AbstractSelectionList<DimEntryWidget> {
     @Nullable
     private final DraggingCallback draggingCallback;
     
+    @Override
+    public void updateNarration(NarrationElementOutput builder) {
+    
+    }
     
     public static enum Type {
         mainDimensionList, addDimensionList
@@ -30,15 +34,18 @@ public class DimListWidget extends AbstractSelectionList<DimEntryWidget> {
         int width,
         int height,
         int top,
+        int bottom,
         int itemHeight,
         Screen parent,
         Type type,
         @Nullable DraggingCallback draggingCallback
     ) {
-        super(Minecraft.getInstance(), width, height, top, itemHeight);
+        super(Minecraft.getInstance(), width, height, top, bottom, itemHeight);
         this.parent = parent;
         this.type = type;
         this.draggingCallback = draggingCallback;
+        setRenderBackground(false);
+        setRenderTopAndBottom(false);
     }
     
     @Override
@@ -66,11 +73,6 @@ public class DimListWidget extends AbstractSelectionList<DimEntryWidget> {
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
     }
     
-    @Override
-    protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
-    
-    }
-    
     // make it wider
     @Override
     public int getRowWidth() {
@@ -80,10 +82,5 @@ public class DimListWidget extends AbstractSelectionList<DimEntryWidget> {
     @Override
     protected int getScrollbarPosition() {
         return (width - ROW_WIDTH) / 2 + ROW_WIDTH;
-    }
-    
-    @Override
-    protected void renderListBackground(GuiGraphics guiGraphics) {
-        // don't render background
     }
 }

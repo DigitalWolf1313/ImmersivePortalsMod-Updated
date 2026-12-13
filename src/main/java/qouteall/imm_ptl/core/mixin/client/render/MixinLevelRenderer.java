@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,7 +20,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.ViewArea;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
@@ -32,6 +31,8 @@ import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import qouteall.imm_ptl.core.render.TransformationManager;
+import org.joml.Matrix3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -130,12 +131,12 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     protected abstract void deinitTransparency();
     
     @Shadow
-    private @Nullable SectionRenderDispatcher sectionRenderDispatcher;
+    private ChunkRenderDispatcher chunkRenderDispatcher;
     
     @Shadow
     @Final
     @Mutable
-    private ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections;
+    private ObjectArrayList<LevelRenderer.RenderChunkInfo> renderChunksInFrustum;
     
     @Inject(
         method = "renderLevel",
@@ -145,11 +146,11 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         )
     )
     private void onAfterCutoutRendering(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f matrix4f2, CallbackInfo ci
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
 //        IPCGlobal.renderer.onBeforeTranslucentRendering(matrices);
         
-        CrossPortalEntityRenderer.onBeginRenderingEntitiesAndBlockEntities(modelView);
+        CrossPortalEntityRenderer.onBeginRenderingEntitiesAndBlockEntities(poseStack.last().pose());
     }
     
     @Inject(
@@ -160,18 +161,15 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         )
     )
     private void onMyBeforeTranslucentRendering(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f matrix4f2, CallbackInfo ci
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
-        IPCGlobal.renderer.onBeforeTranslucentRendering(modelView);
+        IPCGlobal.renderer.onBeforeTranslucentRendering(poseStack.last().pose());
         
-        if (WorldRenderInfo.isRendering()) {
-            SodiumInterface.invoker.forceBlockingSortCatchUp();
-        }
         
         MyGameRenderer.updateFogColor();
         MyGameRenderer.resetFogState();
         
-        MyGameRenderer.resetDiffuseLighting();
+        MyGameRenderer.resetDiffuseLighting(poseStack);
         
         FrontClipping.disableClipping();
         
@@ -189,7 +187,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         )
     )
     private void onEndRenderingEntities(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f matrix4f, Matrix4f matrix4f2, CallbackInfo ci, @Local PoseStack poseStack
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
         CrossPortalEntityRenderer.onEndRenderingEntitiesAndBlockEntities(poseStack);
     }
@@ -199,28 +197,28 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         at = @At("RETURN")
     )
     private void onAfterTranslucentRendering(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f matrix4f2, CallbackInfo ci
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
-        IPCGlobal.renderer.onAfterTranslucentRendering(modelView);
+        IPCGlobal.renderer.onAfterTranslucentRendering(poseStack.last().pose());
         
         // make hand rendering normal
-        Lighting.setupLevel();
+        Lighting.setupLevel(poseStack.last().pose());
     }
     
     @Inject(
         method = "renderLevel",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderSectionLayer(Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderChunkLayer(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V"
         )
     )
     private void onBeforeRenderingLayer(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f matrix4f2, CallbackInfo ci
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {
             FrontClipping.setupInnerClipping(
                 PortalRendering.getActiveClippingPlane(),
-                modelView,
+                poseStack.last().pose(),
                 -FrontClipping.ADJUSTMENT
                 // move the clipping plane a little back, to make world wrapping portal not z-fight
             );
@@ -239,12 +237,12 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         method = "renderLevel",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderSectionLayer(Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderChunkLayer(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V",
             shift = At.Shift.AFTER
         )
     )
     private void onAfterRenderingLayer(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f matrix4f, Matrix4f matrix4f2, CallbackInfo ci
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {
             FrontClipping.disableClipping();
@@ -267,7 +265,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     ) {
         if (WorldRenderInfo.isRendering()) {
             if (level.dimension() != RenderStates.originalPlayerDimension) {
-                sectionRenderDispatcher.setCamera(camera.getPosition());
+                chunkRenderDispatcher.setCamera(camera.getPosition());
             }
         }
         
@@ -278,7 +276,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                     level, ((ImmPtlViewArea) viewArea),
                     camera,
                     new Frustum(frustum).offsetToFullyIncludeCameraCube(8),
-                    visibleSections
+                    renderChunksInFrustum
                 );
                 level.getProfiler().pop();
                 
@@ -311,7 +309,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                         level, ((ImmPtlViewArea) viewArea),
                         camera,
                         new Frustum(frustum).offsetToFullyIncludeCameraCube(8),
-                        visibleSections
+                        renderChunksInFrustum
                     );
                     level.getProfiler().pop();
                 }
@@ -322,7 +320,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                         level, ((ImmPtlViewArea) viewArea),
                         camera,
                         new Frustum(frustum).offsetToFullyIncludeCameraCube(8),
-                        visibleSections
+                        renderChunksInFrustum
                     );
                     level.getProfiler().pop();
                 }
@@ -348,11 +346,11 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         method = "allChanged",
         at = @At(
             value = "NEW",
-            target = "(Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;Lnet/minecraft/world/level/Level;ILnet/minecraft/client/renderer/LevelRenderer;)Lnet/minecraft/client/renderer/ViewArea;"
+            target = "(Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher;Lnet/minecraft/world/level/Level;ILnet/minecraft/client/renderer/LevelRenderer;)Lnet/minecraft/client/renderer/ViewArea;"
         )
     )
     private ViewArea redirectConstructingBuildChunkStorage(
-        SectionRenderDispatcher chunkBuilder_1,
+        ChunkRenderDispatcher chunkBuilder_1,
         Level world_1,
         int int_1,
         LevelRenderer worldRenderer_1
@@ -410,12 +408,12 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         )
     )
     private void beforeRenderingWeather(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f matrix4f2, CallbackInfo ci
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {
             FrontClipping.setupInnerClipping(
                 PortalRendering.getActiveClippingPlane(),
-                modelView, 0
+                poseStack.last().pose(), 0
             );
             RenderStates.isRenderingPortalWeather = true;
         }
@@ -430,7 +428,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         )
     )
     private void afterRenderingWeather(
-        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f matrix4f, Matrix4f matrix4f2, CallbackInfo ci
+        PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {
             FrontClipping.disableClipping();
@@ -480,7 +478,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         method = "renderSky", at = @At("HEAD"), cancellable = true
     )
     private void onRenderSkyBegin(
-        Matrix4f modelView, Matrix4f matrix4f, float partialTick, Camera camera,
+        PoseStack poseStack, Matrix4f matrix4f, float partialTick, Camera camera,
         boolean isFoggy, Runnable runnable, CallbackInfo ci
     ) {
         if (WorldRenderInfo.isRendering()) {
@@ -501,7 +499,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         at = @At("RETURN")
     )
     private void onRenderSkyEnd(
-        Matrix4f modelView, Matrix4f matrix4f, float f, Camera camera,
+        PoseStack poseStack, Matrix4f matrix4f, float f, Camera camera,
         boolean bl, Runnable runnable, CallbackInfo ci
     ) {
         MyRenderHelper.recoverFaceCulling();
@@ -574,7 +572,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
      * So {@link ViewArea#getRenderSectionAt} will return incorrect result
      */
     @Inject(
-        method = "isSectionCompiled",
+        method = "isChunkCompiled",
         at = @At("HEAD"),
         cancellable = true
     )
@@ -595,7 +593,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         );
         
         return renderChunk != null
-            && renderChunk.compiled.get() != SectionRenderDispatcher.CompiledSection.UNCOMPILED;
+            && renderChunk.compiled.get() != ChunkRenderDispatcher.CompiledChunk.UNCOMPILED;
     }
     
     @Override
@@ -674,13 +672,13 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     }
     
     @Override
-    public void portal_setChunkInfoList(ObjectArrayList<SectionRenderDispatcher.RenderSection> arg) {
-        visibleSections = arg;
+    public void portal_setChunkInfoList(ObjectArrayList<LevelRenderer.RenderChunkInfo> arg) {
+        renderChunksInFrustum = arg;
     }
     
     @Override
-    public ObjectArrayList<SectionRenderDispatcher.RenderSection> portal_getChunkInfoList() {
-        return visibleSections;
+    public ObjectArrayList<LevelRenderer.RenderChunkInfo> portal_getChunkInfoList() {
+        return renderChunksInFrustum;
     }
     
     // The sky color is sampled at the portal destination so that it matches the fog color.

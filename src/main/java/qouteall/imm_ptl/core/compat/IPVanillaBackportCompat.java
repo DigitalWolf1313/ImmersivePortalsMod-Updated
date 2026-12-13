@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.compat;
 
 import com.mojang.datafixers.util.Pair;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -297,7 +298,7 @@ public class IPVanillaBackportCompat {
         }
         newLook = newLook.normalize();
         float newYaw = (float) Math.toDegrees(Math.atan2(-newLook.x, newLook.z));
-        float newPitch = (float) Math.toDegrees(Math.asin(Math.clamp(-newLook.y, -1.0, 1.0)));
+        float newPitch = (float) Math.toDegrees(Math.asin(Mth.clamp(-newLook.y, -1.0, 1.0)));
         Vec3 newPos = newEyePos.subtract(0, attacker.getEyeHeight(), 0);
         
         try {

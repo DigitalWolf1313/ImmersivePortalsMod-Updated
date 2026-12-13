@@ -13,11 +13,11 @@ import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
 @Mixin(PlayerList.class)
 public class MixinPlayerManager_MA {
     @Inject(
-        method = "respawn",
+        method = "Lnet/minecraft/server/players/PlayerList;respawn(Lnet/minecraft/server/level/ServerPlayer;Z)Lnet/minecraft/server/level/ServerPlayer;",
         at = @At("HEAD")
     )
     private void onPlayerRespawn(
-        ServerPlayer oldPlayer, boolean bl, Entity.RemovalReason removalReason,
+        ServerPlayer oldPlayer, boolean bl,
         CallbackInfoReturnable<ServerPlayer> cir
     ) {
         ImmPtlChunkTracking.removePlayerFromChunkTrackersAndEntityTrackers(oldPlayer);

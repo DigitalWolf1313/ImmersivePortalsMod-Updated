@@ -4,12 +4,11 @@
   "compatibilityLevel": "JAVA_17",
   "plugin": "qouteall.imm_ptl.peripheral.IPPeripheralMixinPlugin",
   "mixins": [
+    "common.dim_stack.MixinChunkStatus",
     "common.alternate_dimension.IEChunkAccess_AlternateDim",
     "common.alternate_dimension.IEChunkGenerator_AlternateDim",
     "common.alternate_dimension.IENoiseGeneratorSettings",
     "common.alternate_dimension.IENoiseRouterData",
-    "common.dfu.MixinItemStackComponentizationFix",
-    "common.dim_stack.MixinChunkStatusTasks_BedrockReplacement",
     "common.dim_stack.MixinMinecraftServer_DimStack_CVB",
     "common.end_portal.MixinEnderEyeItem_CVB",
     "common.nether_portal.MixinAbstractFireBlock_CVB",

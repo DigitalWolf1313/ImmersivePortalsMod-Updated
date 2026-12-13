@@ -1,7 +1,8 @@
 package qouteall.imm_ptl.core.mixin.client.sound;
 
 import com.mojang.blaze3d.audio.Listener;
-import com.mojang.blaze3d.audio.ListenerTransform;
+import org.joml.Vector3f;
+import qouteall.imm_ptl.core.teleportation.CrossPortalSound.ListenerTransform;
 import net.minecraft.client.Camera;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
@@ -79,8 +80,13 @@ public class MixinSoundEngine_Teleport implements IESoundEngine {
             return;
         }
         
-        ListenerTransform transform = new ListenerTransform(position, forward, up);
-        executor.execute(() -> listener.setTransform(transform));
+        executor.execute(() -> {
+            listener.setListenerPosition(position);
+            listener.setListenerOrientation(
+                new Vector3f((float) forward.x, (float) forward.y, (float) forward.z),
+                new Vector3f((float) up.x, (float) up.y, (float) up.z)
+            );
+        });
     }
     
     /**

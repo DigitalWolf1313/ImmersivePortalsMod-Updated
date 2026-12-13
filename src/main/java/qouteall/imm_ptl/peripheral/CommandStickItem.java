@@ -2,20 +2,13 @@ package qouteall.imm_ptl.peripheral;
 
 import com.google.common.base.Splitter;
 import com.google.common.collect.Lists;
-import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.Registry;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -25,10 +18,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.NotNull;
-import org.slf4j.Logger;
+import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.commands.PortalCommand;
+import qouteall.q_misc_util.MiscHelper;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,22 +29,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class CommandStickItem extends Item {
-    private static final Logger LOGGER = LogUtils.getLogger();
-    
-    public static final Codec<Data> DATA_CODEC = RecordCodecBuilder.create(
-        instance -> instance.group(
-            Codec.STRING.fieldOf("command").forGetter(Data::command),
-            Codec.STRING.fieldOf("nameTranslationKey").forGetter(Data::nameTranslationKey),
-            Codec.STRING.listOf().fieldOf("descriptionTranslationKeys")
-                .forGetter(Data::descriptionTranslationKeys)
-        ).apply(instance, Data::new)
-    );
-    
-    public static final DataComponentType<Data> COMPONENT_TYPE =
-        DataComponentType.<Data>builder()
-            .persistent(DATA_CODEC)
-            .build();
-    
     public record Data(
         String command, String nameTranslationKey, List<String> descriptionTranslationKeys
     ) {
@@ -118,18 +95,11 @@ public class CommandStickItem extends Item {
         }
         
         if (canUseCommand(player)) {
-            Data data = stack.get(COMPONENT_TYPE);
-            
-            if (data == null) {
-                LOGGER.error("Missing component in command stick item {}", stack);
-                return;
-            }
+            Data data = Data.deserialize(stack.getOrCreateTag());
             
             CommandSourceStack commandSource = player.createCommandSourceStack().withPermission(2);
             
-            MinecraftServer server = player.getServer();
-            assert server != null;
-            Commands commandManager = server.getCommands();
+            Commands commandManager = player.getServer().getCommands();
             
             String command = data.command;
             
@@ -155,17 +125,10 @@ public class CommandStickItem extends Item {
     }
     
     @Override
-    public void appendHoverText(
-        ItemStack stack, Item.TooltipContext tooltipContext,
-        List<Component> tooltip, TooltipFlag tooltipFlag
-    ) {
-        super.appendHoverText(stack, tooltipContext, tooltip, tooltipFlag);
+    public void appendHoverText(ItemStack stack, @Nullable Level world, List<Component> tooltip, TooltipFlag context) {
+        super.appendHoverText(stack, world, tooltip, context);
         
-        Data data = stack.get(COMPONENT_TYPE);
-        
-        if (data == null) {
-            return;
-        }
+        Data data = Data.deserialize(stack.getOrCreateTag());
         
         Iterable<String> splitCommand = Splitter.fixedLength(40).split(data.command);
         
@@ -181,13 +144,8 @@ public class CommandStickItem extends Item {
     }
     
     @Override
-    public @NotNull String getDescriptionId(ItemStack stack) {
-        Data data = stack.get(COMPONENT_TYPE);
-        
-        if (data == null) {
-            return "";
-        }
-        
+    public String getDescriptionId(ItemStack stack) {
+        Data data = Data.deserialize(stack.getOrCreateTag());
         return data.nameTranslationKey;
     }
     
@@ -196,19 +154,12 @@ public class CommandStickItem extends Item {
     }
     
     public static void init() {
-        Registry.register(
-            BuiltInRegistries.DATA_COMPONENT_TYPE,
-            "iportal:command_stick_data",
-            COMPONENT_TYPE
-        );
-        
         PortalCommand.createCommandStickCommandSignal.connect((player, command) -> {
             ItemStack itemStack = new ItemStack(instance, 1);
             Data data = new Data(
                 command, command, new ArrayList<>()
             );
-            
-            itemStack.set(COMPONENT_TYPE, data);
+            data.serialize(itemStack.getOrCreateTag());
             
             player.getInventory().add(itemStack);
             player.inventoryMenu.broadcastChanges();
@@ -218,7 +169,7 @@ public class CommandStickItem extends Item {
     public static void addIntoCreativeTag(CreativeModeTab.Output entries) {
         for (Data data : BUILT_IN_COMMAND_STICK_TYPES.values()) {
             ItemStack stack = new ItemStack(instance);
-            stack.set(COMPONENT_TYPE, data);
+            data.serialize(stack.getOrCreateTag());
             entries.accept(stack);
         }
     }
@@ -229,9 +180,9 @@ public class CommandStickItem extends Item {
         registerPortalSubCommandStick("eradicate_portal_cluster");
         registerPortalSubCommandStick("complete_bi_way_bi_faced_portal");
         registerPortalSubCommandStick("complete_bi_way_portal");
+        registerPortalSubCommandStick("move_portal_back_a_little", "move_portal -0.001");
         registerPortalSubCommandStick("move_portal_front", "move_portal 0.5");
         registerPortalSubCommandStick("move_portal_back", "move_portal -0.5");
-        registerPortalSubCommandStick("move_portal_back_a_little", "move_portal -0.001");
         registerPortalSubCommandStick(
             "move_portal_destination_front", "move_portal_destination 0.5"
         );
@@ -345,12 +296,12 @@ public class CommandStickItem extends Item {
         );
         
         registerBuiltInCommandStick(new Data(
-            "/attribute @s minecraft:generic.scale modifier remove iportal:scaling",
-            "imm_ptl.command.reset_iportal_scale",
-            Lists.newArrayList("imm_ptl.command_desc.reset_iportal_scale")
+            "/scale set pehkui:base 1",
+            "imm_ptl.command.reset_scale",
+            Lists.newArrayList("imm_ptl.command_desc.reset_scale")
         ));
         registerBuiltInCommandStick(new Data(
-            "/attribute @s minecraft:player.block_interaction_range base set 100",
+            "/scale set pehkui:reach 5",
             "imm_ptl.command.long_reach",
             Lists.newArrayList("imm_ptl.command_desc.long_reach")
         ));
@@ -359,6 +310,7 @@ public class CommandStickItem extends Item {
             "imm_ptl.command.night_vision",
             List.of()
         ));
+        
         registerBuiltInCommandStick(new Data(
             "/setblock ~ ~ ~ minecraft:grass_block",
             "imm_ptl.command.block_on_feet",

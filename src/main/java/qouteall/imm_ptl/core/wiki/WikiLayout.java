@@ -118,20 +118,35 @@ public class WikiLayout {
     }
     
     private int layoutBlock(WikiBlock block, int x, int w, int y, int color) {
-        return switch (block) {
-            case WikiBlock.Heading h -> layoutHeading(h, x, w, y);
-            case WikiBlock.Paragraph p -> layoutInline(p.spans(), x, w, y, color, 1f, false);
-            case WikiBlock.ListBlock l -> layoutList(l, x, w, y, color);
-            case WikiBlock.CodeBlock c -> layoutCode(c, x, w, y);
-            case WikiBlock.Quote q -> layoutQuote(q, x, w, y);
-            case WikiBlock.Table t -> layoutTable(t, x, w, y, color);
-            case WikiBlock.Rule ignored -> {
-                cmds.add(new Cmd.Fill(x, y + 3, w, 1, 0x66FFFFFF));
-                yield y + 7;
-            }
-            case WikiBlock.Image i -> layoutImage(i.path(), i.alt(), x, w, y);
-            case WikiBlock.Container c -> layoutContainer(c, x, w, y, color);
-        };
+        if (block instanceof WikiBlock.Heading h) {
+            return layoutHeading(h, x, w, y);
+        }
+        if (block instanceof WikiBlock.Paragraph p) {
+            return layoutInline(p.spans(), x, w, y, color, 1f, false);
+        }
+        if (block instanceof WikiBlock.ListBlock l) {
+            return layoutList(l, x, w, y, color);
+        }
+        if (block instanceof WikiBlock.CodeBlock c) {
+            return layoutCode(c, x, w, y);
+        }
+        if (block instanceof WikiBlock.Quote q) {
+            return layoutQuote(q, x, w, y);
+        }
+        if (block instanceof WikiBlock.Table t) {
+            return layoutTable(t, x, w, y, color);
+        }
+        if (block instanceof WikiBlock.Rule) {
+            cmds.add(new Cmd.Fill(x, y + 3, w, 1, 0x66FFFFFF));
+            return y + 7;
+        }
+        if (block instanceof WikiBlock.Image i) {
+            return layoutImage(i.path(), i.alt(), x, w, y);
+        }
+        if (block instanceof WikiBlock.Container c) {
+            return layoutContainer(c, x, w, y, color);
+        }
+        throw new IllegalStateException("Unknown wiki block " + block);
     }
     
     private int layoutHeading(WikiBlock.Heading h, int x, int w, int y) {

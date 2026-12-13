@@ -134,8 +134,6 @@ public class IPGlobal {
     
     public static boolean alwaysOverrideTerrainSetup = false;
     
-    public static boolean forceBlockingSortCatchUpEnabled = false;
-    public static double forceBlockingSortCatchUpRadius = 32.0;
     
     public static boolean viewBobbingReduce = true;
     

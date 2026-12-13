@@ -2,7 +2,7 @@ package qouteall.imm_ptl.core.mixin.client.render;
 
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.stream.Collector;
 import java.util.stream.Stream;
 
-@Mixin(SectionRenderDispatcher.RenderSection.class)
+@Mixin(ChunkRenderDispatcher.RenderChunk.class)
 public abstract class MixinRenderSection implements IERenderSection {
     
     private long portal_mark;

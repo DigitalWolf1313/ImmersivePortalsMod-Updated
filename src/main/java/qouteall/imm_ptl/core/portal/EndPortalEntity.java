@@ -20,7 +20,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EndPortalBlock;
 import net.minecraft.world.level.dimension.end.EndDragonFight;
-import net.minecraft.world.level.levelgen.feature.EndPlatformFeature;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
@@ -101,10 +100,7 @@ public class EndPortalEntity extends Portal {
      * {@link EndPortalBlock#getPortalDestination}
      */
     private static void doCreateEndPlatform(ServerLevel world) {
-        EndPlatformFeature.createEndPlatform(
-            world, BlockPos.containing(ServerLevel.END_SPAWN_POINT.getBottomCenter()).below(),
-            true
-        );
+        ServerLevel.makeObsidianPlatform(world);
     }
     
     private static void generateClassicalEndPortal(ServerLevel world, Vec3 destination, Vec3 portalCenter) {

@@ -1,6 +1,5 @@
 package qouteall.imm_ptl.core.teleportation;
 
-import com.mojang.blaze3d.audio.ListenerTransform;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -23,6 +22,12 @@ import java.util.Comparator;
 
 @Environment(EnvType.CLIENT)
 public class CrossPortalSound {
+    
+    public record ListenerTransform(Vec3 position, Vec3 forward, Vec3 up) {
+        public static final ListenerTransform INITIAL = new ListenerTransform(
+            Vec3.ZERO, new Vec3(0, 0, -1), new Vec3(0, 1, 0)
+        );
+    }
     public static final float VOLUME_RADIUS_MULT = 16f;
     public static final float MIN_SOUND_RADIUS = 16f;
     

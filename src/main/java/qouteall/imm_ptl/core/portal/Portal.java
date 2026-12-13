@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import qouteall.q_misc_util.backport.network.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -232,7 +232,7 @@ public class Portal extends Entity implements
     }
     
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData() {
         // nothing
     }
     
@@ -930,9 +930,7 @@ public class Portal extends Entity implements
     }
     
     @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket(
-        ServerEntity serverEntity
-    ) {
+    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
         return createSyncPacket();
     }
     

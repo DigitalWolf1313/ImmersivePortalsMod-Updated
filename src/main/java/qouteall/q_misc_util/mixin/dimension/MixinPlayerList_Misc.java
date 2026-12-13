@@ -2,7 +2,6 @@ package qouteall.q_misc_util.mixin.dimension;
 
 import net.minecraft.network.Connection;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +21,6 @@ public class MixinPlayerList_Misc {
     private void onConnectionEstablished(
         Connection connection,
         ServerPlayer player,
-        CommonListenerCookie commonListenerCookie,
         CallbackInfo ci
     ) {
         player.connection.send(

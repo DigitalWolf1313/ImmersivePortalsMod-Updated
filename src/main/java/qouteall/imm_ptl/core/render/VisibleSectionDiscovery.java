@@ -5,7 +5,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -36,8 +37,8 @@ public class VisibleSectionDiscovery {
     
     private static ImmPtlViewArea builtChunks;
     private static Frustum vanillaFrustum;
-    private static ObjectArrayList<RenderSection> resultHolder;
-    private static final ArrayDeque<RenderSection> tempQueue = new ArrayDeque<>();
+    private static ObjectArrayList<LevelRenderer.RenderChunkInfo> resultHolder;
+    private static final ArrayDeque<RenderChunk> tempQueue = new ArrayDeque<>();
     private static SectionPos cameraSectionPos;
     private static long timeMark;
     private static int viewDistance;
@@ -47,7 +48,7 @@ public class VisibleSectionDiscovery {
         ImmPtlViewArea builtChunks_,
         Camera camera,
         Frustum vanillaFrustum_,
-        ObjectArrayList<RenderSection> resultHolder_
+        ObjectArrayList<LevelRenderer.RenderChunkInfo> resultHolder_
     ) {
         builtChunks = builtChunks_;
         vanillaFrustum = vanillaFrustum_;
@@ -96,7 +97,7 @@ public class VisibleSectionDiscovery {
         
         // breadth-first searching
         while (!tempQueue.isEmpty()) {
-            RenderSection curr = tempQueue.poll();
+            RenderChunk curr = tempQueue.poll();
             int cx = SectionPos.blockToSectionCoord(curr.getOrigin().getX());
             int cy = SectionPos.blockToSectionCoord(curr.getOrigin().getY());
             int cz = SectionPos.blockToSectionCoord(curr.getOrigin().getZ());
@@ -123,7 +124,7 @@ public class VisibleSectionDiscovery {
     }
     
     // NOTE the vanilla frustum culling code may wrongly cull the first section
-    private static boolean isVisible(RenderSection builtChunk) {
+    private static boolean isVisible(RenderChunk builtChunk) {
         AABB box = builtChunk.getBoundingBox();
         return vanillaFrustum.isVisible(box);
     }
@@ -151,7 +152,7 @@ public class VisibleSectionDiscovery {
             return;
         }
         
-        RenderSection builtChunk =
+        RenderChunk builtChunk =
             builtChunks.rawFetch(cx, cy, cz, timeMark);
         if (builtChunk != null) {
             IERenderSection ieRenderSection = (IERenderSection) builtChunk;
@@ -159,15 +160,15 @@ public class VisibleSectionDiscovery {
                 ieRenderSection.portal_setMark(timeMark);// mark it checked
                 if (skipFrustumTest || isVisible(builtChunk)) {
                     tempQueue.add(builtChunk);
-                    resultHolder.add(builtChunk);
+                    resultHolder.add(new LevelRenderer.RenderChunkInfo(builtChunk, null, 0));
                 }
             }
         }
     }
     
-    private static final Stack<ObjectArrayList<RenderSection>> listCaches = new Stack<>();
+    private static final Stack<ObjectArrayList<LevelRenderer.RenderChunkInfo>> listCaches = new Stack<>();
     
-    public static ObjectArrayList<RenderSection> takeList() {
+    public static ObjectArrayList<LevelRenderer.RenderChunkInfo> takeList() {
         if (listCaches.isEmpty()) {
             return new ObjectArrayList<>();
         }
@@ -176,7 +177,7 @@ public class VisibleSectionDiscovery {
         }
     }
     
-    public static void returnList(ObjectArrayList<RenderSection> list) {
+    public static void returnList(ObjectArrayList<LevelRenderer.RenderChunkInfo> list) {
         list.clear();// avoid memory leak
         listCaches.push(list);
     }

@@ -8,11 +8,10 @@ import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.TickRateManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.entity.EntityTickList;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.spongepowered.asm.mixin.Final;
@@ -81,11 +80,6 @@ public abstract class MixinClientLevel implements IEClientWorld {
     @Final
     private BlockStatePredictionHandler blockStatePredictionHandler;
     
-    @Shadow
-    @Final
-    @Mutable
-    private TickRateManager tickRateManager;
-    
     @Override
     public List<Portal> ip_getGlobalPortals() {
         return portal_globalPortals;
@@ -114,10 +108,10 @@ public abstract class MixinClientLevel implements IEClientWorld {
     
     // avoid entity duplicate when an entity travels
     @Inject(
-        method = "addEntity",
+        method = "Lnet/minecraft/client/multiplayer/ClientLevel;addEntity(ILnet/minecraft/world/entity/Entity;)V",
         at = @At("TAIL")
     )
-    private void onOnEntityAdded(Entity entityIn, CallbackInfo ci) {
+    private void onOnEntityAdded(int entityId, Entity entityIn, CallbackInfo ci) {
         if (ClientWorldLoader.getIsInitialized()) {
             for (ClientLevel world : ClientWorldLoader.getClientWorlds()) {
                 if (world != (Object) this && !ClientEntityPortalHandoff.preserveSourceEntity(world, entityIn.getId())) {
@@ -185,11 +179,6 @@ public abstract class MixinClientLevel implements IEClientWorld {
     @Override
     public BlockStatePredictionHandler ip_getBlockStatePredictionHandler() {
         return blockStatePredictionHandler;
-    }
-    
-    @Override
-    public void ip_setTickRateManager(TickRateManager cond) {
-        tickRateManager = cond;
     }
     
     // The sky color samples biomes in a 6x6x6 grid, which is costly.

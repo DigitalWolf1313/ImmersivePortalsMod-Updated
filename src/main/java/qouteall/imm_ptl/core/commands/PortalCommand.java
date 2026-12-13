@@ -426,7 +426,7 @@ public class PortalCommand {
         
         builder.then(Commands.literal("set_portal_custom_name")
             .then(Commands
-                .argument("name", ComponentArgument.textComponent(ctx))
+                .argument("name", ComponentArgument.textComponent())
                 .executes(context -> processPortalTargetedCommand(
                     context,
                     portal -> {

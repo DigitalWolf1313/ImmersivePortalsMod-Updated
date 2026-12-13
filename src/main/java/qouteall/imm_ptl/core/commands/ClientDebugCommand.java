@@ -15,6 +15,8 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -338,11 +340,9 @@ public class ClientDebugCommand {
             .executes(context -> {
                 Minecraft.getInstance().execute(() -> {
                     ClientWorldLoader.getClientWorlds().forEach((world) -> {
-                        ImmPtlViewArea builtChunkStorage = (ImmPtlViewArea) ((IEWorldRenderer)
-                            ClientWorldLoader.getWorldRenderer(world.dimension()))
-                            .ip_getBuiltChunkStorage();
                         CHelper.printChat(
-                            world.dimension().location().toString() + builtChunkStorage.getDebugString()
+                            world.dimension().location() + " " +
+                                describeBuiltChunkStorage(ClientWorldLoader.getWorldRenderer(world.dimension()))
                         );
                     });
                 });
@@ -704,27 +704,6 @@ public class ClientDebugCommand {
             "box_portal_special_iteration",
             cond -> IPGlobal.boxPortalSpecialIteration = cond
         );
-        registerSwitchCommand(
-            builder,
-            "force_blocking_sort_catch_up",
-            cond -> IPGlobal.forceBlockingSortCatchUpEnabled = cond
-        );
-        builder = builder.then(ClientCommandManager
-            .literal("force_blocking_sort_catch_up_set_radius")
-            .then(ClientCommandManager
-                .argument("blocks", DoubleArgumentType.doubleArg(-1))
-                .executes(context -> {
-                    double blocks = DoubleArgumentType.getDouble(context, "blocks");
-                    IPGlobal.forceBlockingSortCatchUpRadius = blocks;
-                    context.getSource().sendFeedback(Component.literal(
-                        blocks < 0
-                            ? "force_blocking_sort_catch_up radius cutoff disabled (unbounded)"
-                            : "force_blocking_sort_catch_up radius set to " + blocks + " blocks"
-                    ));
-                    return 0;
-                })
-            )
-        );
         builder.then(ClientCommandManager
             .literal("print_class_path")
             .executes(context -> {
@@ -765,6 +744,36 @@ public class ClientDebugCommand {
                 })
             )
         );
+    }
+    
+    /**
+     * Returns the Sodium section info when Sodium is present.
+     * Returns the portal view area info otherwise.
+     */
+    private static String describeBuiltChunkStorage(LevelRenderer worldRenderer) {
+        String sodiumInfo = SodiumInterface.invoker.getSectionDebugString(worldRenderer);
+        if (sodiumInfo != null) {
+            return sodiumInfo;
+        }
+        
+        ViewArea viewArea = ((IEWorldRenderer) worldRenderer).ip_getBuiltChunkStorage();
+        if (viewArea instanceof ImmPtlViewArea immPtlViewArea) {
+            return immPtlViewArea.getDebugString();
+        }
+        return "No view area";
+    }
+    
+    private static String describeManagedSections(LevelRenderer worldRenderer) {
+        String sodiumInfo = SodiumInterface.invoker.getSectionDebugString(worldRenderer);
+        if (sodiumInfo != null) {
+            return sodiumInfo;
+        }
+        
+        ViewArea viewArea = ((IEWorldRenderer) worldRenderer).ip_getBuiltChunkStorage();
+        if (viewArea instanceof ImmPtlViewArea immPtlViewArea) {
+            return String.valueOf(immPtlViewArea.getManagedSectionNum());
+        }
+        return "No view area";
     }
     
     private static void printClassPath() {
@@ -866,9 +875,7 @@ public class ClientDebugCommand {
                     str.append(String.format(
                         "%s %s\n",
                         dimension.location(),
-                        ((ImmPtlViewArea) ((IEWorldRenderer) worldRenderer)
-                            .ip_getBuiltChunkStorage()
-                        ).getManagedSectionNum()
+                        describeManagedSections(worldRenderer)
                     ));
                 }
             );

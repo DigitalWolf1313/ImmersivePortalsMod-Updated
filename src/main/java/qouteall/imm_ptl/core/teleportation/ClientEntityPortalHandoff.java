@@ -210,7 +210,7 @@ public class ClientEntityPortalHandoff {
     }
     
     public static void setInterpolationTarget(Entity entity, Vec3 target, float yaw, float pitch, int steps) {
-        entity.lerpTo(target.x, target.y, target.z, yaw, pitch, steps);
+        entity.lerpTo(target.x, target.y, target.z, yaw, pitch, steps, false);
         if (entity instanceof IEEntityInterpolation interpolation) {
             // Boats and minecarts use a fixed or adjusted interpolation duration.
             interpolation.ip_setLerpSteps(steps);
@@ -218,7 +218,24 @@ public class ClientEntityPortalHandoff {
     }
     
     static Vec3 getLerpTarget(Entity entity) {
-        return new Vec3(entity.lerpTargetX(), entity.lerpTargetY(), entity.lerpTargetZ());
+        if (entity instanceof IEEntityInterpolation interpolation && interpolation.ip_getLerpSteps() > 0) {
+            return new Vec3(interpolation.ip_getLerpX(), interpolation.ip_getLerpY(), interpolation.ip_getLerpZ());
+        }
+        return entity.position();
+    }
+    
+    static float getLerpTargetYRot(Entity entity) {
+        if (entity instanceof IEEntityInterpolation interpolation && interpolation.ip_getLerpSteps() > 0) {
+            return (float) interpolation.ip_getLerpYRot();
+        }
+        return entity.getYRot();
+    }
+    
+    static float getLerpTargetXRot(Entity entity) {
+        if (entity instanceof IEEntityInterpolation interpolation && interpolation.ip_getLerpSteps() > 0) {
+            return (float) interpolation.ip_getLerpXRot();
+        }
+        return entity.getXRot();
     }
     
     static int getRemainingInterpolationSteps(Entity entity) {
@@ -281,8 +298,8 @@ public class ClientEntityPortalHandoff {
         Vec3 curPos = entity.position();
         Vec3 lastTickPos = new Vec3(entity.xo, entity.yo, entity.zo);
         Vec3 lerpTarget = getLerpTarget(entity);
-        float lerpYaw = entity.lerpTargetYRot();
-        float lerpPitch = entity.lerpTargetXRot();
+        float lerpYaw = getLerpTargetYRot(entity);
+        float lerpPitch = getLerpTargetXRot(entity);
         Vec3 velocity = entity.getDeltaMovement();
         Vec3 newVelocity = handoff.transformVec().apply(velocity);
         if (newVelocity.length() > MAX_HANDOFF_SPEED) {

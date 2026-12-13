@@ -4,8 +4,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.ClientCommonPacketListener;
-import net.minecraft.network.protocol.common.ServerCommonPacketListener;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ServerGamePacketListener;
 import net.minecraft.server.level.ServerPlayer;
 import qouteall.q_misc_util.ImplRemoteProcedureCall;
 
@@ -113,7 +113,7 @@ public class McRemoteProcedureCall {
     /**
      * Same as the above, but only creates packet and does not send.
      */
-    public static Packet<ClientCommonPacketListener> createPacketToSendToClient(
+    public static Packet<ClientGamePacketListener> createPacketToSendToClient(
         String methodPath, Object... arguments
     ) {
         return ImplRemoteProcedureCall.createS2CPacket(methodPath, arguments);
@@ -151,7 +151,7 @@ public class McRemoteProcedureCall {
         Minecraft.getInstance().getConnection().send(packet);
     }
     
-    public static Packet<ServerCommonPacketListener> createPacketToSendToServer(
+    public static Packet<ServerGamePacketListener> createPacketToSendToServer(
         String methodPath, Object... arguments
     ) {
         return ImplRemoteProcedureCall.createC2SPacket(methodPath, arguments);

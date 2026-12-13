@@ -85,7 +85,7 @@ public class TransformationManager {
         return null;
     }
     
-    private static void processTransformation(Camera camera, PoseStack matrixStack) {
+    public static void processTransformation(Camera camera, PoseStack matrixStack) {
         DQuaternion currentAnimationDelta = getCurrentAnimationDelta();
         if (currentAnimationDelta != null) {
             matrixStack.mulPose(currentAnimationDelta.toMcQuaternion());

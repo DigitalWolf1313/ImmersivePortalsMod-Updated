@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -191,28 +190,28 @@ public class ViewAreaRenderer {
         cache.buffer.draw();
     }
     
-    private static MeshData buildViewAreaMesh(Vec3 fogColor, Portal portal, Vec3 cameraPos) {
+    private static BufferBuilder.RenderedBuffer buildViewAreaMesh(Vec3 fogColor, Portal portal, Vec3 cameraPos) {
         Tesselator tessellator = RenderSystem.renderThreadTesselator();
-        BufferBuilder bufferBuilder = tessellator
-            .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder bufferBuilder = tessellator.getBuilder();
+        bufferBuilder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         
         Vec3 originRelativeToCamera = portal.getOriginPos().subtract(cameraPos);
         
         TriangleConsumer vertexOutput = (p0x, p0y, p0z, p1x, p1y, p1z, p2x, p2y, p2z) -> {
             bufferBuilder
-                .addVertex((float) p0x, (float) p0y, (float) p0z)
-                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f);
+                .vertex((float) p0x, (float) p0y, (float) p0z)
+                .color((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f).endVertex();
             bufferBuilder
-                .addVertex((float) p1x, (float) p1y, (float) p1z)
-                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f);
+                .vertex((float) p1x, (float) p1y, (float) p1z)
+                .color((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f).endVertex();
             bufferBuilder
-                .addVertex((float) p2x, (float) p2y, (float) p2z)
-                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f);
+                .vertex((float) p2x, (float) p2y, (float) p2z)
+                .color((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f).endVertex();
         };
         
         portal.renderViewAreaMesh(originRelativeToCamera, vertexOutput);
         
-        return Objects.requireNonNull(bufferBuilder.build());
+        return Objects.requireNonNull(bufferBuilder.end());
     }
     
     public static void outputTriangle(

@@ -2,6 +2,7 @@ package qouteall.imm_ptl.core.teleportation;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -27,8 +28,8 @@ final class ClientEntityRenderStateTransfer {
     
     static void transfer(Entity source, Entity destination, Portal portal) {
         Vec3 target = ClientEntityPortalHandoff.getLerpTarget(destination);
-        float targetYaw = destination.lerpTargetYRot();
-        float targetPitch = destination.lerpTargetXRot();
+        float targetYaw = ClientEntityPortalHandoff.getLerpTargetYRot(destination);
+        float targetPitch = ClientEntityPortalHandoff.getLerpTargetXRot(destination);
         float targetHeadYaw = destination.getYHeadRot();
         int remainingSteps = ClientEntityPortalHandoff.getRemainingInterpolationSteps(destination);
         Vec3 mappedPos = portal.transformPoint(source.position());
@@ -79,7 +80,7 @@ final class ClientEntityRenderStateTransfer {
     }
     
     private static float pitchOf(Vec3 look) {
-        return (float) Math.toDegrees(Math.asin(Math.clamp(-look.y, -1.0, 1.0)));
+        return (float) Math.toDegrees(Math.asin(Mth.clamp(-look.y, -1.0, 1.0)));
     }
     
     private static void transferLivingState(

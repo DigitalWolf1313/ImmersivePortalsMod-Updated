@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.mixin.client.particle;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -18,10 +20,12 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IEParticleManager;
 import qouteall.imm_ptl.core.ducks.IEParticleTickStamp;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.CrossPortalParticleRenderer;
+import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.TransformationManager;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
@@ -41,12 +45,20 @@ public class MixinParticleEngine implements IEParticleManager {
      */
     @WrapMethod(method = "render")
     private void renderWithTransformedCamera(
+        PoseStack matrixStack, MultiBufferSource.BufferSource bufferSource,
         LightTexture lightTexture, Camera camera, float partialTick, Operation<Void> original
     ) {
         if (!WorldRenderInfo.isRendering() && !TransformationManager.isAnimationRunning()) {
-            original.call(lightTexture, camera, partialTick);
+            original.call(matrixStack, bufferSource, lightTexture, camera, partialTick);
             return;
         }
+        
+        // Without clipping, particles near the destination plane have to be skipped entirely.
+        // Iris shadow particle shaders do not write the clip distance.
+        boolean clipParticles = PortalRendering.isRendering() &&
+            !IrisInterface.invoker.isRenderingShadowMap();
+        // Iris draws opaque particles during the entity phase, whose clipping has to stay enabled.
+        boolean enableClipping = clipParticles && !FrontClipping.isClippingEnabled;
         
         Quaternionf oldRotation = new Quaternionf(camera.rotation());
         Vector3f oldLook = new Vector3f(camera.getLookVector());
@@ -65,9 +77,22 @@ public class MixinParticleEngine implements IEParticleManager {
             camera.getLookVector().set(0, 0, -1).rotate(camera.rotation());
             camera.getUpVector().set(0, 1, 0).rotate(camera.rotation());
             camera.getLeftVector().set(-1, 0, 0).rotate(camera.rotation());
-            original.call(lightTexture, camera, partialTick);
+            
+            if (enableClipping) {
+                FrontClipping.setupInnerClipping(
+                    PortalRendering.getActiveClippingPlane(), matrixStack.last().pose(), 0
+                );
+            }
+            RenderStates.isRenderingPortalParticles = clipParticles;
+            
+            original.call(matrixStack, bufferSource, lightTexture, camera, partialTick);
         }
         finally {
+            RenderStates.isRenderingPortalParticles = false;
+            if (enableClipping) {
+                FrontClipping.disableClipping();
+            }
+            
             camera.rotation().set(oldRotation);
             camera.getLookVector().set(oldLook);
             camera.getUpVector().set(oldUp);
@@ -82,6 +107,7 @@ public class MixinParticleEngine implements IEParticleManager {
         cancellable = true
     )
     private void onBeginRenderParticles(
+        PoseStack matrixStack, MultiBufferSource.BufferSource bufferSource,
         LightTexture lightTexture, Camera camera, float f, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {

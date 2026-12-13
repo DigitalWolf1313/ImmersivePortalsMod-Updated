@@ -2,25 +2,25 @@ package qouteall.imm_ptl.core.network;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import qouteall.q_misc_util.backport.network.PayloadTypeRegistry;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.ProtocolInfo;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.PacketFlow;
+import qouteall.q_misc_util.backport.network.RegistryFriendlyByteBuf;
+import qouteall.q_misc_util.backport.network.StreamCodec;
 import net.minecraft.network.protocol.BundleDelimiterPacket;
 import net.minecraft.network.protocol.BundlePacket;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
+import qouteall.q_misc_util.backport.network.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
-import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.Level;
 import org.apache.commons.lang3.Validate;
@@ -30,6 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.api.PortalAPI;
+import qouteall.imm_ptl.core.ducks.IECustomPayloadPacket;
 import qouteall.imm_ptl.core.ducks.IEWorld;
 import qouteall.imm_ptl.core.mixin.common.entity_sync.MixinServerGamePacketListenerImpl_Redirect;
 
@@ -52,7 +53,7 @@ public class PacketRedirection {
     
     public static interface ForceBundleCallback {
         void accept(
-            ServerCommonPacketListenerImpl listener,
+            ServerGamePacketListenerImpl listener,
             Packet<ClientGamePacketListener> packet
         );
     }
@@ -165,7 +166,7 @@ public class PacketRedirection {
             }
             
             return new ClientboundBundlePacket(
-                (List<Packet<? super ClientGamePacketListener>>) (List) newSubPackets
+                newSubPackets
             );
         }
         else {
@@ -175,12 +176,13 @@ public class PacketRedirection {
             
             // the custom payload packet should be able to be bundled
             // the bundle accepts Packet<ClientGamePacketListener>
-            // but the custom payload packet is Packet<ClientCommonPacketListener>
+            // but the custom payload packet is Packet<ClientGamePacketListener>
             // the generic parameter is contravariant (it's used as argument),
             // which means changing it to subtype is fine
             
-            return (Packet<ClientGamePacketListener>) (Packet)
-                new ClientboundCustomPayloadPacket(payload);
+            ClientboundCustomPayloadPacket result = new ClientboundCustomPayloadPacket(payloadId, dummyByteBuf);
+            ((IECustomPayloadPacket) result).ip_setPayload(payload);
+            return (Packet<ClientGamePacketListener>) (Packet) result;
         }
     }
     
@@ -195,7 +197,7 @@ public class PacketRedirection {
     // Note this doesn't consider bundle packet
     public static boolean isRedirectPacket(Packet<?> packet) {
         return packet instanceof ClientboundCustomPayloadPacket customPayloadPacket &&
-            customPayloadPacket.payload() instanceof Payload;
+            ((IECustomPayloadPacket) customPayloadPacket).ip_getPayload() instanceof Payload;
     }
     
     @SuppressWarnings({"unchecked", "ThreadLocalSetWithNull", "rawtypes"})
@@ -206,7 +208,7 @@ public class PacketRedirection {
             return func.get();
         }
         
-        Map<ServerCommonPacketListenerImpl, List<Packet<ClientGamePacketListener>>>
+        Map<ServerGamePacketListenerImpl, List<Packet<ClientGamePacketListener>>>
             map = new HashMap<>();
         forceBundle.set((listener, packet) -> {
             List<Packet<ClientGamePacketListener>> packetsToBundle =
@@ -228,10 +230,10 @@ public class PacketRedirection {
         finally {
             forceBundle.set(null);
             for (var e : map.entrySet()) {
-                ServerCommonPacketListenerImpl listener = e.getKey();
+                ServerGamePacketListenerImpl listener = e.getKey();
                 List<Packet<ClientGamePacketListener>> packets = e.getValue();
                 listener.send(new ClientboundBundlePacket(
-                    (List<Packet<? super ClientGamePacketListener>>) (List) packets
+                    packets
                 ));
             }
         }
@@ -241,15 +243,27 @@ public class PacketRedirection {
         return forceBundle.get();
     }
     
-    // Mojang's new networking abstraction made packet redirection more convoluted...
-    private static final ProtocolInfo<ClientGamePacketListener> PLACEHOLDER_PROTOCOL_INFO =
-        // the function passed into bind is used for converting ByteBuf to RegistryFriendlyByteBuf
-        // it's a pre-processor
-        // that ProtocolInfo will be used by passing RegistryFriendlyByteBuf
-        // so only a casting is needed
-        GameProtocols.CLIENTBOUND_TEMPLATE.bind(
-            argBuf -> ((RegistryFriendlyByteBuf) argBuf)
-        );
+    // The custom payload packet constructor needs a buffer, so a dummy one is passed.
+    // The redirected payload is attached afterwards.
+    private static final FriendlyByteBuf dummyByteBuf = new FriendlyByteBuf(Unpooled.buffer());
+    
+    private static int getPacketId(Packet<?> packet) {
+        try {
+            return ConnectionProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, packet);
+        }
+        catch (Exception e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+    
+    @SuppressWarnings("unchecked")
+    private static Packet<ClientGamePacketListener> createPacketById(int packetId, FriendlyByteBuf buf) {
+        Packet<?> packet = ConnectionProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, packetId, buf);
+        if (packet == null) {
+            throw new IllegalArgumentException("Unknown packet id " + packetId);
+        }
+        return (Packet<ClientGamePacketListener>) packet;
+    }
     
     /**
      * @param dimensionIntId use integer here because the mapping between dimension id and integer id is per-server the deserialization context does not give access to MinecraftServer object (going to handle the case of multiple servers per JVM)
@@ -266,21 +280,20 @@ public class PacketRedirection {
             );
         
         @SuppressWarnings("unchecked")
-        public void write(RegistryFriendlyByteBuf buf) {
+        public void write(FriendlyByteBuf buf) {
             Validate.notNull(packet, "packet is null");
             
             buf.writeVarInt(dimensionIntId);
             
-            PLACEHOLDER_PROTOCOL_INFO.codec()
-                .encode(buf, (Packet<? super ClientGamePacketListener>) packet);
+            buf.writeVarInt(getPacketId(packet));
+            packet.write(buf);
         }
         
         @SuppressWarnings("unchecked")
         public static Payload read(FriendlyByteBuf buf) {
             int dimensionIntId = buf.readVarInt();
             
-            var packet = (Packet<ClientGamePacketListener>)
-                PLACEHOLDER_PROTOCOL_INFO.codec().decode(buf);
+            Packet<ClientGamePacketListener> packet = createPacketById(buf.readVarInt(), buf);
             
             return new Payload(dimensionIntId, packet);
         }

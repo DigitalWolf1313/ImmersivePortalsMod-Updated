@@ -29,7 +29,7 @@ public class ScaleUtils {
      * It's the id of attribute modifier of scale.
      */
     public static final ResourceLocation IPORTAL_SCALING =
-        ResourceLocation.fromNamespaceAndPath("iportal", "scaling");
+        new ResourceLocation("iportal", "scaling");
     
     @Environment(EnvType.CLIENT)
     public static void onClientPlayerTeleported(Portal portal) {
@@ -62,7 +62,7 @@ public class ScaleUtils {
     
     public static @Nullable AttributeInstance getScaleAttr(Entity entity) {
         if (entity instanceof LivingEntity livingEntity) {
-            return livingEntity.getAttributes().getInstance(Attributes.SCALE);
+            return null;
         }
         return null;
     }
@@ -137,19 +137,12 @@ public class ScaleUtils {
         if (isPehkuiLoaded()) {
             return getPehkuiScale(entity);
         }
-        if (entity instanceof LivingEntity livingEntity) {
-            return livingEntity.getScale();
-        }
         return 1.0;
     }
     
     public static double getBaseScale(Entity entity) {
         if (isPehkuiLoaded()) {
             return getPehkuiBaseScale(entity);
-        }
-        AttributeInstance scaleAttr = getScaleAttr(entity);
-        if (scaleAttr != null) {
-            return scaleAttr.getBaseValue();
         }
         return 1.0;
     }
@@ -158,20 +151,7 @@ public class ScaleUtils {
         if (isPehkuiLoaded()) {
             return getPehkuiIPortalScaling(entity);
         }
-        AttributeInstance scaleAttr = getScaleAttr(entity);
-        if (scaleAttr == null) {
-            return 1;
-        }
-        
-        AttributeModifier modifier = scaleAttr.getModifier(IPORTAL_SCALING);
-        if (modifier == null) {
-            return 1;
-        }
-        
-        /**
-         * {@link AttributeInstance#calculateValue()}
-         */
-        return modifier.amount() + 1.0;
+        return 1;
     }
     
     public static void setIPortalScaling(Entity entity, double newScale) {
@@ -179,46 +159,7 @@ public class ScaleUtils {
             setPehkuiIPortalScaling(entity, newScale);
             return;
         }
-        AttributeInstance scaleAttr = getScaleAttr(entity);
-        if (scaleAttr == null) {
-            return;
-        }
 
-        setAttributeScaling(entity, Attributes.SCALE, newScale);
-        setAttributeScaling(entity, Attributes.MOVEMENT_SPEED, newScale);
-        setAttributeScaling(entity, Attributes.SAFE_FALL_DISTANCE, newScale);
-        setAttributeScaling(entity, Attributes.JUMP_STRENGTH, newScale);
-        setAttributeScaling(entity, Attributes.GRAVITY, newScale);
-        setAttributeScaling(entity, Attributes.STEP_HEIGHT, newScale);
-        setAttributeScaling(entity, Attributes.BLOCK_INTERACTION_RANGE, newScale);
-        setAttributeScaling(entity, Attributes.ENTITY_INTERACTION_RANGE, newScale);
-        
-        // it updates cached eyeHeight field, which is important in feet pos calculation
-        entity.refreshDimensions();
-    }
-    
-    private static void setAttributeScaling(Entity entity, Holder<Attribute> attribute, double newScale) {
-        if (!(entity instanceof LivingEntity livingEntity)) {
-            return;
-        }
-        AttributeInstance attr = livingEntity.getAttributes().getInstance(attribute);
-        if (attr == null) {
-            return;
-        }
-        
-        if (Math.abs(newScale - 1.0) < 0.0001) {
-            attr.removeModifier(IPORTAL_SCALING);
-            return;
-        }
-        
-        /**
-         * {@link AttributeInstance#calculateValue()}
-         */
-        attr.addOrReplacePermanentModifier(new AttributeModifier(
-            IPORTAL_SCALING,
-            newScale - 1.0,
-            AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
-        ));
     }
     
     public static void setBaseScale(Entity entity, double scale) {
@@ -226,13 +167,7 @@ public class ScaleUtils {
             setPehkuiBaseScale(entity, scale);
             return;
         }
-        AttributeInstance scaleAttr = getScaleAttr(entity);
-        if (scaleAttr != null) {
-            scaleAttr.setBaseValue(scale);
-            
-            // it updates cached eyeHeight field, which is important in feet pos calculation
-            entity.refreshDimensions();
-        }
+
     }
     
     public static double computeThirdPersonScale(Entity entity) {

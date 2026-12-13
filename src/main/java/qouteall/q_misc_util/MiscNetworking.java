@@ -4,18 +4,18 @@ import com.google.common.collect.ImmutableMap;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import qouteall.q_misc_util.backport.network.ClientPlayNetworking;
+import qouteall.q_misc_util.backport.network.PayloadTypeRegistry;
+import qouteall.q_misc_util.backport.network.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import qouteall.q_misc_util.backport.network.StreamCodec;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.ClientCommonPacketListener;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import qouteall.q_misc_util.backport.network.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -78,7 +78,7 @@ public class MiscNetworking {
             return new DimIdSyncPacket(dimIntIdTag, dimIdToDimTypeIdTag);
         }
         
-        public static Packet<ClientCommonPacketListener> createPacket(MinecraftServer server) {
+        public static Packet<ClientGamePacketListener> createPacket(MinecraftServer server) {
             return ServerPlayNetworking.createS2CPacket(
                 DimIdSyncPacket.createFromServer(server)
             );

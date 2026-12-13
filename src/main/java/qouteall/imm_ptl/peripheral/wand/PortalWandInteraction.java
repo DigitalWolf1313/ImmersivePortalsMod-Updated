@@ -656,7 +656,7 @@ public class PortalWandInteraction {
         }
         
         ItemStack stack = new ItemStack(CommandStickItem.instance);
-        stack.set(CommandStickItem.COMPONENT_TYPE, data);
+        stack.setTag(data.toTag());
         
         if (!player.getInventory().contains(stack)) {
             player.getInventory().add(stack);

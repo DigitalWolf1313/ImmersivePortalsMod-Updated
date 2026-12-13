@@ -1,7 +1,6 @@
 package qouteall.imm_ptl.peripheral.wand;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.serialization.Codec;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -10,9 +9,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.core.Registry;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -26,6 +22,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer;
@@ -37,12 +34,6 @@ public class PortalWandItem extends Item {
     public static final PortalWandItem instance = new PortalWandItem(new Properties());
     
     public static void init() {
-        Registry.register(
-            BuiltInRegistries.DATA_COMPONENT_TYPE,
-            "iportal:portal_wand_data",
-            COMPONENT_TYPE
-        );
-        
         AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
             if (player.getMainHandItem().getItem() == instance) {
                 // cannot break block using the wand
@@ -75,7 +66,7 @@ public class PortalWandItem extends Item {
         });
         
         
-        IPCGlobal.CLIENT_EXIT_EVENT.register(ClientPortalWandPortalCreation::reset);
+        IPCGlobal.CLIENT_CLEANUP_EVENT.register(ClientPortalWandPortalCreation::reset);
         IPCGlobal.CLIENT_CLEANUP_EVENT.register(ClientPortalWandPortalDrag::reset);
         IPCGlobal.CLIENT_CLEANUP_EVENT.register(ClientPortalWandPortalCopy::reset);
         IPCGlobal.CLIENT_CLEANUP_EVENT.register(ClientPortalWandPortalAnimate::reset);
@@ -83,19 +74,19 @@ public class PortalWandItem extends Item {
     
     public static void addIntoCreativeTag(CreativeModeTab.Output entries) {
         ItemStack w1 = new ItemStack(instance);
-        w1.set(COMPONENT_TYPE, Mode.CREATE_PORTAL);
+        w1.setTag(Mode.CREATE_PORTAL.toTag());
         entries.accept(w1);
         
         ItemStack w2 = new ItemStack(instance);
-        w2.set(COMPONENT_TYPE, Mode.DRAG_PORTAL);
+        w2.setTag(Mode.DRAG_PORTAL.toTag());
         entries.accept(w2);
         
         ItemStack w3 = new ItemStack(instance);
-        w3.set(COMPONENT_TYPE, Mode.COPY_PORTAL);
+        w3.setTag(Mode.COPY_PORTAL.toTag());
         entries.accept(w3);
         
         ItemStack w4 = new ItemStack(instance);
-        w4.set(COMPONENT_TYPE, Mode.ANIMATE_PORTAL);
+        w4.setTag(Mode.ANIMATE_PORTAL.toTag());
         entries.accept(w4);
     }
     
@@ -105,21 +96,15 @@ public class PortalWandItem extends Item {
         COPY_PORTAL,
         ANIMATE_PORTAL;
         
-        public static final Mode FALLBACK = CREATE_PORTAL;
-        
         public static Mode fromTag(CompoundTag tag) {
             String mode = tag.getString("mode");
             
-            return fromStr(mode);
-        }
-        
-        public static Mode fromStr(String mode) {
             return switch (mode) {
                 case "create_portal" -> CREATE_PORTAL;
                 case "drag_portal" -> DRAG_PORTAL;
                 case "copy_portal" -> COPY_PORTAL;
                 case "animate_portal" -> ANIMATE_PORTAL;
-                default -> FALLBACK;
+                default -> CREATE_PORTAL;
             };
         }
         
@@ -134,18 +119,14 @@ public class PortalWandItem extends Item {
         
         public CompoundTag toTag() {
             CompoundTag tag = new CompoundTag();
-            String modeString = toStr();
-            tag.putString("mode", modeString);
-            return tag;
-        }
-        
-        public String toStr() {
-            return switch (this) {
+            String modeString = switch (this) {
                 case CREATE_PORTAL -> "create_portal";
                 case DRAG_PORTAL -> "drag_portal";
                 case COPY_PORTAL -> "copy_portal";
                 case ANIMATE_PORTAL -> "animate_portal";
             };
+            tag.putString("mode", modeString);
+            return tag;
         }
         
         public MutableComponent getText() {
@@ -159,13 +140,6 @@ public class PortalWandItem extends Item {
         
     }
     
-    public static final Codec<Mode> MODE_CODEC = Codec.STRING.xmap(Mode::fromStr, Mode::toStr);
-    
-    public static final DataComponentType<Mode> COMPONENT_TYPE =
-        DataComponentType.<Mode>builder()
-            .persistent(MODE_CODEC)
-            .build();
-    
     public PortalWandItem(Properties properties) {
         super(properties);
     }
@@ -173,7 +147,7 @@ public class PortalWandItem extends Item {
     @Environment(EnvType.CLIENT)
     public static void onClientLeftClick(LocalPlayer player, ItemStack itemStack) {
         if (player.isShiftKeyDown()) {
-            Mode shiftMode = itemStack.getOrDefault(COMPONENT_TYPE, Mode.FALLBACK);
+            Mode shiftMode = Mode.fromTag(itemStack.getOrCreateTag());
             if (shiftMode == Mode.ANIMATE_PORTAL && ClientPortalWandPortalAnimate.isActive()) {
                 ClientPortalWandPortalAnimate.removeSelectedKeyframe();
             }
@@ -182,7 +156,7 @@ public class PortalWandItem extends Item {
             }
         }
         else {
-            Mode mode = itemStack.getOrDefault(COMPONENT_TYPE, Mode.FALLBACK);
+            Mode mode = Mode.fromTag(itemStack.getOrCreateTag());
             
             switch (mode) {
                 case CREATE_PORTAL -> {
@@ -204,7 +178,7 @@ public class PortalWandItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
         ItemStack itemStack = player.getItemInHand(hand);
-        Mode mode = itemStack.getOrDefault(COMPONENT_TYPE, Mode.FALLBACK);
+        Mode mode = Mode.fromTag(itemStack.getOrCreateTag());
         
         if (player.isShiftKeyDown()) {
             if (!world.isClientSide()) {
@@ -212,7 +186,7 @@ public class PortalWandItem extends Item {
                     !PortalWandInteraction.isAnimating(((ServerPlayer) player))
                 ) {
                     Mode nextMode = mode.next();
-                    itemStack.set(COMPONENT_TYPE, nextMode);
+                    itemStack.setTag(nextMode.toTag());
                     return new InteractionResultHolder<>(InteractionResult.SUCCESS, itemStack);
                 }
             }
@@ -251,11 +225,8 @@ public class PortalWandItem extends Item {
     
     @Environment(EnvType.CLIENT)
     @Override
-    public void appendHoverText(
-        ItemStack stack, Item.TooltipContext tooltipContext,
-        List<Component> tooltip, TooltipFlag tooltipFlag
-    ) {
-        super.appendHoverText(stack, tooltipContext, tooltip, tooltipFlag);
+    public void appendHoverText(ItemStack stack, @Nullable Level world, List<Component> tooltip, TooltipFlag context) {
+        super.appendHoverText(stack, world, tooltip, context);
         
         tooltip.add(Component.translatable(
             "imm_ptl.wand.item_desc_1",
@@ -271,7 +242,7 @@ public class PortalWandItem extends Item {
     
     @Override
     public Component getName(ItemStack stack) {
-        Mode mode = stack.getOrDefault(COMPONENT_TYPE, Mode.FALLBACK);
+        Mode mode = Mode.fromTag(stack.getOrCreateTag());
         
         MutableComponent baseText = Component.translatable("item.immersive_portals.portal_wand");
         
@@ -320,7 +291,7 @@ public class PortalWandItem extends Item {
     
     @Environment(EnvType.CLIENT)
     private static void updateDisplay(ItemStack itemStack) {
-        Mode mode = itemStack.getOrDefault(COMPONENT_TYPE, Mode.FALLBACK);
+        Mode mode = Mode.fromTag(itemStack.getOrCreateTag());
         
         switch (mode) {
             case CREATE_PORTAL -> ClientPortalWandPortalCreation.updateDisplay();
@@ -337,9 +308,16 @@ public class PortalWandItem extends Item {
     ) {
         if (!instructionInformed) {
             instructionInformed = true;
+//            player.sendSystemMessage(
+//                IPMcHelper.getTextWithCommand(
+//                    Component.translatable("imm_ptl.show_portal_wand_instruction"),
+//                    "/imm_ptl_client_debug wand show_instruction"
+//                )
+//            );
         }
         
-        Mode mode = itemStack.getOrDefault(COMPONENT_TYPE, Mode.FALLBACK);
+        CompoundTag tag = itemStack.getOrCreateTag();
+        Mode mode = Mode.fromTag(tag);
         
         switch (mode) {
             case CREATE_PORTAL -> ClientPortalWandPortalCreation.render(

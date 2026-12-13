@@ -4,7 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
-import net.minecraft.world.TickRateManager;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPCGlobal;
@@ -140,23 +139,7 @@ public class StableClientTimer {
     }
     
     public static void tick() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return;
-        }
-        
-        TickRateManager tickRateManager = mc.level.tickRateManager();
-        
-        if (tickRateManager.tickrate() <= 20.0) {
-            referenceTickTime += 1;
-        }
-        else {
-            // weirdly, when tick rate is more than 20,
-            // seems only server side is accelerated,
-            // the client does not accelerate
-            // TODO refactor this for fast tick rate
-            referenceTickTime += (long) (tickRateManager.tickrate() / 20);
-        }
+        referenceTickTime++;
     }
     
     // updated after every tick and before every frame
@@ -168,12 +151,6 @@ public class StableClientTimer {
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.isPaused()) {
-            return;
-        }
-        if (mc.level == null) {
-            return;
-        }
-        if (!mc.level.tickRateManager().runsNormally()) {
             return;
         }
         Validate.notNull(stableTime);

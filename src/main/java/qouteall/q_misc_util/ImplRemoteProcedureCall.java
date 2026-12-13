@@ -10,9 +10,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import qouteall.q_misc_util.backport.network.ClientPlayNetworking;
+import qouteall.q_misc_util.backport.network.PayloadTypeRegistry;
+import qouteall.q_misc_util.backport.network.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -20,14 +20,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import qouteall.q_misc_util.backport.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
-import net.minecraft.network.codec.StreamCodec;
+import qouteall.q_misc_util.backport.network.StreamCodec;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.ClientCommonPacketListener;
-import net.minecraft.network.protocol.common.ServerCommonPacketListener;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ServerGamePacketListener;
+import qouteall.q_misc_util.backport.network.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -86,10 +85,10 @@ public class ImplRemoteProcedureCall {
             .put(Block.class, (buf, o) -> serializeByCodec(buf, BuiltInRegistries.BLOCK.byNameCodec(), o))
             .put(Item.class, (buf, o) -> serializeByCodec(buf, BuiltInRegistries.ITEM.byNameCodec(), o))
             .put(BlockState.class, (buf, o) -> serializeByCodec(buf, BlockState.CODEC, o))
-            .put(ItemStack.class, (buf, o) -> serializeByCodec(buf, ItemStack.CODEC, o))
+            .put(ItemStack.class, (buf, o) -> buf.writeItem(((ItemStack) o)))
             .put(CompoundTag.class, (buf, o) -> buf.writeNbt(((CompoundTag) o)))
             .put(Component.class, (buf, o) ->
-                ComponentSerialization.TRUSTED_STREAM_CODEC.encode(buf, ((Component) o))
+                buf.writeComponent(((Component) o))
             )
             .put(DQuaternion.class, (buf, o) -> {
                 DQuaternion dQuaternion = (DQuaternion) o;
@@ -123,9 +122,9 @@ public class ImplRemoteProcedureCall {
             .put(Block.class, buf -> deserializeByCodec(buf, BuiltInRegistries.BLOCK.byNameCodec()))
             .put(Item.class, buf -> deserializeByCodec(buf, BuiltInRegistries.ITEM.byNameCodec()))
             .put(BlockState.class, buf -> deserializeByCodec(buf, BlockState.CODEC))
-            .put(ItemStack.class, buf -> deserializeByCodec(buf, ItemStack.CODEC))
+            .put(ItemStack.class, buf -> buf.readItem())
             .put(CompoundTag.class, buf -> buf.readNbt())
-            .put(Component.class, ComponentSerialization.TRUSTED_STREAM_CODEC::decode)
+            .put(Component.class, FriendlyByteBuf::readComponent)
             .put(DQuaternion.class, buf ->
                 new DQuaternion(
                     buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble()
@@ -341,7 +340,7 @@ public class ImplRemoteProcedureCall {
         String jsonString = buf.readUtf();
         JsonElement jsonElement = JsonParser.parseString(jsonString);
         
-        return codec.parse(JsonOps.INSTANCE, jsonElement).getOrThrow();
+        return codec.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(false, s -> { throw new RuntimeException(String.valueOf(s)); });
     }
     
     private static Object deserializeArgument(RegistryFriendlyByteBuf buf, Type type) {
@@ -376,14 +375,14 @@ public class ImplRemoteProcedureCall {
     
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void serializeByCodec(FriendlyByteBuf buf, Codec codec, Object object) {
-        JsonElement result = (JsonElement) codec.encodeStart(JsonOps.INSTANCE, object).getOrThrow();
+        JsonElement result = (JsonElement) codec.encodeStart(JsonOps.INSTANCE, object).getOrThrow(false, s -> { throw new RuntimeException(String.valueOf(s)); });
         
         String jsonString = gson.toJson(result);
         buf.writeUtf(jsonString);
     }
     
     @Environment(EnvType.CLIENT)
-    public static Packet<ServerCommonPacketListener> createC2SPacket(
+    public static Packet<ServerGamePacketListener> createC2SPacket(
         String methodPath,
         Object... arguments
     ) {
@@ -394,7 +393,7 @@ public class ImplRemoteProcedureCall {
         );
     }
     
-    public static Packet<ClientCommonPacketListener> createS2CPacket(
+    public static Packet<ClientGamePacketListener> createS2CPacket(
         String methodPath,
         Object... arguments
     ) {

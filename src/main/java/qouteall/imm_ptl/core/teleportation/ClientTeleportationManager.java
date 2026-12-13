@@ -3,7 +3,7 @@ package qouteall.imm_ptl.core.teleportation;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import qouteall.q_misc_util.backport.network.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -504,7 +504,7 @@ public class ClientTeleportationManager {
         
         ((IEEntity) player).ip_unsetRemoved();
         
-        toWorld.addEntity(player);
+        toWorld.addPlayer(player.getId(), player);
         ((IEAbstractClientPlayer) player).ip_setClientLevel(toWorld);
         
         IEGameRenderer gameRenderer = (IEGameRenderer) Minecraft.getInstance().gameRenderer;
@@ -584,7 +584,7 @@ public class ClientTeleportationManager {
         ((IEEntity) entity).ip_setWorld(newWorld);
         entity.setPos(newPos.x, newPos.y, newPos.z);
         ((IEEntity) entity).ip_unsetRemoved();
-        newWorld.addEntity(entity);
+        newWorld.putNonPlayerEntity(entity.getId(), entity);
         Validate.isTrue(!entity.isRemoved());
     }
     

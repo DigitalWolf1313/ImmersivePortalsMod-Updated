@@ -124,7 +124,7 @@ public final class WikiRemoteImages {
                 NativeImage image = NativeImage.read(in);
                 DynamicTexture texture = new DynamicTexture(image);
                 ResourceLocation location =
-                    ResourceLocation.fromNamespaceAndPath("immersive_portals", "wiki_remote/" + entry.id);
+                    new ResourceLocation("immersive_portals", "wiki_remote/" + entry.id);
                 Minecraft.getInstance().getTextureManager().register(location, texture);
                 texture.setFilter(true, false);
                 entry.texture = location;
