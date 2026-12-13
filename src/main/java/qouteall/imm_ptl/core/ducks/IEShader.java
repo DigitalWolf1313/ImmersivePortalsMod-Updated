@@ -6,4 +6,7 @@ import org.jetbrains.annotations.Nullable;
 public interface IEShader {
     @Nullable
     Uniform ip_getClippingEquationUniform();
+    
+    @Nullable
+    Uniform ip_getSecondaryClippingEquationUniform();
 }

@@ -194,6 +194,19 @@ public class CrossPortalEntityRenderer {
                 }
             }
         }
+        else if (collidedEntities.containsKey(entity)) {
+            // The portal view already uses the primary plane, so the outer clipping uses the secondary plane.
+            PortalCollisionHandler collisionHandler = ((IEEntity) entity).ip_getPortalCollisionHandler();
+            
+            if (collisionHandler != null) {
+                for (PortalCollisionEntry e : collisionHandler.portalCollisions) {
+                    // Draw the already built triangles without the secondary plane.
+                    client.renderBuffers().bufferSource().endBatch();
+                    
+                    FrontClipping.setupSecondaryOuterClipping(matrixStack, e.portal);
+                }
+            }
+        }
     }
     
     public static void afterRenderingEntity(Entity entity) {
@@ -207,6 +220,11 @@ public class CrossPortalEntityRenderer {
                 client.renderBuffers().bufferSource().endBatch();
                 FrontClipping.disableClipping();
             }
+        }
+        else if (FrontClipping.isSecondaryClippingEnabled) {
+            // Draw the entity with the secondary plane before it is turned off.
+            client.renderBuffers().bufferSource().endBatch();
+            FrontClipping.disableSecondaryClipping();
         }
     }
     

@@ -25,9 +25,50 @@ public class FrontClipping {
     
     public static boolean isClippingEnabled = false;
     
+    // The secondary plane is an extra outer clipping plane that is used together with the primary plane.
+    // Only entity shaders read it, so it is only enabled while entities are being rendered.
+    private static double[] secondaryClipPlaneEquationBeforeModelView;
+    private static double[] secondaryClipPlaneAfterModelView;
+    
+    public static boolean isSecondaryClippingEnabled = false;
+    
     public static final double ADJUSTMENT = 0.01;
     
+    public static void disableSecondaryClipping() {
+        if (isSecondaryClippingEnabled) {
+            GL11.glDisable(GL11.GL_CLIP_PLANE1);
+            isSecondaryClippingEnabled = false;
+        }
+        secondaryClipPlaneEquationBeforeModelView = null;
+        secondaryClipPlaneAfterModelView = null;
+    }
+    
+    /**
+     * Clips the entity by the outer clipping plane of the portal in addition to the primary plane.
+     * Does nothing when the primary plane is not enabled, because then the single-plane path is used instead.
+     */
+    public static void setupSecondaryOuterClipping(PoseStack matrixStack, Portal portal) {
+        if (!IPCGlobal.useFrontClipping || !IPGlobal.enableClippingMechanism || !isClippingEnabled) {
+            return;
+        }
+        
+        double[] equation = getClipEquationOuter(portal);
+        if (equation == null) {
+            disableSecondaryClipping();
+            return;
+        }
+        
+        secondaryClipPlaneEquationBeforeModelView = equation;
+        secondaryClipPlaneAfterModelView = transformClipEquation(equation, matrixStack.last().pose());
+        
+        if (!isSecondaryClippingEnabled) {
+            GL11.glEnable(GL11.GL_CLIP_PLANE1);
+            isSecondaryClippingEnabled = true;
+        }
+    }
+    
     public static void disableClipping() {
+        disableSecondaryClipping();
         if (IPGlobal.enableClippingMechanism) {
             if (isClippingEnabled) {
                 GL11.glDisable(GL11.GL_CLIP_PLANE0);
@@ -198,6 +239,21 @@ public class FrontClipping {
                 clippingEquationUniform.set(0f, 0f, 0f, 1f);
             }
         }
+        
+        Uniform secondaryUniform = ((IEShader) shader).ip_getSecondaryClippingEquationUniform();
+        if (secondaryUniform != null) {
+            double[] secondary = isClippingEnabled && isSecondaryClippingEnabled && isRenderingEntities ?
+                secondaryClipPlaneAfterModelView : null;
+            if (secondary != null) {
+                secondaryUniform.set(
+                    (float) secondary[0], (float) secondary[1],
+                    (float) secondary[2], (float) secondary[3]
+                );
+            }
+            else {
+                secondaryUniform.set(0f, 0f, 0f, 1f);
+            }
+        }
     }
     
     public static void unsetClippingUniform() {
@@ -214,6 +270,11 @@ public class FrontClipping {
         Uniform clippingEquationUniform = ((IEShader) shader).ip_getClippingEquationUniform();
         if (clippingEquationUniform != null) {
             clippingEquationUniform.set(0f, 0f, 0f, 1f);
+        }
+        
+        Uniform secondaryUniform = ((IEShader) shader).ip_getSecondaryClippingEquationUniform();
+        if (secondaryUniform != null) {
+            secondaryUniform.set(0f, 0f, 0f, 1f);
         }
     }
 }
