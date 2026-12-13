@@ -211,7 +211,25 @@ public class ServerTeleportationManager {
             
             recordLastPosition(player, dimensionBefore, oldFeetPos);
             
+            boolean smoothForObservers = player.getVehicle() == null && player.getPassengers().isEmpty();
+            float yawBeforeTeleport = player.getYRot();
+            float pitchBeforeTeleport = player.getXRot();
+            double speedBeforeTeleport = player.getDeltaMovement().length();
+            
+            if (smoothForObservers && dimensionTo != player.level().dimension()) {
+                Vec3 sourceTarget = portal.inverseTransformPoint(newEyePos).subtract(McHelper.getEyeOffset(player));
+                McHelper.sendToTrackers(player, McRemoteProcedureCall.createPacketToSendToClient(
+                    "qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff.RemoteCallables.prepareCrossDimensionEntityTeleport",
+                    player.level().dimension(), dimensionTo, player.getId(), portal.getId(), portal.getUUID(), sourceTarget
+                ));
+            }
+            boolean teleportsWithinSameDimension = dimensionTo == player.level().dimension();
+            
             teleportPlayer(player, dimensionTo, newEyePos);
+            
+            if (smoothForObservers && teleportsWithinSameDimension) {
+                sendPlayerTeleportToObservers(player, portal, yawBeforeTeleport, pitchBeforeTeleport, speedBeforeTeleport);
+            }
             
             portal.onEntityTeleportedOnServer(player);
             
@@ -240,6 +258,45 @@ public class ServerTeleportationManager {
             GravityChangerInterface.invoker.setBaseGravityDirectionServer(
                 player, GravityChangerInterface.invoker.getGravityDirection(player)
             );
+        }
+    }
+    
+    /**
+     * Tells the clients that observe the player that it went through a portal in the same dimension.
+     * The player's own client already teleported itself, so it ignores this call.
+     * The tracker baseline is moved to the new position so that no movement delta crosses the portal.
+     */
+    private static void sendPlayerTeleportToObservers(
+        ServerPlayer player, Portal portal,
+        float yawBeforeTeleport, float pitchBeforeTeleport, double speedBeforeTeleport
+    ) {
+        Vec3 newLook = portal.transformLocalVecNonScale(player.getLookAngle()).normalize();
+        float newYaw = (float) Math.toDegrees(Math.atan2(-newLook.x, newLook.z));
+        float newPitch = (float) Math.toDegrees(Math.asin(Mth.clamp(-newLook.y, -1.0, 1.0)));
+        float newHeadYaw = TeleportationUtil.transformEntityYaw(portal, player.getYHeadRot());
+        
+        McHelper.sendToTrackers(
+            player,
+            McRemoteProcedureCall.createPacketToSendToClient(
+                "qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff.RemoteCallables.updateEntityPosThroughPortal",
+                player.level().dimension(),
+                player.getId(),
+                portal.getId(),
+                portal.getUUID(),
+                player.position(),
+                newYaw,
+                newPitch,
+                newHeadYaw,
+                yawBeforeTeleport,
+                pitchBeforeTeleport,
+                speedBeforeTeleport
+            )
+        );
+        
+        var chunkMap = ((ServerLevel) player.level()).getChunkSource().chunkMap;
+        var tracker = ((IEChunkMap) chunkMap).ip_getEntityTrackerMap().get(player.getId());
+        if (tracker != null) {
+            ((IETrackedEntity) tracker).ip_onPortalTeleport();
         }
     }
     
