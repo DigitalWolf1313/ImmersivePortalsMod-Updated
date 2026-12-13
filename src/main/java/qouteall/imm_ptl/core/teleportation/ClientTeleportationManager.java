@@ -390,7 +390,7 @@ public class ClientTeleportationManager {
         ));
         
         PortalCollisionHandler.updateCollidingPortalAfterTeleportation(
-            player, newThisTickEyePos, newLastTickEyePos, RenderStates.getPartialTick()
+            player, newThisTickEyePos, newLastTickEyePos
         );
         
         McHelper.adjustVehicle(player);
