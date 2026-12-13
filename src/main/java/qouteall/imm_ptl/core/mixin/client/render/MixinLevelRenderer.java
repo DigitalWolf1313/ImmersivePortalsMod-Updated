@@ -702,10 +702,6 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     // This needs no open render pass and the entity clipping flag to be set.
     @Unique
     private void ip_drawDeferredOuterClippedEntities() {
-        if (PortalRendering.isRendering()) {
-            return;
-        }
-        
         IESubmitNodeStorage ieStorage = (IESubmitNodeStorage) submitNodeStorage;
         for (CrossPortalEntityRenderer.DeferredBatch batch : CrossPortalEntityRenderer.takeDeferredBatches()) {
             Int2ObjectAVLTreeMap<SubmitNodeCollection> savedSubmits = ieStorage.ip_getSubmitsPerOrder();
@@ -715,7 +711,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                 ip_drawSubmittedNow();
             }
             finally {
-                FrontClipping.disableClipping();
+                CrossPortalEntityRenderer.clearOuterClipping();
                 batch.submits().clear();
                 ieStorage.ip_setSubmitsPerOrder(savedSubmits);
             }

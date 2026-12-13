@@ -59,8 +59,10 @@ configs:
           void ( )*main( )*\(( )*( )*\)( )*(
           )*\{
         replacement: |-
-          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
+          layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; vec4 iportal_ClippingEquation2; };
           void main() {
+              gl_ClipDistance[1] = dot(Position.xyz, iportal_ClippingEquation2.xyz) +
+                  iportal_ClippingEquation2.w;
               gl_ClipDistance[0] = dot(Position.xyz, iportal_ClippingEquation.xyz) + 
                   iportal_ClippingEquation.w;
     debugOutput: false
@@ -125,15 +127,19 @@ configs:
       # Shaders with an iris_transforms block use its model offset.
       - pattern: '(?s)\A(?=[\s\S]*\biris_transforms\b)([\s\S]*?)void\s+main\s*\(\s*\)\s*\{'
         replacement: |-
-          $1layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
+          $1layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; vec4 iportal_ClippingEquation2; };
           void main() {
+              gl_ClipDistance[1] = dot(iris_Position + iris_transforms.ModelOffset, iportal_ClippingEquation2.xyz) +
+                iportal_ClippingEquation2.w;
               gl_ClipDistance[0] = dot(iris_Position + iris_transforms.ModelOffset, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
       # Vanilla shaders that share a short id with an iris program have no iris_transforms.
       - pattern: '(?s)\A(?![\s\S]*\biris_transforms\b)([\s\S]*?)void\s+main\s*\(\s*\)\s*\{'
         replacement: |-
-          $1layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; };
+          $1layout(std140) uniform IPClipping { vec4 iportal_ClippingEquation; vec4 iportal_ClippingEquation2; };
           void main() {
+              gl_ClipDistance[1] = dot(iris_Position, iportal_ClippingEquation2.xyz) +
+                iportal_ClippingEquation2.w;
               gl_ClipDistance[0] = dot(iris_Position, iportal_ClippingEquation.xyz) +
                 iportal_ClippingEquation.w;
     debugOutput: false
