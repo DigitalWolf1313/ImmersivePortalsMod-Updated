@@ -47,6 +47,11 @@ final class ClientEntityRenderStateTransfer {
         
         transferPosition(source, destination, portal, mappedPos);
         transferRotation(source, destination, portal);
+        ClientCapeStateTransfer.transfer(
+            source, destination,
+            source.position(), new Vec3(source.xo, source.yo, source.zo), portal::transformLocalVec
+        );
+        
         if (source instanceof LivingEntity oldLiving && destination instanceof LivingEntity newLiving) {
             transferLivingState(oldLiving, newLiving, portal, targetHeadYaw);
         }
