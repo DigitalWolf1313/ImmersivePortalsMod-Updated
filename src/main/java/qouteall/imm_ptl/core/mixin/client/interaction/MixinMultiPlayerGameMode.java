@@ -28,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPMcHelper;
+import qouteall.imm_ptl.core.block_manipulation.BlockManipulationClient;
 import qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer;
 import qouteall.imm_ptl.core.ducks.IEClientPlayerInteractionManager;
 import qouteall.q_misc_util.api.McRemoteProcedureCall;
@@ -227,6 +228,7 @@ public abstract class MixinMultiPlayerGameMode implements IEClientPlayerInteract
                 return McRemoteProcedureCall.createPacketToSendToServer(
                     "qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer.RemoteCallables.processAttackPacket",
                     dimension,
+                    BlockManipulationClient.remotePortalChain,
                     IPMcHelper.bufToBytes(buf)
                 );
             }
@@ -237,6 +239,7 @@ public abstract class MixinMultiPlayerGameMode implements IEClientPlayerInteract
                 return McRemoteProcedureCall.createPacketToSendToServer(
                     "qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer.RemoteCallables.processInteractPacket",
                     dimension,
+                    BlockManipulationClient.remotePortalChain,
                     IPMcHelper.bufToBytes(buf)
                 );
             }
