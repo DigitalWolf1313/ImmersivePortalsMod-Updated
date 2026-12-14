@@ -6,6 +6,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.phys.Vec3;
@@ -156,6 +157,12 @@ public class TransformationManager {
                     portal.getRotation().getConjugated()
                 );
             
+            // The body only follows the view past a limit, so its angle to the view must survive teleporting.
+            float partialTick = RenderStates.getPartialTick();
+            float bodyYawOffset = Mth.wrapDegrees(
+                Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot) - player.getViewYRot(partialTick)
+            );
+            
             Direction oldBaseGravityDir = GravityChangerInterface.invoker.getBaseGravityDirection(player);
             Direction newBaseGravityDir = portal.getTeleportedGravityDirection(oldBaseGravityDir);
             
@@ -201,8 +208,8 @@ public class TransformationManager {
             player.xBob = finalPitch;
             player.yBobO = finalYaw;
             player.xBobO = finalPitch;
-            player.yBodyRot = finalYaw;
-            player.yBodyRotO = finalYaw;
+            player.yBodyRot = finalYaw + bodyYawOffset;
+            player.yBodyRotO = finalYaw + bodyYawOffset;
             player.yHeadRot = finalYaw;
             player.yHeadRotO = finalYaw;
             
