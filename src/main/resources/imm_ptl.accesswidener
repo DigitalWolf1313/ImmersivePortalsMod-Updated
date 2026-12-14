@@ -48,3 +48,15 @@ transitive-accessible field com/mojang/renderpearl/frontend/FrontendGpuDevice ba
 
 transitive-accessible method net/minecraft/client/multiplayer/ClientLevel getSkyFlashTime ()I
 transitive-accessible class com/mojang/renderpearl/backend/opengl/GlTexture
+
+accessible field net/minecraft/client/entity/ClientAvatarState deltaMovementOnPreviousTick Lnet/minecraft/world/phys/Vec3;
+accessible field net/minecraft/client/entity/ClientAvatarState walkDist F
+accessible field net/minecraft/client/entity/ClientAvatarState walkDistO F
+accessible field net/minecraft/client/entity/ClientAvatarState bob F
+accessible field net/minecraft/client/entity/ClientAvatarState bobO F
+accessible field net/minecraft/client/entity/ClientAvatarState xCloak D
+accessible field net/minecraft/client/entity/ClientAvatarState yCloak D
+accessible field net/minecraft/client/entity/ClientAvatarState zCloak D
+accessible field net/minecraft/client/entity/ClientAvatarState xCloakO D
+accessible field net/minecraft/client/entity/ClientAvatarState yCloakO D
+accessible field net/minecraft/client/entity/ClientAvatarState zCloakO D

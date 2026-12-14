@@ -346,6 +346,8 @@ public class ClientTeleportationManager {
         
         Entity vehicle = player.getVehicle();
         Vec3 oldVehiclePos = vehicle != null ? vehicle.position() : null;
+        Vec3 oldPlayerPos = player.position();
+        Vec3 oldPlayerLastTickPos = new Vec3(player.xo, player.yo, player.zo);
         
         Vec3 thisTickEyePos = McHelper.getEyePos(player);
         Vec3 lastTickEyePos = McHelper.getLastTickEyePos(player);
@@ -394,6 +396,10 @@ public class ClientTeleportationManager {
         );
         
         McHelper.adjustVehicle(player);
+        
+        ClientCapeStateTransfer.transfer(
+            player, player, oldPlayerPos, oldPlayerLastTickPos, portal::transformLocalVec
+        );
         
         updateMainCameraProbe();
         
