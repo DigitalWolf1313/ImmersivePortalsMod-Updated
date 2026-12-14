@@ -7,7 +7,7 @@ source: "https://qouteall.fun/immptl/wiki/index.html"
 updated: 2026-11-27
 ---
 
-This wiki describes the latest version of Immersive Portals Updated (abbreviated iPortal+, iPortalU or ImmPtl-U).
+This wiki describes the latest version of Immersive Portals: Updated (abbreviated iPortal+, iPortalU or ImmPtl-U).
 
 This build is a fork that adds more features and compatibility. [The changes of the latest updates are listed here.](wiki:fork-changelog)
 
