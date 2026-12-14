@@ -163,8 +163,9 @@ public class WireRenderingHelper {
         
         Matrix4f matrix = matrixStack.last().pose();
         
-        double cameraDistanceToCenter = player.getEyePosition(RenderStates.getPartialTick())
-            .distanceTo(planeCenter);
+        // The camera position is used instead of the player's eye position.
+        // The plane can be in a portal's destination space, where the player's coordinates are unrelated.
+        double cameraDistanceToCenter = cameraPos.distanceTo(planeCenter);
         
         int lineNumPerSide = 10;
         double lineInterval = cameraDistanceToCenter * 0.2 * renderedPlaneScale;
