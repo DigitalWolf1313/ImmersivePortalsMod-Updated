@@ -3,8 +3,18 @@ title: "Fork Changelog"
 category: "Getting Started"
 order: 2
 description: "The latest updates of this fork."
-updated: 2026-12-13
+updated: 2026-12-14
 ---
+
+## 6.4.1
+
+:::tip Highlights in this update:
+Fixed Voxy breaking the main view, capes glitching and body rotation changing when teleporting.
+:::
+
+- Fixed 26.x Voxy breaking the main view while rendering portals and standing still.
+- Fixed capes glitching out when teleporting through a portal.
+- Fixed the body rotation changing when teleporting through a portal.
 
 ## 6.4.0
 
