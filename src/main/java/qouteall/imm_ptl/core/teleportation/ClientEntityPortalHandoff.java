@@ -402,6 +402,7 @@ public class ClientEntityPortalHandoff {
             mappedCurPos,
             handoff.transformPoint().apply(lastTickPos)
         );
+        ClientCapeStateTransfer.transfer(entity, entity, curPos, lastTickPos, handoff.transformVec()::apply);
         McHelper.updateBoundingBox(entity);
         refreshPortalCollision(entity);
         
