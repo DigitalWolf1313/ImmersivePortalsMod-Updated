@@ -533,6 +533,10 @@ public class ClientWorldLoader {
             // all worlds share the same tick rate manager
             ((IEClientWorld) newWorld).ip_setTickRateManager(CLIENT.level.tickRateManager());
             
+            // All worlds tick one shared clock manager by their own game time.
+            // A world starting at game time 0 would rewind the day time until the next time sync.
+            newWorld.setTimeFromServer(CLIENT.level.getGameTime());
+            
             setExtractorLevel(worldExtractor, worldRenderer, newWorld);
             
             worldExtractor.onResourceManagerReload(CLIENT.getResourceManager());
