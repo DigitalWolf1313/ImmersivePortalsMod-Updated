@@ -21,8 +21,10 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceProvider;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.apache.commons.lang3.Validate;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.McHelper;
@@ -199,11 +201,18 @@ public class MyRenderHelper {
         renderScreenTriangle(255, 255, 255, 255);
     }
     
+    // The portal fog shader outputs the float color directly,
+    // so that it matches the fog color that terrain fades into.
     public static void renderScreenTriangle(Vec3 color) {
+        if (PortalFogOverlay.shader != null) {
+            renderScreenTriangle(255, 255, 255, 255, color);
+            return;
+        }
+        
         renderScreenTriangle(
-            (int) (color.x * 255),
-            (int) (color.y * 255),
-            (int) (color.z * 255),
+            (int) Math.round(color.x * 255),
+            (int) Math.round(color.y * 255),
+            (int) Math.round(color.z * 255),
             255
         );
     }
@@ -256,7 +265,13 @@ public class MyRenderHelper {
     private static final int MAX_SCREEN_TRIANGLE_BUFFERS = 16;
     
     public static void renderScreenTriangle(int r, int g, int b, int a) {
-        ShaderInstance shader = GameRenderer.getPositionColorShader();
+        renderScreenTriangle(r, g, b, a, null);
+    }
+    
+    // A non-null exact color draws with the portal fog shader instead of the vertex colors.
+    private static void renderScreenTriangle(int r, int g, int b, int a, @Nullable Vec3 exactColor) {
+        ShaderInstance shader = exactColor != null ?
+            PortalFogOverlay.shader : GameRenderer.getPositionColorShader();
         Validate.notNull(shader);
         
         Matrix4f identityMatrix = new Matrix4f();
@@ -264,6 +279,18 @@ public class MyRenderHelper {
         
         shader.MODEL_VIEW_MATRIX.set(identityMatrix);
         shader.PROJECTION_MATRIX.set(identityMatrix);
+        
+        if (exactColor != null) {
+            // An end distance of zero makes the fog amount one everywhere.
+            shader.FOG_START.set(-1.0f);
+            shader.FOG_END.set(0.0f);
+            shader.FOG_SHAPE.set(0);
+            shader.FOG_COLOR.set((float) exactColor.x, (float) exactColor.y, (float) exactColor.z, 1.0f);
+        }
+        
+        // Existing blend state would mix the background with what the framebuffer held before.
+        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
+        RenderSystem.disableBlend();
         
         shader.apply();
         
@@ -289,6 +316,10 @@ public class MyRenderHelper {
         VertexBuffer.unbind();
         
         shader.clear();
+        
+        if (blend) {
+            RenderSystem.enableBlend();
+        }
     }
     
     private static MeshData buildScreenTriangleMesh(int r, int g, int b, int a) {
