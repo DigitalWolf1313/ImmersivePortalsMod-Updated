@@ -4,7 +4,7 @@ category: "Getting Started"
 order: 1
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/index.html"
-updated: 2026-11-27
+updated: 2026-12-14
 ---
 
 This wiki describes the latest version of Immersive Portals: Updated (abbreviated iPortal+, iPortalU or ImmPtl-U).
