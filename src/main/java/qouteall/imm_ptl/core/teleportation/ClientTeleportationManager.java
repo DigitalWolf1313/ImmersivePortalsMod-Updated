@@ -453,6 +453,10 @@ public class ClientTeleportationManager {
     }
     
     
+    public static long getLastTeleportGameTime() {
+        return lastTeleportGameTime;
+    }
+    
     public static boolean isTeleportingFrequently() {
         return (tickTimeForTeleportation - lastTeleportGameTime <= 100) ||
             (tickTimeForTeleportation <= teleportTickTimeLimit);
