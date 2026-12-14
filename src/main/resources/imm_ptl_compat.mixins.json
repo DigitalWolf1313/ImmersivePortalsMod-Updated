@@ -6,6 +6,7 @@
   "mixins": [
     "voxy.MixinVoxyRenderDistanceTracker",
     "voxy.MixinVoxyViewportSelector",
+    "voxy.MixinVoxyStreamedBoundStore",
     "voxy.MixinVoxyAbstractRenderPipeline",
     "voxy.MixinVoxyRenderSystem",
     "voxy.MixinVoxyShaderPipeline",
