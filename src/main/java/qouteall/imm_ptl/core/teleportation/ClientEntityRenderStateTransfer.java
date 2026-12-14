@@ -41,6 +41,10 @@ final class ClientEntityRenderStateTransfer {
         
         transferPosition(source, destination, portal, mappedPos);
         transferRotation(source, destination, portal);
+        ClientCapeStateTransfer.transfer(
+            source, destination,
+            source.position(), new Vec3(source.xo, source.yo, source.zo), portal::transformLocalVec
+        );
         
         // The interpolation starts after the entity has moved.
         // Vanilla adds the movement since the interpolation started to its target, which would include the portal offset.
