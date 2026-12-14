@@ -3,7 +3,7 @@ title: "Fork Changelog"
 category: "Getting Started"
 order: 2
 description: "The latest updates of this fork."
-updated: 2026-12-11
+updated: 2026-12-13
 ---
 
 ## 6.4.0
@@ -12,27 +12,35 @@ updated: 2026-12-11
 Added a new Animation wand, Portals can emit light, an in-game wiki was added, and many rendering and compatibility improvements.
 :::
 
+- **Ported to 26.4.**
+- **Ported to 26.3.**
+- **Ported to 26.1.**
 - **Added the Animation portal wand.** You can drag a portal, add keyframes, and it builds a portal animation. Portals can be linked so that they share one animation. See [Animate Portal Wand](wiki:animate-wand).
 - **Portals can emit light.** A Portal can now emit light through invisible light blocks. The level is set with the command stick's "Portal Light Level" commands. See [Light Attributes](wiki:portal-attributes#light-attributes).
 - **Added an in-game wiki.** You're reading it right now! Open it inside the config screen or the by default unbound key.
 - Added the "Portal Wand Keeps Locks Per Portal" option. See [Portal Wand Keeps Locks Per Portal](wiki:config-options#portal-wand-keeps-locks-per-portal).
-- Cross Portal Entity Rendering now casts shadows, including in shader packs.
+- Remade 1.20.1, it should now be much more consistent with the 1.21.1 and above versions.
+- Enabled Sodium's cave culling for both the outer view and the portal views.
 - Made particles render half way through portals.
 - Made particles be swallowed by animated portals.
-- Enabled Sodium's cave culling for both the outer view and the portal views.
-- Tried to squeeze out a bit more FPS
+- Tried to squeeze out a bit more FPS.
 - Made vanilla Voxy work with shader packs.
+- Cross Portal Entity Rendering now casts shadows, including in shader packs.
 - Improved Distant Horizons compatibility and fixed the latest version. (Its fade now stays inside the portal view)
 - Fixed the newest Sodium.
 - Fixed Voxy erroring when teleporting through cross-dimension portals.
 - Fixed Xaero's World Map causing lag spikes when the dimension changes.
+- Fixed losing pre-teleport collision when teleporting through a portal.
 - Attempted to fix macOS crashing with shader packs.
 - Fixed the portal's biome fog changing while the player moves.
+- Fixed attack knockback not working when in a server.
+- Fixed players in multiplayer glitching out slightly when teleporting through a portal.
 - Fixed the third person camera not colliding with blocks when it is looking through a portal.
 - Fixed the third person view inside a portal breaking some GUI.
 - Fixed the Nether portal overlay so it is usable. See [Enable Nether Portal Overlay](wiki:config-options#enable-nether-portal-overlay).
+- Fixed Nether portals having a slightly incorrect fog color.
 - Fixed mirrors not having the correct shape.
-- Fixed particles dropping down a little after teleporting
+- Fixed particles dropping down a little after teleporting.
 - Fixed the create portal wand forgetting the portal being created after a conventional dimension travel.
 - Changed a little about how the smooth entity teleportation works.
 
