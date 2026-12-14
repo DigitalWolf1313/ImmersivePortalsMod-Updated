@@ -57,6 +57,7 @@ import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 @SuppressWarnings("resource")
@@ -340,6 +341,7 @@ public class BlockManipulationServer {
         public static void processInteractPacket(
             ServerPlayer player,
             ResourceKey<Level> dimension,
+            List<UUID> portalIds,
             byte[] packetBytes
         ) {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
@@ -351,7 +353,7 @@ public class BlockManipulationServer {
             withRedirect(
                 new Context(world, null),
                 () -> {
-                    doProcessInteract(world, player, packet);
+                    doProcessInteract(world, player, packet, portalIds);
                 }
             );
         }
@@ -362,6 +364,7 @@ public class BlockManipulationServer {
         public static void processAttackPacket(
             ServerPlayer player,
             ResourceKey<Level> dimension,
+            List<UUID> portalIds,
             byte[] packetBytes
         ) {
             FriendlyByteBuf buf = IPMcHelper.bytesToBuf(packetBytes);
@@ -372,7 +375,7 @@ public class BlockManipulationServer {
             
             withRedirect(
                 new Context(world, null),
-                () -> doProcessAttackPacket(world, player, packet)
+                () -> doProcessAttackPacket(world, player, packet, portalIds)
             );
         }
         
@@ -567,7 +570,8 @@ public class BlockManipulationServer {
      */
     @IPVanillaCopy
     private static void doProcessInteract(
-        ServerLevel world, ServerPlayer player, ServerboundInteractPacket packet
+        ServerLevel world, ServerPlayer player, ServerboundInteractPacket packet,
+        List<UUID> portalIds
     ) {
         Entity target = world.getEntityOrPart(packet.entityId());
         
@@ -582,7 +586,7 @@ public class BlockManipulationServer {
             return;
         }
         
-        List<Portal> portalChain = findEntityPortalChain(world.dimension(), player, target);
+        List<Portal> portalChain = resolvePortalChain(player, target, portalIds);
         if (portalChain == null) {
             LOGGER.error("Reject cross-portal entity interact {} {} {}", player, world, target);
             return;
@@ -611,7 +615,8 @@ public class BlockManipulationServer {
      */
     @IPVanillaCopy
     private static void doProcessAttackPacket(
-        ServerLevel world, ServerPlayer player, ServerboundAttackPacket packet
+        ServerLevel world, ServerPlayer player, ServerboundAttackPacket packet,
+        List<UUID> portalIds
     ) {
         Entity target = world.getEntityOrPart(packet.entityId());
         
@@ -625,7 +630,7 @@ public class BlockManipulationServer {
             return;
         }
         
-        List<Portal> portalChain = findEntityPortalChain(world.dimension(), player, target);
+        List<Portal> portalChain = resolvePortalChain(player, target, portalIds);
         if (portalChain == null) {
             LOGGER.error("Reject cross-portal entity attack {} {} {}", player, world, target);
             return;
@@ -750,6 +755,49 @@ public class BlockManipulationServer {
         return findPortalChain(
             player, dimension, target.getBoundingBox().getCenter(), distanceSquareLimit
         );
+    }
+    
+    /**
+     * Resolves the portals that the client aimed through.
+     * The path is not searched for, because the knockback direction depends on the exact portals.
+     * Returns null when a portal is invalid or the path does not end within reach of the target.
+     */
+    @Nullable
+    private static List<Portal> resolvePortalChain(
+        ServerPlayer player,
+        Entity target,
+        List<UUID> portalIds
+    ) {
+        if (!canDoCrossPortalInteractionEvent.invoker().test(player)
+            || portalIds.size() > MAX_PORTAL_LAYERS
+        ) {
+            return null;
+        }
+        
+        Level world = player.level();
+        Vec3 viewerPos = player.position();
+        double scale = ScaleUtils.computeBlockReachScale(player);
+        List<Portal> chain = new ArrayList<>();
+        
+        for (UUID portalId : portalIds) {
+            Portal portal = IPMcHelper.getNearbyPortals(world, viewerPos, IPGlobal.maxNormalPortalRadius)
+                .filter(p -> p.getUUID().equals(portalId) && p.isInteractableBy(player))
+                .findFirst().orElse(null);
+            if (portal == null || portal.getDestinationWorld() == null) {
+                return null;
+            }
+            
+            chain.add(portal);
+            world = portal.getDestinationWorld();
+            viewerPos = portal.transformPoint(viewerPos);
+            scale *= portal.getScale();
+        }
+        
+        double reach = player.entityInteractionRange() + 1.0;
+        boolean inReach = world == target.level()
+            && viewerPos.distanceToSqr(target.getBoundingBox().getCenter())
+            < reach * reach * scale * scale;
+        return inReach ? chain : null;
     }
     
     /**
