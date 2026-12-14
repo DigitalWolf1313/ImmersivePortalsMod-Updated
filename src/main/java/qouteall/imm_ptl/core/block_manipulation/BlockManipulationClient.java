@@ -28,8 +28,10 @@ import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 import qouteall.imm_ptl.core.portal.PortalUtils;
 import qouteall.q_misc_util.my_util.RayTraceResult;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 public class BlockManipulationClient {
@@ -37,6 +39,10 @@ public class BlockManipulationClient {
     
     public static ResourceKey<Level> remotePointedDim;
     public static HitResult remoteHitResult;
+    /**
+     * The portals that the view ray passed through to reach {@link #remoteHitResult}, in order.
+     */
+    public static List<UUID> remotePortalChain = List.of();
     
     public static boolean isPointingToPortal() {
         return remotePointedDim != null;
@@ -88,6 +94,7 @@ public class BlockManipulationClient {
         
         remotePointedDim = null;
         remoteHitResult = null;
+        remotePortalChain = List.of();
         
         if (!BlockManipulationServer.canDoCrossPortalInteractionEvent.invoker().test(client.player)) {
             return;
@@ -155,6 +162,8 @@ public class BlockManipulationClient {
         ClientLevel world = ClientWorldLoader.getWorld(portal.getDestDim());
         
         HitResult hitResult;
+        List<UUID> portalChain = new ArrayList<>();
+        portalChain.add(portal.getUUID());
         
         for (int layer = 1; ; layer++) {
             BlockHitResult blockHit = raytraceBlocksInWorld(world, from, to);
@@ -198,6 +207,7 @@ public class BlockManipulationClient {
             Vec3 newFrom = nextPortal.transformPoint(portalHitPos);
             Vec3 newTo = nextPortal.transformPoint(to);
             
+            portalChain.add(nextPortal.getUUID());
             previousDim = world.dimension();
             entryPos = portalHitPos;
             exitPos = newFrom;
@@ -207,6 +217,7 @@ public class BlockManipulationClient {
         }
         
         remoteHitResult = hitResult;
+        remotePortalChain = portalChain;
         client.crosshairPickEntity = hitResult instanceof EntityHitResult entityHit
             ? entityHit.getEntity()
             : null;
