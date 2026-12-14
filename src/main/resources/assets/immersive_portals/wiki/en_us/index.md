@@ -13,6 +13,7 @@ This build is a fork that adds more features and compatibility. [The changes of 
 
 The main additions of this fork are:
 
+- 26.1, 26.3, and 26.4 support
 - An [Animate Portal wand](wiki:animate-wand) for the portal wand that records keyframe animations.
 - Portals that [emit light](wiki:portal-attributes#light-attributes).
 - [Shader pack improvements](wiki:miscellaneous#iris-shader-compatibility): TAA and motion blur work with portals.
@@ -48,8 +49,8 @@ This fork is built for MC 1.21.1 and MC 1.20.1 and is compatible with Sodium 0.8
 
 This fork adds or improves compatibility with these mods:
 
-Sodium, Iris, Voxy, Distant Horizons (rudimentary), Veil, Vista, EMF, Punchy,
-Pehkui, Gravity changer (fork), Vanilla Backport, Axiom and Very Many Players.
+Sodium, Iris, Voxy, Distant Horizons, Veil, Vista, EMF, Punchy, Pehkui, C2ME
+Xaero's World Map, Gravity changer, Vanilla Backport, Axiom and Very Many Players.
 
 Compatibility efforts made to make these mods compatible may make other mods compatible too.
 
