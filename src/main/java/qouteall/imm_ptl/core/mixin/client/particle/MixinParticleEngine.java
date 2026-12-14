@@ -20,7 +20,6 @@ import qouteall.imm_ptl.core.ducks.IEParticleManager;
 import qouteall.imm_ptl.core.render.CrossPortalParticleRenderer;
 import qouteall.imm_ptl.core.render.TransformationManager;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
-import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.teleportation.ParticleTeleportation;
 
@@ -82,7 +81,7 @@ public class MixinParticleEngine implements IEParticleManager {
         ParticlesRenderState renderState, Frustum frustum, Camera camera, float partialTick, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {
-            if (RenderStates.getRenderedPortalNum() > 4) {
+            if (PortalRendering.getPortalLayer() > 4) {
                 ci.cancel();
                 return;
             }
