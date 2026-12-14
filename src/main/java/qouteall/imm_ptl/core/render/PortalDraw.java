@@ -44,6 +44,17 @@ public class PortalDraw {
         }
     }
     
+    public static void drawMesh(
+        String label, RenderPipeline pipeline, MeshData meshData, RenderTarget target,
+        Matrix4f modelView, @Nullable GpuBufferSlice projection,
+        @Nullable Consumer<RenderPass> setup, boolean clip, boolean depthAlways
+    ) {
+        drawMesh(
+            label, pipeline, meshData, target, modelView, projection,
+            setup, clip, depthAlways, new Vector4f(1, 1, 1, 1)
+        );
+    }
+    
     /**
      * Draws the mesh into the target.
      * The mesh is closed afterwards.
@@ -55,11 +66,13 @@ public class PortalDraw {
      * @param clip        whether the portal clipping plane is applied to this draw
      * @param depthAlways whether the depth test always passes while the depth write still follows the pipeline,
      *                    which is ignored on Vulkan
+     * @param colorModulator the color that the fragment color is multiplied by
      */
     public static void drawMesh(
         String label, RenderPipeline pipeline, MeshData meshData, RenderTarget target,
         Matrix4f modelView, @Nullable GpuBufferSlice projection,
-        @Nullable Consumer<RenderPass> setup, boolean clip, boolean depthAlways
+        @Nullable Consumer<RenderPass> setup, boolean clip, boolean depthAlways,
+        Vector4f colorModulator
     ) {
         GpuTextureView color = target.getColorTextureView();
         GpuTextureView depth = target.hasDepth() ? target.getDepthTextureView() : null;
@@ -67,7 +80,21 @@ public class PortalDraw {
         drawMeshToViews(
             label, pipeline, meshData, color, depth,
             modelView, projection, setup, clip, depthAlways,
-            () -> IPGlHelper.bindWrite(target, false)
+            () -> IPGlHelper.bindWrite(target, false),
+            colorModulator
+        );
+    }
+    
+    public static void drawMeshToViews(
+        String label, RenderPipeline pipeline, MeshData meshData,
+        GpuTextureView color, @Nullable GpuTextureView depth,
+        Matrix4f modelView, @Nullable GpuBufferSlice projection,
+        @Nullable Consumer<RenderPass> setup, boolean clip, boolean depthAlways,
+        Runnable restoreFramebuffer
+    ) {
+        drawMeshToViews(
+            label, pipeline, meshData, color, depth, modelView, projection,
+            setup, clip, depthAlways, restoreFramebuffer, new Vector4f(1, 1, 1, 1)
         );
     }
     
@@ -80,10 +107,10 @@ public class PortalDraw {
         GpuTextureView color, @Nullable GpuTextureView depth,
         Matrix4f modelView, @Nullable GpuBufferSlice projection,
         @Nullable Consumer<RenderPass> setup, boolean clip, boolean depthAlways,
-        Runnable restoreFramebuffer
+        Runnable restoreFramebuffer, Vector4f colorModulator
     ) {
         GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(
-            modelView, new Vector4f(1, 1, 1, 1), new Vector3f(), new Matrix4f()
+            modelView, colorModulator, new Vector3f(), new Matrix4f()
         );
         
         boolean oldForce = FrontClipping.forceApplyClipping;
