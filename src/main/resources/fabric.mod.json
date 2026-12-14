@@ -3,7 +3,7 @@
   "id": "immersive_portals_updated",
   "provides": ["immersive_portals", "iportal", "imm_ptl_core", "immersive_portals_core"],
   "version": "${version}",
-  "name": "Immersive Portals Updated",
+  "name": "Immersive Portals: Updated",
   "description": "See through portals and travel between dimensions seamlessly.",
   "authors": [
     "qouteall", "DigitalWolf", "Other Contributors (see GitHub)"

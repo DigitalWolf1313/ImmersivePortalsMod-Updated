@@ -1,6 +1,11 @@
+## 6.4.1
+- Fixed 26.x voxy breaking the main view while rendering portals and standing still
+- Fixed capes glitching out when teleporting through a portal
+- Fixed the body rotation changing when teleporting through a portal
+
 ## 6.4.0
-- **Ported to 26.4**
-- **Ported to 26.3**
+- **Ported to 26.4 (Vulkan support)**
+- **Ported to 26.3 (Vulkan support)**
 - **Ported to 26.1**
 - **Added the Animate Wand**
 - **Added command sticks that can make portals emit light**
