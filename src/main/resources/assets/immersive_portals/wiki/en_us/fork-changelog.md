@@ -9,12 +9,15 @@ updated: 2026-12-14
 ## 6.4.1
 
 :::tip Highlights in this update:
-Fixed Voxy breaking the main view, capes glitching and body rotation changing when teleporting.
+Fixed Voxy breaking the main view, made the create portal wand support portal recursions, fixed
+capes glitching and body rotation changing when teleporting.
 :::
 
 - Fixed 26.x Voxy breaking the main view while rendering portals and standing still.
+- Made the create portal wand able to create portals from within portals.
 - Fixed capes glitching out when teleporting through a portal.
 - Fixed the body rotation changing when teleporting through a portal.
+- Made particles render until layer 4, instead of until 4 portals are rendered.
 - Slightly changed wiki text
 
 ## 6.4.0

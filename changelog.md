@@ -1,7 +1,9 @@
 ## 6.4.1
 - Fixed 26.x voxy breaking the main view while rendering portals and standing still
+- Made the create portal wand able to create portals from within portals
 - Fixed capes glitching out when teleporting through a portal
 - Fixed the body rotation changing when teleporting through a portal
+- Made particles render in all portals
 - Slightly changed wiki text
 
 ## 6.4.0

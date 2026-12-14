@@ -111,7 +111,7 @@ public class MixinParticleEngine implements IEParticleManager {
         LightTexture lightTexture, Camera camera, float f, CallbackInfo ci
     ) {
         if (PortalRendering.isRendering()) {
-            if (RenderStates.getRenderedPortalNum() > 4) {
+            if (PortalRendering.getPortalLayer() > 4) {
                 ci.cancel();
                 return;
             }
