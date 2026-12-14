@@ -25,6 +25,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
@@ -197,13 +198,12 @@ public class MyRenderHelper {
         );
     }
     
+    // The color goes through the color modulator instead of vertex bytes,
+    // so that it matches the float fog color that terrain fades into.
     public static void renderScreenTriangle(Vec3 color) {
         renderScreenTriangle(
-            true, false, false,
-            (int) (color.x * 255),
-            (int) (color.y * 255),
-            (int) (color.z * 255),
-            255
+            true, false, false, 255, 255, 255, 255,
+            new Vector4f((float) color.x, (float) color.y, (float) color.z, 1.0f)
         );
     }
     
@@ -246,12 +246,22 @@ public class MyRenderHelper {
         boolean writeColor, boolean writeDepth, boolean depthTest,
         int r, int g, int b, int a
     ) {
+        renderScreenTriangle(
+            writeColor, writeDepth, depthTest, r, g, b, a, new Vector4f(1, 1, 1, 1)
+        );
+    }
+    
+    // The modulator multiplies the vertex colors in the fragment shader.
+    public static void renderScreenTriangle(
+        boolean writeColor, boolean writeDepth, boolean depthTest,
+        int r, int g, int b, int a, Vector4f colorModulator
+    ) {
         PortalDraw.drawMesh(
             "screen triangle",
             PortalPipelines.screenTriangle(writeColor, writeDepth, depthTest),
             buildScreenTriangleMesh(r, g, b, a), client.gameRenderer.mainRenderTarget(),
             new Matrix4f(), IPRenderSystem.uploadProjectionMatrix(new Matrix4f()),
-            null, false, false
+            null, false, false, colorModulator
         );
     }
     
