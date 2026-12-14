@@ -2,6 +2,7 @@
 - Fixed 26.x voxy breaking the main view while rendering portals and standing still
 - Fixed capes glitching out when teleporting through a portal
 - Fixed the body rotation changing when teleporting through a portal
+- Slightly changed wiki text
 
 ## 6.4.0
 - **Ported to 26.4 (Vulkan support)**
