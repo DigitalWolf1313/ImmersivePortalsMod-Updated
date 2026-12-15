@@ -1,7 +1,6 @@
 package qouteall.imm_ptl.core.platform_specific;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
+import qouteall.q_misc_util.platform.Platform;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
@@ -35,7 +34,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 
-public class IPModEntryClient implements ClientModInitializer {
+public class IPModEntryClient {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void registerRenderer(EntityType type, EntityRendererProvider provider) {
         Registry.register(
@@ -81,14 +80,11 @@ public class IPModEntryClient implements ClientModInitializer {
         
     }
     
-    @Override
-    public void onInitializeClient() {
+    public static void initClient() {
         IPModMainClient.init();
         
-        initPortalRenderers();
-        
         boolean isSodiumPresent =
-            FabricLoader.getInstance().isModLoaded("sodium");
+            Platform.get().isModLoaded("sodium");
         if (isSodiumPresent) {
             Helper.log("Sodium is present");
             
@@ -108,7 +104,7 @@ public class IPModEntryClient implements ClientModInitializer {
             Helper.log("Sodium is not present");
         }
         
-        if (FabricLoader.getInstance().isModLoaded("iris")) {
+        if (Platform.get().isModLoaded("iris")) {
             Helper.log("Iris is present");
             IrisInterface.invoker = new IrisInterface.OnIrisPresent();
             ExperimentalIrisPortalRenderer.init();

@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.compat;
 
-import net.fabricmc.loader.api.FabricLoader;
+import qouteall.q_misc_util.platform.Platform;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.q_misc_util.Helper;
 
@@ -9,7 +9,7 @@ public class IPVoxyCompat {
     public static boolean isVoxyPresent = false;
     
     public static void init() {
-        if (FabricLoader.getInstance().isModLoaded("voxy")) {
+        if (Platform.get().isModLoaded("voxy")) {
             Helper.LOGGER.info("Voxy is present");
             isVoxyPresent = true;
         }

@@ -3,9 +3,6 @@ package qouteall.imm_ptl.core.chunk_loading;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import net.fabricmc.fabric.impl.attachment.AttachmentTargetImpl;
-import net.fabricmc.fabric.impl.attachment.sync.AttachmentChange;
-import net.fabricmc.fabric.impl.attachment.sync.AttachmentSync;
 import net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket;
 import net.minecraft.network.protocol.game.ClientboundChunkBatchStartPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -31,6 +28,7 @@ import qouteall.q_misc_util.Helper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import qouteall.q_misc_util.platform.Platform;
 
 /**
  * Per-player chunk-loading related info.
@@ -210,21 +208,12 @@ public class PlayerChunkLoading {
         );
     }
     
-    /**
-     * Fabric API's mixin {@link net.fabricmc.fabric.mixin.attachment.ChunkDataSenderMixin}
-     * is cancelled in {@link qouteall.imm_ptl.core.mixin.common.chunk_sync.MixinPlayerChunkSender}.
-     * So manually implement it here.
-     * */
+        // The loader's per-chunk sync hook is in the cancelled vanilla method, so it is called here.
     @IPVanillaCopy
     private static void onSendPacket(ServerGamePacketListenerImpl listener, LevelChunk chunk) {
         ServerPlayer player = listener.player;
         
-        List<AttachmentChange> changes = new ArrayList<>();
-        ((AttachmentTargetImpl) chunk).fabric_computeInitialSyncChanges(player, changes::add);
-        
-        if (!changes.isEmpty()) {
-            AttachmentSync.trySync(changes, player);
-        }
+        Platform.get().syncChunkData(player, chunk);
     }
     
     /**

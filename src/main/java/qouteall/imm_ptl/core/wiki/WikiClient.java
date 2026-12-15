@@ -5,10 +5,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.commands.arguments.StringArgument;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import qouteall.q_misc_util.platform.command.ClientCommands;
+import qouteall.q_misc_util.platform.event.ClientCommandRegistrationCallback;
+import qouteall.q_misc_util.platform.event.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.suggestions.SuggestionContext;
@@ -17,6 +16,7 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.q_misc_util.my_util.MyTaskList;
 
 import java.util.List;
+import qouteall.q_misc_util.platform.PlatformClient;
 
 /**
  * Registers the wiki key binding and the /immptl_wiki client command.
@@ -27,7 +27,7 @@ public class WikiClient {
     private static List<String> slugs;
     
     public static void init() {
-        openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        openKey = PlatformClient.get().registerKeyMapping(new KeyMapping(
             "key.imm_ptl.open_wiki", InputConstants.Type.KEYBOARD, 0, PortalWandKeys.CATEGORY
         ));
         

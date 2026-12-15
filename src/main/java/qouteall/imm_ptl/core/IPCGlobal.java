@@ -2,7 +2,7 @@ package qouteall.imm_ptl.core;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.event.Event;
+import qouteall.dimlib.api.event.Event;
 import qouteall.imm_ptl.core.render.renderer.PortalRenderer;
 import qouteall.imm_ptl.core.render.renderer.RendererDebug;
 import qouteall.imm_ptl.core.render.renderer.RendererDummy;

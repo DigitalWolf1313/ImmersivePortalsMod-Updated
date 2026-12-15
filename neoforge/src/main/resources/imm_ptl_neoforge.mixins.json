@@ -4,11 +4,12 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "common.MixinPlayerManager_MA",
-    "common.MixinServerPlayerEntity_MA"
+    "common.MixinServerPlayerEntity_MA",
+    "common.MixinServerPlayerGameMode_NeoForge"
   ],
   "client": [
-    "client.MixinFabricClientPlayNetworkAddon",
-    "client.MixinFabricLevelExtractor"
+    "common.MixinLevelRenderer_ForceMainThreadRebuild_NeoForge",
+    "common.MixinFeatureRenderDispatcher_PreparedFrame_NeoForge"
   ],
   "injectors": {
     "defaultRequire": 1

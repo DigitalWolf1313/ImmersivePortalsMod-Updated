@@ -10,8 +10,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import qouteall.q_misc_util.platform.command.ClientCommands;
+import qouteall.q_misc_util.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -78,9 +78,9 @@ import java.util.stream.Collectors;
 public class ClientDebugCommand {
     
     public static void register(
-        CommandDispatcher<FabricClientCommandSource> dispatcher
+        CommandDispatcher<ClientCommandSource> dispatcher
     ) {
-        LiteralArgumentBuilder<FabricClientCommandSource> builder = ClientCommands
+        LiteralArgumentBuilder<ClientCommandSource> builder = ClientCommands
             .literal("imm_ptl_client_debug")
             .then(ClientCommands
                 .literal("set_max_portal_layer")
@@ -522,7 +522,7 @@ public class ClientDebugCommand {
             )
         );
         
-        LiteralArgumentBuilder<FabricClientCommandSource> wandBuilder = ClientCommands.literal("wand");
+        LiteralArgumentBuilder<ClientCommandSource> wandBuilder = ClientCommands.literal("wand");
         registerPortalWandCommands(wandBuilder);
         builder.then(wandBuilder);
         
@@ -725,7 +725,7 @@ public class ClientDebugCommand {
     }
     
     private static void registerPortalWandCommands(
-        LiteralArgumentBuilder<FabricClientCommandSource> builder
+        LiteralArgumentBuilder<ClientCommandSource> builder
     ) {
         builder.then(ClientCommands
             .literal("set_cursor_alignment")
@@ -756,7 +756,7 @@ public class ClientDebugCommand {
     }
     
     private static void registerSwitchCommand(
-        LiteralArgumentBuilder<FabricClientCommandSource> builder,
+        LiteralArgumentBuilder<ClientCommandSource> builder,
         String name,
         Consumer<Boolean> setFunction
     ) {
@@ -776,7 +776,7 @@ public class ClientDebugCommand {
         );
     }
     
-    private static int isClientChunkLoaded(CommandContext<FabricClientCommandSource> context) throws CommandSyntaxException {
+    private static int isClientChunkLoaded(CommandContext<ClientCommandSource> context) throws CommandSyntaxException {
         int chunkX = IntegerArgument.getInteger(context, "chunkX");
         int chunkZ = IntegerArgument.getInteger(context, "chunkZ");
         RemoteCallables.reportClientChunkLoadStatus(Minecraft.getInstance().level.dimension(), chunkX, chunkZ);

@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.peripheral;
 
+import qouteall.q_misc_util.platform.Platform;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
@@ -63,7 +64,7 @@ public class IPOuterClientMisc {
     }
     
     private static File getStorageFile() {
-        return new File(Minecraft.getInstance().gameDirectory, "imm_ptl_state.json");
+        return Platform.get().getGameDir().resolve("imm_ptl_state.json").toFile();
     }
     
     private static void writeToFile(OuterConfig outerConfig) {

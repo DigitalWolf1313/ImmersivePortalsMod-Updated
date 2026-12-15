@@ -124,7 +124,6 @@
     "client.render.MixinLevelExtractor",
     "client.render.MixinLevelRenderer",
     "client.render.MixinLevelRenderer_BeforeIris",
-    "client.render.MixinLevelRenderer_ForceMainThreadRebuild",
     "client.render.MixinLevelRenderer_Optional",
     "client.render.MixinLevelRenderer_SharedViewArea",
     "client.render.MixinSectionOcclusionGraph",

@@ -1,10 +1,8 @@
 package qouteall.q_misc_util;
 
-import net.fabricmc.api.ClientModInitializer;
 
-public class MiscUtilModEntryClient implements ClientModInitializer {
-    @Override
-    public void onInitializeClient() {
+public class MiscUtilModEntryClient {
+    public static void initClient() {
         ImplRemoteProcedureCall.initClient();
         
         MiscNetworking.initClient();

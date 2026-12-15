@@ -4,12 +4,12 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
-import net.fabricmc.fabric.api.client.networking.v1.ClientLoginConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
+import qouteall.q_misc_util.platform.net.ClientConfigurationNetworking;
+import qouteall.q_misc_util.platform.net.ClientLoginConnectionEvents;
+import qouteall.q_misc_util.platform.net.ClientPlayConnectionEvents;
+import qouteall.q_misc_util.platform.net.PayloadTypeRegistry;
+import qouteall.q_misc_util.platform.net.ServerConfigurationConnectionEvents;
+import qouteall.q_misc_util.platform.net.ServerConfigurationNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
@@ -190,7 +190,7 @@ public class ImmPtlNetworkConfig {
                 }
             }
             
-            networkHandler.completeTask(ImmPtlConfigurationTask.TYPE);
+            context.completeTask(ImmPtlConfigurationTask.TYPE);
         }
         
         @Override
@@ -212,9 +212,9 @@ public class ImmPtlNetworkConfig {
             C2SConfigCompletePacket.TYPE, C2SConfigCompletePacket.CODEC
         );
         
-        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
+        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server, addTask) -> {
             if (ServerConfigurationNetworking.canSend(handler, S2CConfigStartPacket.TYPE)) {
-                handler.addTask(new ImmPtlConfigurationTask());
+                addTask.accept(new ImmPtlConfigurationTask());
             }
             else {
                 if (server.isDedicatedServer()) {

@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core.compat;
 
-import net.fabricmc.loader.api.FabricLoader;
+import qouteall.q_misc_util.platform.Platform;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -23,52 +23,52 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         
         
-        FabricLoader fabricLoader = FabricLoader.getInstance();
+        Platform platform = Platform.get();
         if (mixinClassName.contains("IrisSodium")) {
-            boolean sodiumLoaded = fabricLoader.isModLoaded("sodium");
-            boolean irisLoaded = fabricLoader.isModLoaded("iris");
+            boolean sodiumLoaded = platform.isModLoaded("sodium");
+            boolean irisLoaded = platform.isModLoaded("iris");
             return sodiumLoaded && irisLoaded;
         }
         
         if (mixinClassName.contains("Iris")) {
-            boolean irisLoaded = fabricLoader.isModLoaded("iris");
+            boolean irisLoaded = platform.isModLoaded("iris");
             return irisLoaded;
         }
         
         if (mixinClassName.contains("Sodium")) {
-            boolean sodiumLoaded = fabricLoader.isModLoaded("sodium");
+            boolean sodiumLoaded = platform.isModLoaded("sodium");
             return sodiumLoaded;
         }
         
         if (mixinClassName.contains("Flywheel")) {
-            boolean flywheelLoaded = fabricLoader.isModLoaded("flywheel");
+            boolean flywheelLoaded = platform.isModLoaded("flywheel");
             return flywheelLoaded;
         }
         
         if (mixinClassName.contains("CardinalComp")) {
-            boolean cardinalCompLoaded = fabricLoader.isModLoaded("cardinal-components-base");
+            boolean cardinalCompLoaded = platform.isModLoaded("cardinal-components-base");
             return cardinalCompLoaded;
         }
         
         if (mixinClassName.contains("Voxy")) {
-            boolean voxyLoaded = fabricLoader.isModLoaded("voxy");
+            boolean voxyLoaded = platform.isModLoaded("voxy");
             return voxyLoaded;
         }
         
         if (mixinClassName.contains("EntityModelFeatures")) {
-            return fabricLoader.isModLoaded("entity_model_features");
+            return platform.isModLoaded("entity_model_features");
         }
         
         if (mixinClassName.contains("Punchy")) {
-            return fabricLoader.isModLoaded("punchy");
+            return platform.isModLoaded("punchy");
         }
         
         if (mixinClassName.contains("DistantHorizons")) {
-            return fabricLoader.isModLoaded("distanthorizons");
+            return platform.isModLoaded("distanthorizons");
         }
         
         if (mixinClassName.contains("Xaero")) {
-            return fabricLoader.isModLoaded("xaeroworldmap");
+            return platform.isModLoaded("xaeroworldmap");
         }
         
         return false;
