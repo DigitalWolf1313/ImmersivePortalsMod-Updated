@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "qouteall.imm_ptl.core.platform_specific.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "common.MixinPlayerManager_MA",
+    "common.MixinServerPlayerEntity_MA",
+    "common.MixinServerPlayerGameMode_NeoForge"
+  ],
+  "client": [
+    "common.MixinLevelRenderer_ForceMainThreadRebuild_NeoForge",
+    "common.MixinFeatureRenderDispatcher_PreparedFrame_NeoForge",
+    "common.MixinDirectStateAccess_Core_NeoForge",
+    "common.MixinDirectStateAccess_Emulated_NeoForge"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

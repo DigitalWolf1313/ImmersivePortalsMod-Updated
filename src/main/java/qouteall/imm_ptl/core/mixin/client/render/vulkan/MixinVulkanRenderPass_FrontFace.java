@@ -17,7 +17,8 @@ public class MixinVulkanRenderPass_FrontFace {
     @Final
     private VkCommandBuffer commandBuffer;
     
-    @Inject(method = "setPipeline", at = @At("TAIL"))
+    // The method returns early after binding the stencil pipeline, so every return is injected into.
+    @Inject(method = "setPipeline", at = @At("RETURN"))
     private void ip_applyFrontFace(BackendRenderPipeline newPipeline, CallbackInfo ci) {
         IPVulkanFrontFace.apply(commandBuffer);
     }

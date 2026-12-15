@@ -1,0 +1,164 @@
+
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.147'
+
+    id "me.modmuss50.mod-publish-plugin" version "2.2.1"
+}
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+    mavenLocal()
+    maven {
+        name = 'JitPack'
+        url = 'https://jitpack.io'
+    }
+
+    maven {
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
+
+    // cloth config
+    maven { url "https://maven.shedaniel.me/" }
+
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content {
+            includeGroup "maven.modrinth"
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDir rootProject.file('src/main/java')
+        resources.srcDir rootProject.file('src/main/resources')
+    }
+}
+
+neoForge {
+    version = project.neoforge_version
+
+    mods {
+        immersive_portals_updated {
+            sourceSet sourceSets.main
+        }
+    }
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+    }
+}
+
+dependencies {
+    api("${dimlib_group}:dimlib-neoforge:${dimlib_version}")
+    jarJar("${dimlib_group}:dimlib-neoforge:${dimlib_version}")
+
+    api("me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_neoforge_version}")
+    jarJar("me.shedaniel.cloth:cloth-config-neoforge") {
+        version {
+            strictly "[${cloth_config_neoforge_version},)"
+            prefer cloth_config_neoforge_version
+        }
+    }
+
+    // The NeoForge jar nests Sodium's classes in an inner jar. The Fabric jar has the same classes.
+    compileOnly "${project.sodium_path}"
+
+    // The NeoForge build of Sodium is loaded in the dev run.
+    // Compilation keeps using the Fabric jar above.
+    if (project.enable_sodium == "true") {
+        runtimeOnly "${project.sodium_neoforge_path}"
+    }
+
+    // Iris has no NeoForge release for this version yet. Its common classes are the same, so the Fabric jar is enough to compile.
+    compileOnly "${project.iris_path}"
+
+    compileOnly "${project.pehkui_neoforge_path}"
+
+    compileOnly "maven.modrinth:distanthorizons:${distant_horizons_version}"
+
+    compileOnly("maven.modrinth:gravity-changer-unofficial-port:${gravity_changer_version}") {
+        transitive(false)
+    }
+
+    // Only for the @Environment annotations in the shared code, which NeoForge ignores at runtime.
+    compileOnly("net.fabricmc:fabric-loader:${project.loader_version}") {
+        transitive(false)
+    }
+}
+
+processResources {
+    inputs.property "version", project.mod_version
+
+    // The access widener is replaced by META-INF/accesstransformer.cfg.
+    exclude "imm_ptl.accesswidener"
+
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand "version": project.mod_version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    options.compilerArgs << '-Xmaxerrs' << '2000'
+}
+
+java {
+    withSourcesJar()
+
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+    archiveFileName = "${project.archives_base_name}-${project.mod_version}-mc${project.minecraft_version}-neoforge.jar"
+
+    from(rootProject.file("LICENSE")) {
+        rename { "${it}_${project.base.archivesName.get()}"}
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+}
+
+publishMods {
+    file = jar.archiveFile
+    changelog = rootProject.file("changelog.md").text
+    type = STABLE
+    modLoaders.add("neoforge")
+
+    displayName = "v${project.mod_version}-mc${project.minecraft_version}-neoforge"
+    version = "v${project.mod_version}-mc${project.minecraft_version}-neoforge"
+
+    curseforge {
+        projectId = "1629226"
+        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+        minecraftVersions.add(minecraft_version)
+        client = true
+        server = true
+    }
+    modrinth {
+        projectId = "l1aT5XRx"
+        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+        minecraftVersions.add(minecraft_version)
+        environment = CLIENT_AND_SERVER
+    }
+}

@@ -8,7 +8,10 @@
   ],
   "client": [
     "client.MixinFabricClientPlayNetworkAddon",
-    "client.MixinFabricLevelExtractor"
+    "client.MixinFabricLevelExtractor",
+    "client.MixinLevelRenderer_ForceMainThreadRebuild_Fabric",
+    "client.MixinDirectStateAccess_Core_Fabric",
+    "client.MixinDirectStateAccess_Emulated_Fabric"
   ],
   "injectors": {
     "defaultRequire": 1

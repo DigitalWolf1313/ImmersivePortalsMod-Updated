@@ -4,8 +4,8 @@ import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import qouteall.q_misc_util.platform.PlatformClient;
 
 /**
  * The configurable key bindings of the animation recording mode of the portal wand.
@@ -29,7 +29,7 @@ public class PortalWandKeys {
     public static final KeyMapping LINK_PORTAL = create("link_portal", InputConstants.KEY_J);
     
     private static KeyMapping create(String name, int defaultKey) {
-        return KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        return PlatformClient.get().registerKeyMapping(new KeyMapping(
             "key.imm_ptl.animate_wand." + name, InputConstants.Type.KEYBOARD, defaultKey, CATEGORY
         ));
     }

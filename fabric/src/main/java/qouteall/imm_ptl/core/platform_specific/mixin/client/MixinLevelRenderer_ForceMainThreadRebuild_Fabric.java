@@ -1,4 +1,4 @@
-package qouteall.imm_ptl.core.mixin.client.render;
+package qouteall.imm_ptl.core.platform_specific.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -9,8 +9,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import qouteall.imm_ptl.core.render.ForceMainThreadRebuild;
 
+/**
+ * NeoForge changes the section compile signatures, so it has its own variant of this mixin.
+ */
 @Mixin(LevelRenderer.class)
-public class MixinLevelRenderer_ForceMainThreadRebuild {
+public class MixinLevelRenderer_ForceMainThreadRebuild_Fabric {
     // Sections that are not rebuilt synchronously by vanilla are rebuilt on the main thread while the flag is set.
     @WrapOperation(
         method = "compileSections",

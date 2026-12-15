@@ -19,17 +19,13 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "qouteall.imm_ptl.peripheral.platform_specific.PeripheralModEntry",
-      "qouteall.imm_ptl.core.platform_specific.IPModEntry",
-      "qouteall.q_misc_util.MiscUtilModEntry"
+      "qouteall.imm_ptl.fabric.ImmPtlFabric"
     ],
     "client": [
-      "qouteall.imm_ptl.peripheral.platform_specific.PeripheralModEntryClient",
-      "qouteall.imm_ptl.core.platform_specific.IPModEntryClient",
-      "qouteall.q_misc_util.MiscUtilModEntryClient"
+      "qouteall.imm_ptl.fabric.ImmPtlFabric"
     ],
     "server": [
-      "qouteall.imm_ptl.core.platform_specific.IPModEntryDedicatedServer"
+      "qouteall.imm_ptl.fabric.ImmPtlFabric"
     ],
     "modmenu": [
       "qouteall.imm_ptl.core.platform_specific.IPModMenuConfigEntry"

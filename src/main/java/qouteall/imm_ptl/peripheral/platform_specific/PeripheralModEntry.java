@@ -1,15 +1,13 @@
 package qouteall.imm_ptl.peripheral.platform_specific;
 
-import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import qouteall.imm_ptl.peripheral.PeripheralModMain;
 
-public class PeripheralModEntry implements ModInitializer {
+public class PeripheralModEntry {
     
     
-    @Override
-    public void onInitialize() {
+    public static void init() {
         PeripheralModMain.registerBlocks((id, ele) -> Registry.register(
             BuiltInRegistries.BLOCK, id, ele
         ));

@@ -7,7 +7,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.fabricmc.fabric.api.command.v2.ArgumentTypeRegistry;
+import qouteall.q_misc_util.platform.Platform;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.synchronization.SingletonArgumentInfo;
 import net.minecraft.network.chat.Component;
@@ -57,7 +57,7 @@ public class TimingFunctionArgumentType implements ArgumentType<TimingFunction> 
     }
     
     public static void init() {
-        ArgumentTypeRegistry.registerArgumentType(
+        Platform.get().registerArgumentType(
             McHelper.newResourceLocation("imm_ptl:timing_function_argument_type"),
             TimingFunctionArgumentType.class,
             SingletonArgumentInfo.contextFree(() -> instance)

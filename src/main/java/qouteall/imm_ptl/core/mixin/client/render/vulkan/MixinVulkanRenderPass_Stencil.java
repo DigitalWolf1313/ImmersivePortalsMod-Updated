@@ -66,8 +66,9 @@ public abstract class MixinVulkanRenderPass_Stencil implements IEVulkanRenderPas
     
     /**
      * The reference and the compare mask are dynamic state, so they are set after every pipeline bind.
+     * NeoForge returns early after binding its stencil pipeline, so every return is injected into.
      */
-    @Inject(method = "setPipeline", at = @At("TAIL"))
+    @Inject(method = "setPipeline", at = @At("RETURN"))
     private void ip_applyStencilState(BackendRenderPipeline newPipeline, CallbackInfo ci) {
         if (ip_hasStencil && ip_getStencilPipeline() != 0L) {
             VK12.vkCmdSetStencilCompareMask(commandBuffer, 3, IPVulkanStencil.getCompareMask());
