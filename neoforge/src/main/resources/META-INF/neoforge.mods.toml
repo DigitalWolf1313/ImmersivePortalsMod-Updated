@@ -1,0 +1,81 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "Apache-2.0"
+issueTrackerURL = "https://github.com/DigitalWolf1313/ImmersivePortalsMod-Updated/issues"
+
+[[mods]]
+modId = "immersive_portals_updated"
+version = "${version}"
+displayName = "Immersive Portals: Updated"
+authors = "qouteall, DigitalWolf, Other Contributors (see GitHub)"
+displayURL = "https://qouteall.fun/immptl"
+iconFile = "assets/immersive_portals/icon.png"
+description = '''
+See through portals and travel between dimensions seamlessly.
+'''
+
+[[dependencies.immersive_portals_updated]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.immersive_portals_updated]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1,26.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.immersive_portals_updated]]
+modId = "dimlib"
+type = "required"
+versionRange = "[2.0.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.immersive_portals_updated]]
+modId = "sodium"
+type = "incompatible"
+versionRange = "(,0.9.1)"
+reason = "Immersive Portals needs Sodium 0.9.1 or newer."
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.immersive_portals_updated]]
+modId = "pehkui"
+type = "incompatible"
+versionRange = "(,3.4.1)"
+reason = "Immersive Portals needs Pehkui 3.4.1 or newer."
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.immersive_portals_updated]]
+modId = "resolutioncontrol"
+type = "incompatible"
+reason = ""
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.immersive_portals_updated]]
+modId = "canvas"
+type = "incompatible"
+reason = "Canvas replaces the renderer that portal rendering depends on."
+ordering = "NONE"
+side = "CLIENT"
+
+[[mixins]]
+config = "imm_ptl_peripheral.mixins.json"
+
+[[mixins]]
+config = "imm_ptl.mixins.json"
+
+[[mixins]]
+config = "imm_ptl_neoforge.mixins.json"
+
+[[mixins]]
+config = "imm_ptl_compat.mixins.json"
+
+[[mixins]]
+config = "q_misc_util.mixins.json"

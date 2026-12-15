@@ -3,7 +3,6 @@ package qouteall.imm_ptl.peripheral;
 import com.mojang.serialization.MapCodec;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -30,6 +29,7 @@ import qouteall.imm_ptl.peripheral.wand.PortalWandInteraction;
 import qouteall.imm_ptl.peripheral.wand.PortalWandItem;
 
 import java.util.function.BiConsumer;
+import qouteall.q_misc_util.platform.Platform;
 
 public class PeripheralModMain {
     private static final ResourceKey<Block> PORTAL_HELPER_BLOCK_KEY = ResourceKey.create(
@@ -56,7 +56,7 @@ public class PeripheralModMain {
         );
     
     public static final CreativeModeTab TAB =
-        FabricCreativeModeTab.builder()
+        Platform.get().newCreativeTabBuilder()
             .icon(() -> new ItemStack(PortalWandItem.instance))
             .title(Component.translatable("imm_ptl.item_group"))
             .displayItems((enabledFeatures, entries) -> {

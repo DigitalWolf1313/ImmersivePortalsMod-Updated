@@ -21,7 +21,7 @@ public class MixinIrisIris {
 //        method = "isSodiumInvalid", at = @At("HEAD"), cancellable = true
 //    )
 //    private static void onIsSodiumInvalid(CallbackInfoReturnable<Boolean> cir) {
-//        if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
+//        if (Platform.get().isDevEnv()) {
 //            cir.setReturnValue(false);
 //        }
 //    }

@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.wiki;
 
+import qouteall.q_misc_util.platform.Platform;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -193,7 +194,7 @@ public final class WikiRemoteImages {
     
     private static void load(String url, String path, Entry entry) {
         try {
-            Path file = Minecraft.getInstance().gameDirectory.toPath()
+            Path file = Platform.get().getGameDir()
                 .resolve("immersive_portals_wiki_cache").resolve(entry.id + ".png");
             if (!Files.exists(file)) {
                 download(url, file);

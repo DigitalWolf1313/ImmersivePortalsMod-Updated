@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.compat;
 
+import qouteall.q_misc_util.platform.Platform;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.config.EDhApiMcRenderingFadeMode;
 import com.seibel.distanthorizons.api.enums.config.EDhApiRenderingEngine;
@@ -19,7 +20,6 @@ import com.seibel.distanthorizons.core.level.IDhLevel;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
 import com.mojang.blaze3d.opengl.GlTexture;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
@@ -58,7 +58,7 @@ public class IPDistantHorizonsCompat {
     public static boolean isDHPresent = false;
     
     public static void init() {
-        if (FabricLoader.getInstance().isModLoaded("distanthorizons")) {
+        if (Platform.get().isModLoaded("distanthorizons")) {
             Helper.LOGGER.info("Distant Horizons is present");
             isDHPresent = true;
         }

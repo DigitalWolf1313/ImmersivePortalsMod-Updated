@@ -4,8 +4,8 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import qouteall.dimlib.api.event.Event;
+import qouteall.dimlib.api.event.EventFactory;
 import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -64,7 +64,15 @@ public abstract class PortalRenderer {
             }
         );
     
-    public static final Minecraft client = Minecraft.getInstance();
+    /**
+     * This class can be initialized by common init through IPCGlobal before the Minecraft instance exists.
+     * {@link #refreshClient()} assigns the real instance during client init.
+     */
+    public static Minecraft client = Minecraft.getInstance();
+    
+    public static void refreshClient() {
+        client = Minecraft.getInstance();
+    }
     
     public abstract void onBeforeTranslucentRendering(Matrix4f modelView);
     

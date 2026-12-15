@@ -1,6 +1,6 @@
 package qouteall.imm_ptl.core;
 
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import qouteall.q_misc_util.platform.event.ClientCommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -29,6 +29,7 @@ import qouteall.imm_ptl.core.render.context_management.FogRendererContext;
 import qouteall.imm_ptl.core.render.optimization.GLResourceCache;
 import qouteall.imm_ptl.core.render.optimization.SharedBlockMeshBuffers;
 import qouteall.imm_ptl.core.render.renderer.RendererUsingFrameBuffer;
+import qouteall.imm_ptl.core.render.renderer.PortalRenderer;
 import qouteall.imm_ptl.core.render.renderer.RendererUsingStencil;
 import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
 import qouteall.imm_ptl.core.wiki.WikiClient;
@@ -70,22 +71,42 @@ public class IPModMainClient {
         ));
     }
     
+    private static boolean deferredInitDone = false;
+    
+    /**
+     * Initializes the parts that need the Minecraft instance.
+     * Calling it more than once has no effect.
+     */
+    public static void runDeferredInit() {
+        if (deferredInitDone) {
+            return;
+        }
+        deferredInitDone = true;
+        
+        ShaderCodeTransformation.init();
+        
+        MyRenderHelper.init();
+        
+        IPCGlobal.rendererUsingStencil = new RendererUsingStencil();
+        IPCGlobal.rendererUsingFrameBuffer = new RendererUsingFrameBuffer();
+        
+        IPCGlobal.renderer = IPCGlobal.rendererUsingStencil;
+    }
+    
     public static void init() {
+        PortalRenderer.refreshClient();
+        
         ClientWorldLoader.init();
         FogRendererContext.init();
         
         ClientTeleportationManager.init();
         
-        Minecraft.getInstance().execute(() -> {
-            ShaderCodeTransformation.init();
-            
-            MyRenderHelper.init();
-            
-            IPCGlobal.rendererUsingStencil = new RendererUsingStencil();
-            IPCGlobal.rendererUsingFrameBuffer = new RendererUsingFrameBuffer();
-            
-            IPCGlobal.renderer = IPCGlobal.rendererUsingStencil;
-        });
+        // The Minecraft instance does not exist yet when NeoForge calls this during registration.
+        // NeoForge runs the deferred part itself from the client setup event.
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null) {
+            mc.execute(IPModMainClient::runDeferredInit);
+        }
         
         DubiousThings.init();
         

@@ -7,6 +7,10 @@ pluginManagement {
         }
 //        mavenLocal()
         maven {
+            name = 'NeoForged'
+            url = 'https://maven.neoforged.net/releases/'
+        }
+        maven {
             name = 'JitPack'
             url = 'https://jitpack.io'
         }
@@ -21,3 +25,6 @@ pluginManagement {
 //        }
 //    }
 }
+
+include 'fabric'
+include 'neoforge'

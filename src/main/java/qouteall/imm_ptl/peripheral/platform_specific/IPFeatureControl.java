@@ -1,19 +1,10 @@
 package qouteall.imm_ptl.peripheral.platform_specific;
 
-import com.mojang.logging.LogUtils;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
-import org.slf4j.Logger;
+import qouteall.q_misc_util.platform.Platform;
 
 public class IPFeatureControl {
-    private static final Logger LOGGER = LogUtils.getLogger();
-    
     public static boolean isProvidedByJarInJar() {
-        ModContainer modContainer = FabricLoader.getInstance()
-            .getModContainer("iportal")
-            .orElseThrow(() -> new RuntimeException("iportal mod not found"));
-        
-        return modContainer.getContainingMod().isPresent();
+        return Platform.get().isNestedJar(Platform.IMM_PTL_MOD_ID);
     }
     
     public static boolean enableVanillaBehaviorChangingByDefault() {
