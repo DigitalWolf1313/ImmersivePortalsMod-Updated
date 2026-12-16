@@ -1,20 +1,18 @@
 package qouteall.imm_ptl.peripheral.platform_specific;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.minecraft.client.renderer.RenderType;
 import qouteall.imm_ptl.peripheral.PeripheralModMain;
+import qouteall.q_misc_util.platform.PlatformClient;
 
-public class PeripheralModEntryClient implements ClientModInitializer {
+public class PeripheralModEntryClient {
     public static void registerBlockRenderLayers() {
-        BlockRenderLayerMap.INSTANCE.putBlock(
+        PlatformClient.get().setBlockRenderLayer(
             PeripheralModMain.portalHelperBlock,
             RenderType.cutout()
         );
     }
     
-    @Override
-    public void onInitializeClient() {
+    public static void initClient() {
         PeripheralModEntryClient.registerBlockRenderLayers();
         
         PeripheralModMain.initClient();

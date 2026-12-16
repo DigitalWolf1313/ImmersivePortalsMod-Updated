@@ -9,6 +9,9 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.q_misc_util.Helper;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 
@@ -51,18 +54,36 @@ public class ShaderCodeTransformation {
     
     private static List<Config> configs;
     
-    public static void init() {
+    private static boolean loadAttempted = false;
+    
+    /**
+     * Loads the transformation config.
+     * Pipelines are compiled during the first resource reload, which can happen before any mod client init.
+     * {@link #transform} therefore calls this too.
+     * The file is read from the mod jar, because the resource manager may not exist yet.
+     */
+    public static synchronized void init() {
+        if (loadAttempted) {
+            return;
+        }
+        loadAttempted = true;
+        
         if (IPGlobal.enableClippingMechanism) {
-            Yaml yaml = new Yaml();
-            
-            String yamlStr = McHelper.readTextResource(McHelper.newResourceLocation(
-                "immersive_portals:shaders/shader_transformation.yaml"
-            ));
-            ConfigsObj configsObj = yaml.loadAs(yamlStr, ConfigsObj.class);
-            
-            configs = configsObj.configs;
-            
-            LOGGER.info("Loaded Shader Code Transformation");
+            String path = "/assets/immersive_portals/shaders/shader_transformation.yaml";
+            try (InputStream stream = ShaderCodeTransformation.class.getResourceAsStream(path)) {
+                if (stream == null) {
+                    throw new IOException("Missing " + path);
+                }
+                String yamlStr = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                
+                ConfigsObj configsObj = new Yaml().loadAs(yamlStr, ConfigsObj.class);
+                configs = configsObj.configs;
+                
+                LOGGER.info("Loaded Shader Code Transformation");
+            }
+            catch (IOException e) {
+                throw new RuntimeException("Failed to load the shader transformation config", e);
+            }
         }
         else {
             LOGGER.info("Shader Transformation Disabled");
@@ -70,6 +91,8 @@ public class ShaderCodeTransformation {
     }
     
     public static String transform(Program.Type type, String shaderId, String inputCode) {
+        init();
+        
         if (configs == null) {
             LOGGER.info("Shader Transform Skipping {}", shaderId);
             return inputCode;

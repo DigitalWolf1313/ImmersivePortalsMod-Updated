@@ -17,7 +17,7 @@ import qouteall.imm_ptl.peripheral.ducks.IECreateWorldScreen;
 public class MixinCreateWorldScreenMoreTab_CVB {
     // the implicit parent object reference
     @Final
-    @Shadow
+    @Shadow(aliases = {"this$0"})
     CreateWorldScreen field_42178;
     
     @Inject(

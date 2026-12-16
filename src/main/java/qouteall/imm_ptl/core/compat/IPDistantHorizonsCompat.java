@@ -1,13 +1,11 @@
 package qouteall.imm_ptl.core.compat;
 
+import qouteall.q_misc_util.platform.Platform;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.config.EDhApiMcRenderingFadeMode;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfig;
-import com.seibel.distanthorizons.common.render.openGl.GlDhMetaRenderer;
-import com.seibel.distanthorizons.common.render.openGl.postProcessing.fade.GlDhVanillaFadeShader;
 import com.seibel.distanthorizons.core.api.internal.ClientApi;
 import com.seibel.distanthorizons.core.util.math.DhMat4f;
-import com.seibel.distanthorizons.common.wrappers.world.ClientLevelWrapper;
 import com.seibel.distanthorizons.core.config.Config;
 import com.seibel.distanthorizons.core.level.ClientLevelModule;
 import com.seibel.distanthorizons.core.level.DhClientLevel;
@@ -15,7 +13,6 @@ import com.seibel.distanthorizons.core.level.DhClientServerLevel;
 import com.seibel.distanthorizons.core.level.IDhLevel;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
@@ -28,6 +25,7 @@ import org.lwjgl.opengl.GL30;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
+import qouteall.imm_ptl.core.platform_specific.IPDistantHorizonsPlatform;
 import qouteall.q_misc_util.Helper;
 
 import java.util.ArrayList;
@@ -49,7 +47,7 @@ public class IPDistantHorizonsCompat {
     public static boolean isDHPresent = false;
     
     public static void init() {
-        if (FabricLoader.getInstance().isModLoaded("distanthorizons")) {
+        if (Platform.get().isModLoaded("distanthorizons")) {
             Helper.LOGGER.info("Distant Horizons is present");
             isDHPresent = true;
         }
@@ -171,7 +169,7 @@ public class IPDistantHorizonsCompat {
     
     @Nullable
     private static ClientLevelModule getClientLevelModule(ClientLevel level) {
-        IClientLevelWrapper wrapper = ClientLevelWrapper.getWrapper(level);
+        IClientLevelWrapper wrapper = IPDistantHorizonsPlatform.getClientLevelWrapper(level);
         if (wrapper == null) {
             return null;
         }
@@ -249,7 +247,7 @@ public class IPDistantHorizonsCompat {
             return;
         }
         
-        int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
+        int dhFramebuffer = IPDistantHorizonsPlatform.getActiveFramebufferId();
         if (dhFramebuffer <= 0) {
             return;
         }
@@ -279,7 +277,7 @@ public class IPDistantHorizonsCompat {
             return;
         }
         
-        int dhFramebuffer = GlDhMetaRenderer.INSTANCE.getActiveFramebufferId();
+        int dhFramebuffer = IPDistantHorizonsPlatform.getActiveFramebufferId();
         if (dhFramebuffer <= 0) {
             return;
         }
@@ -300,7 +298,7 @@ public class IPDistantHorizonsCompat {
     public static void beforeVanillaFade() {
         fadeStencilAttached = false;
         
-        int fadeFramebuffer = GlDhVanillaFadeShader.INSTANCE.frameBuffer;
+        int fadeFramebuffer = IPDistantHorizonsPlatform.getVanillaFadeFramebufferId();
         if (fadeStencilFailed || fadeFramebuffer <= 0 || !GL11.glIsEnabled(GL11.GL_STENCIL_TEST)) {
             return;
         }
@@ -362,7 +360,7 @@ public class IPDistantHorizonsCompat {
         
         int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, GlDhVanillaFadeShader.INSTANCE.frameBuffer);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, IPDistantHorizonsPlatform.getVanillaFadeFramebufferId());
         GL30.glFramebufferTexture2D(
             GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL11.GL_TEXTURE_2D, 0, 0
         );

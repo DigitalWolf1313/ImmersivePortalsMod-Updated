@@ -13,7 +13,10 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Pseudo
 @Mixin(
-    targets = "com.seibel.distanthorizons.common.commonMixins.MixinVanillaFogCommon",
+    targets = {
+        "com.seibel.distanthorizons.common.commonMixins.MixinVanillaFogCommon",
+        "com.seibel.distanthorizons.common.commonMixins.MixinVanillaFogCommon_neoforge"
+    },
     remap = false
 )
 public abstract class MixinDistantHorizonsVanillaFog {

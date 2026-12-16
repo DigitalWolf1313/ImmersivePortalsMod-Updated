@@ -12,7 +12,10 @@ import qouteall.imm_ptl.core.compat.IPDistantHorizonsCompat;
  */
 @Pseudo
 @Mixin(
-    targets = "com.seibel.distanthorizons.common.render.openGl.postProcessing.fade.GlDhVanillaFadeShader",
+    targets = {
+        "com.seibel.distanthorizons.common.render.openGl.postProcessing.fade.GlDhVanillaFadeShader",
+        "com.seibel.distanthorizons.common.render.openGl.postProcessing.fade.GlDhVanillaFadeShader_neoforge"
+    },
     remap = false
 )
 public abstract class MixinDistantHorizonsGlVanillaFade {

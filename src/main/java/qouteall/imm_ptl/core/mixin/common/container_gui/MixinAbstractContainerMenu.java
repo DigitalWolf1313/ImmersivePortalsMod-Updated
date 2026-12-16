@@ -14,7 +14,8 @@ import qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer;
 @Mixin(AbstractContainerMenu.class)
 public class MixinAbstractContainerMenu {
     @WrapOperation(
-        method = "method_17696",
+        // The lambda has an intermediary name on Fabric and a lambda$ name on NeoForge.
+        method = {"method_17696", "/lambda\\$stillValid\\$\\d+/"},
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;canInteractWithBlock(Lnet/minecraft/core/BlockPos;D)Z"

@@ -3,9 +3,8 @@ package qouteall.imm_ptl.core.portal;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
+import qouteall.dimlib.api.event.Event;
+import qouteall.q_misc_util.platform.net.ServerPlayNetworking;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -94,17 +93,16 @@ public class Portal extends Entity implements
     public static <T extends Portal> EntityType<T> createPortalEntityType(
         EntityType.EntityFactory<T> constructor
     ) {
-        return FabricEntityTypeBuilder.create(
-                MobCategory.MISC,
-                constructor
-            ).dimensions(
-                // eye height should be 0
-                EntityDimensions.fixed(0, 0)
-            ).fireImmune()
-            .trackRangeBlocks(96)
-            .trackedUpdateRate(20)
-            .forceTrackedVelocityUpdates(true)
-            .build();
+        // The tracking range is in chunks. 6 chunks is 96 blocks.
+        return EntityType.Builder.of(
+                constructor,
+                MobCategory.MISC
+            ).sized(0, 0)
+            .eyeHeight(0)
+            .fireImmune()
+            .clientTrackingRange(6)
+            .updateInterval(20)
+            .build("immersive_portals:portal");
     }
     
     private static final AABB NULL_BOX =
@@ -945,7 +943,7 @@ public class Portal extends Entity implements
         
         // the listener generic parameter is contravariant. this is fine
         return (Packet<ClientGamePacketListener>) (Packet)
-            ServerPlayNetworking.createS2CPacket(new ImmPtlNetworking.PortalSyncPacket(
+            ServerPlayNetworking.createClientboundPacket(new ImmPtlNetworking.PortalSyncPacket(
                 getId(), getUUID(), getType(),
                 PortalAPI.serverDimKeyToInt(getServer(), getOriginDim()),
                 getX(), getY(), getZ(),

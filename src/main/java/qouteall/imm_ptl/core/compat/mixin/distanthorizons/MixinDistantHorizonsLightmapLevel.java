@@ -1,6 +1,5 @@
 package qouteall.imm_ptl.core.compat.mixin.distanthorizons;
 
-import com.seibel.distanthorizons.common.wrappers.world.ClientLevelWrapper;
 import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -9,6 +8,7 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import qouteall.imm_ptl.core.platform_specific.IPDistantHorizonsPlatform;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 
 /**
@@ -18,7 +18,10 @@ import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
  */
 @Pseudo
 @Mixin(
-    targets = "com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper",
+    targets = {
+        "com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper",
+        "com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper_neoforge"
+    },
     remap = false
 )
 public abstract class MixinDistantHorizonsLightmapLevel {
@@ -41,7 +44,7 @@ public abstract class MixinDistantHorizonsLightmapLevel {
             return;
         }
         
-        IClientLevelWrapper wrapper = ClientLevelWrapper.getWrapper(renderedLevel);
+        IClientLevelWrapper wrapper = IPDistantHorizonsPlatform.getClientLevelWrapper(renderedLevel);
         if (wrapper != null) {
             cir.setReturnValue(wrapper);
         }

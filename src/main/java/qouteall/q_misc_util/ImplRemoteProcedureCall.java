@@ -10,9 +10,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import qouteall.q_misc_util.platform.net.ClientPlayNetworking;
+import qouteall.q_misc_util.platform.net.PayloadTypeRegistry;
+import qouteall.q_misc_util.platform.net.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -315,11 +315,11 @@ public class ImplRemoteProcedureCall {
     }
     
     public static void init() {
-        PayloadTypeRegistry.playC2S().register(
+        PayloadTypeRegistry.serverboundPlay().register(
             C2SRPCPayload.TYPE, C2SRPCPayload.CODEC
         );
         
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
             S2CRPCPayload.TYPE, S2CRPCPayload.CODEC
         );
         
@@ -383,22 +383,22 @@ public class ImplRemoteProcedureCall {
     }
     
     @Environment(EnvType.CLIENT)
-    public static Packet<ServerCommonPacketListener> createC2SPacket(
+    public static Packet<ServerCommonPacketListener> createServerboundPacket(
         String methodPath,
         Object... arguments
     ) {
-        return ClientPlayNetworking.createC2SPacket(
+        return ClientPlayNetworking.createServerboundPacket(
             new C2SRPCPayload(
                 true, methodPath, null, List.of(arguments)
             )
         );
     }
     
-    public static Packet<ClientCommonPacketListener> createS2CPacket(
+    public static Packet<ClientCommonPacketListener> createClientboundPacket(
         String methodPath,
         Object... arguments
     ) {
-        return ServerPlayNetworking.createS2CPacket(
+        return ServerPlayNetworking.createClientboundPacket(
             new S2CRPCPayload(
                 true, methodPath, null, List.of(arguments)
             )

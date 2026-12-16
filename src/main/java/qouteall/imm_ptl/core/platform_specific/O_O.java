@@ -1,13 +1,10 @@
 package qouteall.imm_ptl.core.platform_specific;
 
+import qouteall.q_misc_util.platform.Platform;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
-import net.fabricmc.loader.api.Version;
-import net.fabricmc.loader.api.VersionParsingException;
-import net.fabricmc.loader.impl.util.version.SemanticVersionImpl;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -31,7 +28,7 @@ import qouteall.q_misc_util.Helper;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
+import qouteall.q_misc_util.platform.PlatformClient;
 
 public class O_O {
     public static boolean isDimensionalThreadingPresent = false;
@@ -55,7 +52,7 @@ public class O_O {
     }
     
     public static Path getGameDir() {
-        return FabricLoader.getInstance().getGameDir();
+        return Platform.get().getGameDir();
     }
     
     private static final BlockState obsidianState = Blocks.OBSIDIAN.defaultBlockState();
@@ -65,19 +62,15 @@ public class O_O {
     }
     
     public static void postClientChunkLoadEvent(LevelChunk chunk) {
-        ClientChunkEvents.CHUNK_LOAD.invoker().onChunkLoad(
-            ((ClientLevel) chunk.getLevel()), chunk
-        );
+        PlatformClient.get().postClientChunkLoad(chunk);
     }
     
     public static void postClientChunkUnloadEvent(LevelChunk chunk) {
-        ClientChunkEvents.CHUNK_UNLOAD.invoker().onChunkUnload(
-            ((ClientLevel) chunk.getLevel()), chunk
-        );
+        PlatformClient.get().postClientChunkUnload(chunk);
     }
     
     public static boolean isDedicatedServer() {
-        return FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER;
+        return Platform.get().isDedicatedServer();
     }
     
     public static void postPortalSpawnEventForge(PortalGenInfo info) {
@@ -90,7 +83,7 @@ public class O_O {
     }
     
     private static final boolean IS_PEHKUI_PRESENT =
-        FabricLoader.getInstance().isModLoaded("pehkui");
+        Platform.get().isModLoaded("pehkui");
     
     public static boolean getIsPehkuiPresent() {
         return IS_PEHKUI_PRESENT;
@@ -111,86 +104,71 @@ public class O_O {
     }
     
     public static boolean isModLoadedWithinVersion(String modId, @Nullable String startVersion, @Nullable String endVersion) {
-        Optional<ModContainer> modContainer = FabricLoader.getInstance().getModContainer(modId);
-        if (modContainer.isPresent()) {
-            Version version = modContainer.get().getMetadata().getVersion();
-            
-            try {
-                if (startVersion != null) {
-                    int i = Version.parse(startVersion).compareTo(version);
-                    if (i > 0) {
-                        return false;
-                    }
-                }
-                
-                if (endVersion != null) {
-                    int i = Version.parse(endVersion).compareTo(version);
-                    if (i < 0) {
-                        return false;
-                    }
-                }
-            }
-            catch (VersionParsingException e) {
-                e.printStackTrace();
-            }
-            
-            return true;
-            
-        }
-        else {
+        String version = Platform.get().getModVersion(modId);
+        if (version == null) {
             return false;
         }
-    }
-    
-    public static @NotNull ImmPtlNetworkConfig.ModVersion getImmPtlVersion() {
-        Version version = FabricLoader.getInstance()
-            .getModContainer("iportal").orElseThrow()
-            .getMetadata().getVersion();
         
-        if (!(version instanceof SemanticVersionImpl semanticVersion)) {
-            // in dev env, its ${version}
-            return ImmPtlNetworkConfig.ModVersion.OTHER;
+        try {
+            if (startVersion != null && Platform.get().compareVersions(startVersion, version) > 0) {
+                return false;
+            }
+            
+            if (endVersion != null && Platform.get().compareVersions(endVersion, version) < 0) {
+                return false;
+            }
+        }
+        catch (IllegalArgumentException e) {
+            e.printStackTrace();
         }
         
-        if (semanticVersion.getVersionComponentCount() != 3) {
-            Helper.LOGGER.error(
-                "immersive portals version {} is not in regular form", semanticVersion
-            );
+        return true;
+    }
+    
+    private static final Pattern IMM_PTL_VERSION_PATTERN =
+        Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+].*)?$");
+    
+    public static @NotNull ImmPtlNetworkConfig.ModVersion getImmPtlVersion() {
+        String version = getImmPtlVersionStr();
+        
+        Matcher matcher = IMM_PTL_VERSION_PATTERN.matcher(version);
+        if (!matcher.matches()) {
+            // The version is an unreplaced placeholder in the dev environment.
+            if (!version.startsWith("$")) {
+                Helper.LOGGER.error(
+                    "immersive portals version {} is not in regular form", version
+                );
+            }
             return ImmPtlNetworkConfig.ModVersion.OTHER;
         }
         
         return new ImmPtlNetworkConfig.ModVersion(
-            semanticVersion.getVersionComponent(0),
-            semanticVersion.getVersionComponent(1),
-            semanticVersion.getVersionComponent(2)
+            Integer.parseInt(matcher.group(1)),
+            Integer.parseInt(matcher.group(2)),
+            Integer.parseInt(matcher.group(3))
         );
     }
     
     public static String getImmPtlVersionStr() {
-        return FabricLoader.getInstance()
-            .getModContainer("iportal").orElseThrow()
-            .getMetadata().getVersion().toString();
+        String version = Platform.get().getModVersion(Platform.IMM_PTL_MOD_ID);
+        if (version == null) {
+            throw new IllegalStateException("Immersive Portals mod container not found");
+        }
+        return version;
     }
     
     public static boolean shouldUpdateImmPtl(String latestReleaseVersion) {
-        if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
+        if (Platform.get().isDevEnv()) {
             return false;
         }
         
-        Version currentVersion = FabricLoader.getInstance()
-            .getModContainer("iportal").get().getMetadata().getVersion();
         try {
-            Version latestVersion = Version.parse(latestReleaseVersion);
-            
-            if (latestVersion.compareTo(currentVersion) > 0) {
-                return true;
-            }
+            return Platform.get().compareVersions(latestReleaseVersion, getImmPtlVersionStr()) > 0;
         }
-        catch (VersionParsingException e) {
+        catch (IllegalArgumentException e) {
             e.printStackTrace();
+            return false;
         }
-        
-        return false;
     }
     
     public static String getModDownloadLink() {
@@ -203,14 +181,12 @@ public class O_O {
     
     @Nullable
     public static ResourceLocation getModIconLocation(String modid) {
-        String path = FabricLoader.getInstance().getModContainer(modid)
-            .flatMap(c -> c.getMetadata().getIconPath(512))
-            .orElse(null);
+        String path = Platform.get().getModIconPath(modid);
         if (path == null) {
             return null;
         }
         
-        // for example, if the icon path is "assets/modid/icon.png"
+        // For example, if the icon path is "assets/modid/icon.png"
         // then the result should be modid:icon.png
         
         if (path.startsWith("/")) {
@@ -231,19 +207,16 @@ public class O_O {
     
     @Nullable
     public static String getModName(String modid) {
-        return FabricLoader.getInstance().getModContainer(modid)
-            .map(c -> c.getMetadata().getName())
-            .orElse(null);
+        return Platform.get().getModName(modid);
     }
     
-    // most quilt installations use quilted fabric api
+    // Most Quilt installations use Quilted Fabric API.
     public static boolean isQuilt() {
-        return FabricLoader.getInstance().isModLoaded("quilted_fabric_api");
+        return Platform.get().isQuilt();
     }
     
     public static List<String> getLoadedModIds() {
-        return FabricLoader.getInstance().getAllMods().stream()
-            .map(c -> c.getMetadata().getId()).sorted().toList();
+        return Platform.get().getLoadedModIds();
     }
     
     public static boolean allowTeleportingEntity(Entity entity, Portal portal) {
@@ -252,6 +225,6 @@ public class O_O {
     }
     
     public static boolean isDevEnv() {
-        return FabricLoader.getInstance().isDevelopmentEnvironment();
+        return Platform.get().isDevEnv();
     }
 }

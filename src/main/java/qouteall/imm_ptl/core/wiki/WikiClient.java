@@ -4,10 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import qouteall.q_misc_util.platform.command.ClientCommands;
+import qouteall.q_misc_util.platform.event.ClientCommandRegistrationCallback;
+import qouteall.q_misc_util.platform.event.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -17,6 +16,7 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.q_misc_util.my_util.MyTaskList;
 
 import java.util.List;
+import qouteall.q_misc_util.platform.PlatformClient;
 
 /**
  * Registers the wiki key binding and the /immptl_wiki client command.
@@ -26,10 +26,20 @@ public class WikiClient {
     private static KeyMapping openKey;
     private static List<String> slugs;
     
+    /**
+     * Creates the key binding if it does not exist yet.
+     * The NeoForge entry point calls it before the saved key bindings are read.
+     */
+    public static void registerKey() {
+        if (openKey == null) {
+            openKey = PlatformClient.get().registerKeyMapping(new KeyMapping(
+                "key.imm_ptl.open_wiki", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.imm_ptl"
+            ));
+        }
+    }
+    
     public static void init() {
-        openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key.imm_ptl.open_wiki", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.imm_ptl"
-        ));
+        registerKey();
         
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
@@ -40,12 +50,12 @@ public class WikiClient {
         });
         
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
-            ClientCommandManager.literal("immptl_wiki")
+            ClientCommands.literal("immptl_wiki")
                 .executes(context -> {
                     open(null);
                     return 1;
                 })
-                .then(ClientCommandManager.argument("page", StringArgumentType.greedyString())
+                .then(ClientCommands.argument("page", StringArgumentType.greedyString())
                     .suggests((context, builder) ->
                         SharedSuggestionProvider.suggest(getSlugs(), builder)
                     )

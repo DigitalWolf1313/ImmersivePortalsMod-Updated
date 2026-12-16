@@ -4,12 +4,12 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
-import net.fabricmc.fabric.api.client.networking.v1.ClientLoginConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
+import qouteall.q_misc_util.platform.net.ClientConfigurationNetworking;
+import qouteall.q_misc_util.platform.net.ClientLoginConnectionEvents;
+import qouteall.q_misc_util.platform.net.ClientPlayConnectionEvents;
+import qouteall.q_misc_util.platform.net.PayloadTypeRegistry;
+import qouteall.q_misc_util.platform.net.ServerConfigurationConnectionEvents;
+import qouteall.q_misc_util.platform.net.ServerConfigurationNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
@@ -78,7 +78,7 @@ public class ImmPtlNetworkConfig {
         @Override
         public void start(Consumer<Packet<?>> consumer) {
             consumer.accept(
-                ServerConfigurationNetworking.createS2CPacket(new S2CConfigStartPacket(
+                ServerConfigurationNetworking.createClientboundPacket(new S2CConfigStartPacket(
                     immPtlVersion
                 ))
             );
@@ -157,7 +157,7 @@ public class ImmPtlNetworkConfig {
         public void handle(
             ServerConfigurationNetworking.Context context
         ) {
-            ServerConfigurationPacketListenerImpl networkHandler = context.networkHandler();
+            ServerConfigurationPacketListenerImpl networkHandler = context.packetListener();
             
             GameProfile gameProfile =
                 ((IEServerConfigurationPacketListenerImpl) networkHandler).ip_getGameProfile();
@@ -190,7 +190,7 @@ public class ImmPtlNetworkConfig {
                 }
             }
             
-            networkHandler.completeTask(ImmPtlConfigurationTask.TYPE);
+            context.completeTask(ImmPtlConfigurationTask.TYPE);
         }
         
         @Override
@@ -204,17 +204,17 @@ public class ImmPtlNetworkConfig {
         
         LOGGER.info("Immersive Portals Core version {}", immPtlVersion);
         
-        PayloadTypeRegistry.configurationS2C().register(
+        PayloadTypeRegistry.clientboundConfiguration().register(
             S2CConfigStartPacket.TYPE, S2CConfigStartPacket.CODEC
         );
         
-        PayloadTypeRegistry.configurationC2S().register(
+        PayloadTypeRegistry.serverboundConfiguration().register(
             C2SConfigCompletePacket.TYPE, C2SConfigCompletePacket.CODEC
         );
         
-        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
+        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server, addTask) -> {
             if (ServerConfigurationNetworking.canSend(handler, S2CConfigStartPacket.TYPE)) {
-                handler.addTask(new ImmPtlConfigurationTask());
+                addTask.accept(new ImmPtlConfigurationTask());
             }
             else {
                 if (server.isDedicatedServer()) {

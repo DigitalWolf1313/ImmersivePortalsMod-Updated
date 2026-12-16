@@ -8,7 +8,8 @@
   ],
   "client": [
     "client.MixinFabricClientPlayNetworkAddon",
-    "client.MixinFabricInvalidateRenderStateCallback"
+    "client.MixinFabricInvalidateRenderStateCallback",
+    "client.MixinParticleEngine_Fabric"
   ],
   "injectors": {
     "defaultRequire": 1

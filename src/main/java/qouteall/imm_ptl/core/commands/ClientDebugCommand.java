@@ -10,8 +10,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import qouteall.q_misc_util.platform.command.ClientCommands;
+import qouteall.q_misc_util.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -79,14 +79,14 @@ import java.util.stream.Collectors;
 public class ClientDebugCommand {
     
     public static void register(
-        CommandDispatcher<FabricClientCommandSource> dispatcher
+        CommandDispatcher<ClientCommandSource> dispatcher
     ) {
-        LiteralArgumentBuilder<FabricClientCommandSource> builder = ClientCommandManager
+        LiteralArgumentBuilder<ClientCommandSource> builder = ClientCommands
             .literal("imm_ptl_client_debug")
             .requires(commandSource -> true)
-            .then(ClientCommandManager
+            .then(ClientCommands
                 .literal("set_max_portal_layer")
-                .then(ClientCommandManager
+                .then(ClientCommands
                     .argument(
                         "argMaxPortalLayer", IntegerArgumentType.integer()
                     )
@@ -95,20 +95,20 @@ public class ClientDebugCommand {
                     ))
                 )
             );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("list_portals")
             .executes(context -> {
                 RemoteCallables.doListPortals();
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("is_client_chunk_loaded")
-            .then(ClientCommandManager
+            .then(ClientCommands
                 .argument(
                     "chunkX", IntegerArgumentType.integer()
                 )
-                .then(ClientCommandManager
+                .then(ClientCommands
                     .argument(
                         "chunkZ", IntegerArgumentType.integer()
                     )
@@ -119,56 +119,56 @@ public class ClientDebugCommand {
             )
         );
         
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("report_player_status")
             .executes(context -> {
                 RemoteCallables.reportClientPlayerStatus();
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("client_remote_ticking_enable")
             .executes(context -> {
                 IPCGlobal.isClientRemoteTickingEnabled = true;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("client_remote_ticking_disable")
             .executes(context -> {
                 IPCGlobal.isClientRemoteTickingEnabled = false;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("advanced_frustum_culling_enable")
             .executes(context -> {
                 IPCGlobal.doUseAdvancedFrustumCulling = true;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("advanced_frustum_culling_disable")
             .executes(context -> {
                 IPCGlobal.doUseAdvancedFrustumCulling = false;
                 return 0;
             })
         );
-//        builder = builder.then(ClientCommandManager
+//        builder = builder.then(ClientCommands
 //            .literal("hacked_chunk_render_dispatcher_enable")
 //            .executes(context -> {
 //                IPCGlobal.useHackedChunkRenderDispatcher = true;
 //                return 0;
 //            })
 //        );
-//        builder = builder.then(ClientCommandManager
+//        builder = builder.then(ClientCommands
 //            .literal("hacked_chunk_render_dispatcher_disable")
 //            .executes(context -> {
 //                IPCGlobal.useHackedChunkRenderDispatcher = false;
 //                return 0;
 //            })
 //        );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("report_resource_consumption")
             .executes(context1 -> {
                 RemoteCallables.reportResourceConsumption();
@@ -176,7 +176,7 @@ public class ClientDebugCommand {
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("get_player_colliding_portal_client")
             .executes(context -> {
                 Portal collidingPortal =
@@ -187,7 +187,7 @@ public class ClientDebugCommand {
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("report_rendering")
             .executes(context -> {
                 StringBuilder sb = new StringBuilder();
@@ -203,7 +203,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager.literal("report_loaded_portals")
+        builder.then(ClientCommands.literal("report_loaded_portals")
             .executes(context -> {
                 for (ClientLevel world : ClientWorldLoader.getClientWorlds()) {
                     EntityTickList entityList = ((IEClientWorld) world).ip_getEntityList();
@@ -217,42 +217,42 @@ public class ClientDebugCommand {
             })
         );
         
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("vanilla_chunk_culling_enable")
             .executes(context -> {
                 Minecraft.getInstance().smartCull = true;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("vanilla_chunk_culling_disable")
             .executes(context -> {
                 Minecraft.getInstance().smartCull = false;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("render_mode_normal")
             .executes(context -> {
                 IPGlobal.renderMode = IPGlobal.RenderMode.normal;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("render_mode_compatibility")
             .executes(context -> {
                 IPGlobal.renderMode = IPGlobal.RenderMode.compatibility;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("render_mode_debug")
             .executes(context -> {
                 IPGlobal.renderMode = IPGlobal.RenderMode.debug;
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("render_mode_none")
             .executes(context -> {
                 IPGlobal.renderMode = IPGlobal.RenderMode.none;
@@ -260,7 +260,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("check_client_light")
             .executes(context -> {
                 Minecraft client = Minecraft.getInstance();
@@ -273,7 +273,7 @@ public class ClientDebugCommand {
                 return 0;
             })
         );
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("report_client_entities")
             .executes(context -> {
                 ClientLevel world = Minecraft.getInstance().level;
@@ -295,7 +295,7 @@ public class ClientDebugCommand {
                 return 0;
             })
         );
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("check_server_light")
             .executes(context -> {
                 MinecraftServer server = MiscHelper.getServer();
@@ -312,7 +312,7 @@ public class ClientDebugCommand {
                 return 0;
             })
         );
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
                 .literal("update_server_light")
                 .executes(context -> {
                     MinecraftServer server = MiscHelper.getServer();
@@ -333,7 +333,7 @@ public class ClientDebugCommand {
                 })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("report_rebuild_status")
             .executes(context -> {
                 Minecraft.getInstance().execute(() -> {
@@ -351,7 +351,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("report_client_light_status")
             .executes(context -> {
                 Minecraft.getInstance().execute(() -> {
@@ -389,7 +389,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("reload_world_renderer")
             .executes(context -> {
                 Minecraft.getInstance().execute(() -> {
@@ -400,7 +400,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("config")
             .executes(context -> {
                 // works without modmenu
@@ -413,7 +413,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("disable_warning")
             .executes(context -> {
                 disableWarning();
@@ -422,9 +422,9 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("disable_warning_for")
-            .then(ClientCommandManager
+            .then(ClientCommands
                 .argument("warningKey", StringArgumentType.string())
                 .executes(context -> {
                     disableWarningFor(StringArgumentType.getString(context, "warningKey"));
@@ -434,7 +434,7 @@ public class ClientDebugCommand {
             )
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("disable_update_check")
             .executes(context -> {
                 disableUpdateCheck();
@@ -443,7 +443,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("view_portal_data")
             .executes(context -> {
                 Minecraft client = Minecraft.getInstance();
@@ -472,12 +472,12 @@ public class ClientDebugCommand {
         // this command is used for testing server-side position validation
         // only usable on dev env
         if (O_O.isDevEnv()) {
-            builder.then(ClientCommandManager
+            builder.then(ClientCommands
                 .literal("tp_on_client_side")
-                .then(ClientCommandManager.argument("dim_id", StringArgumentType.string())
-                    .then(ClientCommandManager.argument("x", DoubleArgumentType.doubleArg())
-                        .then(ClientCommandManager.argument("y", DoubleArgumentType.doubleArg())
-                            .then(ClientCommandManager.argument("z", DoubleArgumentType.doubleArg())
+                .then(ClientCommands.argument("dim_id", StringArgumentType.string())
+                    .then(ClientCommands.argument("x", DoubleArgumentType.doubleArg())
+                        .then(ClientCommands.argument("y", DoubleArgumentType.doubleArg())
+                            .then(ClientCommands.argument("z", DoubleArgumentType.doubleArg())
                                 .executes(context -> {
                                     String dimId = StringArgumentType.getString(context, "dim_id");
                                     double x = DoubleArgumentType.getDouble(context, "x");
@@ -503,7 +503,7 @@ public class ClientDebugCommand {
             );
         }
         
-        builder.then(ClientCommandManager.literal("show_mod_id_list")
+        builder.then(ClientCommands.literal("show_mod_id_list")
             .executes(context -> {
                 List<String> loadedModIds = O_O.getLoadedModIds();
                 String str = String.join("\n", loadedModIds);
@@ -512,9 +512,9 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("force_main_thread_chunk_rebuild")
-            .then(ClientCommandManager
+            .then(ClientCommands
                 .argument("frameCount", IntegerArgumentType.integer(0, 10000))
                 .executes(context -> {
                     int frameCount = IntegerArgumentType.getInteger(context, "frameCount");
@@ -524,7 +524,7 @@ public class ClientDebugCommand {
             )
         );
         
-        LiteralArgumentBuilder<FabricClientCommandSource> wandBuilder = ClientCommandManager.literal("wand");
+        LiteralArgumentBuilder<ClientCommandSource> wandBuilder = ClientCommands.literal("wand");
         registerPortalWandCommands(wandBuilder);
         builder.then(wandBuilder);
         
@@ -709,9 +709,9 @@ public class ClientDebugCommand {
             "force_blocking_sort_catch_up",
             cond -> IPGlobal.forceBlockingSortCatchUpEnabled = cond
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal("force_blocking_sort_catch_up_set_radius")
-            .then(ClientCommandManager
+            .then(ClientCommands
                 .argument("blocks", DoubleArgumentType.doubleArg(-1))
                 .executes(context -> {
                     double blocks = DoubleArgumentType.getDouble(context, "blocks");
@@ -725,7 +725,7 @@ public class ClientDebugCommand {
                 })
             )
         );
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("print_class_path")
             .executes(context -> {
                 printClassPath();
@@ -733,7 +733,7 @@ public class ClientDebugCommand {
             })
         );
         
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("test_invalid_rpc")
             .executes(context -> {
                 McRemoteProcedureCall.tellServerToInvoke(
@@ -747,11 +747,11 @@ public class ClientDebugCommand {
     }
     
     private static void registerPortalWandCommands(
-        LiteralArgumentBuilder<FabricClientCommandSource> builder
+        LiteralArgumentBuilder<ClientCommandSource> builder
     ) {
-        builder.then(ClientCommandManager
+        builder.then(ClientCommands
             .literal("set_cursor_alignment")
-            .then(ClientCommandManager.argument("alignment", IntegerArgumentType.integer(0))
+            .then(ClientCommands.argument("alignment", IntegerArgumentType.integer(0))
                 .executes(context -> {
                     int alignment = IntegerArgumentType.getInteger(context, "alignment");
                     
@@ -778,18 +778,18 @@ public class ClientDebugCommand {
     }
     
     private static void registerSwitchCommand(
-        LiteralArgumentBuilder<FabricClientCommandSource> builder,
+        LiteralArgumentBuilder<ClientCommandSource> builder,
         String name,
         Consumer<Boolean> setFunction
     ) {
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal(name + "_enable")
             .executes(context -> {
                 setFunction.accept(true);
                 return 0;
             })
         );
-        builder = builder.then(ClientCommandManager
+        builder = builder.then(ClientCommands
             .literal(name + "_disable")
             .executes(context -> {
                 setFunction.accept(false);
@@ -798,7 +798,7 @@ public class ClientDebugCommand {
         );
     }
     
-    private static int isClientChunkLoaded(CommandContext<FabricClientCommandSource> context) throws CommandSyntaxException {
+    private static int isClientChunkLoaded(CommandContext<ClientCommandSource> context) throws CommandSyntaxException {
         int chunkX = IntegerArgumentType.getInteger(context, "chunkX");
         int chunkZ = IntegerArgumentType.getInteger(context, "chunkZ");
         RemoteCallables.reportClientChunkLoadStatus(Minecraft.getInstance().level.dimension(), chunkX, chunkZ);

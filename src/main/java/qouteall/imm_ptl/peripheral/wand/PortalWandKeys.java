@@ -3,9 +3,9 @@ package qouteall.imm_ptl.peripheral.wand;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
+import qouteall.q_misc_util.platform.PlatformClient;
 
 /**
  * The configurable key bindings of the animation recording mode of the portal wand.
@@ -29,7 +29,7 @@ public class PortalWandKeys {
     public static final KeyMapping LINK_PORTAL = create("link_portal", GLFW.GLFW_KEY_J);
     
     private static KeyMapping create(String name, int defaultKey) {
-        return KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        return PlatformClient.get().registerKeyMapping(new KeyMapping(
             "key.imm_ptl.animate_wand." + name, InputConstants.Type.KEYSYM, defaultKey, CATEGORY
         ));
     }
