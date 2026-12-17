@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import qouteall.imm_ptl.peripheral.wand.ClientPortalWandItem;
 import qouteall.imm_ptl.peripheral.wand.PortalWandItem;
 import qouteall.imm_ptl.peripheral.wand.WandLineBuffer;
 
@@ -41,7 +42,7 @@ public class MixinLevelRenderer_PortalWand {
         if (itemStack.getItem() == PortalWandItem.instance) {
             Vec3 cameraPos = levelRenderState.cameraRenderState.pos;
             WandLineBuffer buffer = new WandLineBuffer();
-            PortalWandItem.clientRender(
+            ClientPortalWandItem.render(
                 player, itemStack, poseStack, buffer, cameraPos.x, cameraPos.y, cameraPos.z
             );
             if (!buffer.isEmpty()) {
