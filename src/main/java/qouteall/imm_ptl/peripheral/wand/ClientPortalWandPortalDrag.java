@@ -641,7 +641,7 @@ public class ClientPortalWandPortalDrag {
                     "%.3f".formatted(cursorPos.z)
                 ));
         
-        Portal portal = WandUtil.getClientPortalByUUID(draggingContext.portalId());
+        Portal portal = ClientWandUtil.getClientPortalByUUID(draggingContext.portalId());
         
         boolean shouldDisplaySize = lockedAnchor != null;
         
@@ -790,7 +790,7 @@ public class ClientPortalWandPortalDrag {
             return;
         }
         
-        Portal portal = WandUtil.getClientPortalByUUID(draggingContext.portalId());
+        Portal portal = ClientWandUtil.getClientPortalByUUID(draggingContext.portalId());
         
         if (portal == null) {
             LOGGER.error("cannot find portal to drag {}", selectedPortalId);
@@ -845,13 +845,13 @@ public class ClientPortalWandPortalDrag {
             }
         }
         
-        Portal portal = WandUtil.getClientPortalByUUIDInAnyWorld(portalId);
+        Portal portal = ClientWandUtil.getClientPortalByUUIDInAnyWorld(portalId);
         return portal == null ? null : portal.getPortalState();
     }
     
     @Nullable
     private static Portal getSelectedPortal() {
-        return WandUtil.getClientPortalByUUID(selectedPortalId);
+        return ClientWandUtil.getClientPortalByUUID(selectedPortalId);
     }
     
     private static Pair<Plane, MutableComponent> getPlayerFacingPlaneAligned(
@@ -977,7 +977,7 @@ public class ClientPortalWandPortalDrag {
         Portal portal = null;
         
         if (draggingContext != null) {
-            portal = WandUtil.getClientPortalByUUID(draggingContext.portalId);
+            portal = ClientWandUtil.getClientPortalByUUID(draggingContext.portalId);
         }
         
         if (portal == null && selectedPortalId != null) {
@@ -1094,7 +1094,7 @@ public class ClientPortalWandPortalDrag {
     @Nullable
     private static Vec3 getCursorToRender() {
         if (draggingContext != null) {
-            Portal portal = WandUtil.getClientPortalByUUID(draggingContext.portalId);
+            Portal portal = ClientWandUtil.getClientPortalByUUID(draggingContext.portalId);
             if (portal != null) {
                 return draggingContext.draggingInfo().draggingAnchor.getPos(portal);
             }
@@ -1326,7 +1326,7 @@ public class ClientPortalWandPortalDrag {
             return null;
         }
         
-        Portal portal = WandUtil.getClientPortalByUUID(draggingContext.portalId());
+        Portal portal = ClientWandUtil.getClientPortalByUUID(draggingContext.portalId());
         
         if (portal == null) {
             return null;

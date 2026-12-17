@@ -437,7 +437,7 @@ public class ClientPortalWandPortalCreation {
                     colorOfFirstSideLeftUp, 1.0, matrixStack
                 );
                 
-                WandUtil.renderPortalAreaGrid(
+                ClientWandUtil.renderPortalAreaGrid(
                     vertexConsumer,
                     cameraPos,
                     renderedProtoPortal.firstSide,
@@ -465,7 +465,7 @@ public class ClientPortalWandPortalCreation {
                     colorOfSecondSideLeftUp, 1.0, matrixStack
                 );
                 
-                WandUtil.renderPortalAreaGrid(
+                ClientWandUtil.renderPortalAreaGrid(
                     vertexConsumer,
                     cameraPos,
                     renderedProtoPortal.secondSide,
