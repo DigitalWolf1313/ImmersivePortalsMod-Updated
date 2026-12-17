@@ -6,8 +6,6 @@ import java.util.regex.Matcher;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.multiplayer.ClientChunkCache;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -20,7 +18,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.McHelper;
-import qouteall.imm_ptl.core.chunk_loading.ImmPtlClientChunkMap;
 import qouteall.imm_ptl.core.network.ImmPtlNetworkConfig;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.custom_portal_gen.PortalGenInfo;
@@ -41,7 +38,7 @@ public class O_O {
     public static void onPlayerChangeDimensionClient(
         ResourceKey<Level> from, ResourceKey<Level> to
     ) {
-        RequiemCompat.onPlayerTeleportedClient();
+        ClientRequiemCompat.onPlayerTeleported();
     }
     
     public static void onPlayerTravelOnServer(
@@ -75,11 +72,6 @@ public class O_O {
     
     public static void postPortalSpawnEventForge(PortalGenInfo info) {
     
-    }
-    
-    @Environment(EnvType.CLIENT)
-    public static ClientChunkCache createMyClientChunkManager(ClientLevel world, int loadDistance) {
-        return new ImmPtlClientChunkMap(world, loadDistance);
     }
     
     private static final boolean IS_PEHKUI_PRESENT =

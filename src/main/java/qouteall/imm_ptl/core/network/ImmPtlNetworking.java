@@ -3,11 +3,10 @@ package qouteall.imm_ptl.core.network;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import qouteall.imm_ptl.core.portal.global_portals.ClientGlobalPortalStorage;
 import qouteall.q_misc_util.platform.net.ClientPlayNetworking;
 import qouteall.q_misc_util.platform.net.PayloadTypeRegistry;
 import qouteall.q_misc_util.platform.net.ServerPlayNetworking;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -19,22 +18,15 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
-import qouteall.imm_ptl.core.ClientWorldLoader;
-import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.api.PortalAPI;
-import qouteall.imm_ptl.core.portal.Portal;
-import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
-import java.util.Objects;
 import java.util.UUID;
 
 public class ImmPtlNetworking {
@@ -117,7 +109,7 @@ public class ImmPtlNetworking {
         public void handle() {
             ResourceKey<Level> dim = PortalAPI.clientIntToDimKey(dimensionId);
             
-            GlobalPortalStorage.receiveGlobalPortalSync(dim, data);
+            ClientGlobalPortalStorage.receiveGlobalPortalSync(dim, data);
         }
         
         @Override
@@ -173,62 +165,6 @@ public class ImmPtlNetworking {
             return new PortalSyncPacket(id, uuid, type, dimensionId, x, y, z, extraData);
         }
         
-        /**
-         * {@link ClientPacketListener#handleAddEntity(ClientboundAddEntityPacket)}
-         */
-        @Environment(EnvType.CLIENT)
-        public void handle() {
-//            Helper.LOGGER.info("PortalSyncPacket handle {}", RenderStates.frameIndex);
-            
-            ResourceKey<Level> dimension = PortalAPI.clientIntToDimKey(dimensionId);
-            ClientLevel world = ClientWorldLoader.getWorld(dimension);
-            
-            Entity existing = world.getEntity(id);
-            
-            if (existing instanceof Portal existingPortal) {
-                // update existing portal (handles default animation)
-                if (!Objects.equals(existingPortal.getUUID(), uuid)) {
-                    LOGGER.error("UUID mismatch when syncing portal {} {}", existingPortal, uuid);
-                    return;
-                }
-                
-                if (existingPortal.getType() != entityType) {
-                    LOGGER.error(
-                        "Entity type mismatch when syncing portal {} {}", existingPortal, entityType
-                    );
-                    return;
-                }
-                
-                existingPortal.acceptDataSync(new Vec3(x, y, z), extraData);
-            }
-            else {
-                // spawn new portal
-                Entity entity = entityType.create(world);
-                Validate.notNull(entity, "Entity type is null");
-                
-                if (!(entity instanceof Portal portal)) {
-                    LOGGER.error("Spawned entity is not a portal. {} {}", entity, entityType);
-                    return;
-                }
-                
-                entity.setId(id);
-                entity.setUUID(uuid);
-                entity.syncPacketPositionCodec(x, y, z);
-                entity.moveTo(x, y, z);
-                
-                portal.readPortalDataFromNbt(extraData);
-                
-                world.addEntity(entity);
-                
-                ClientWorldLoader.getWorld(portal.getDestDim());
-                Portal.CLIENT_PORTAL_SPAWN_EVENT.invoker().accept(portal);
-                
-                if (IPGlobal.clientPortalLoadDebug) {
-                    LOGGER.info("Portal loaded to client {}", portal);
-                }
-            }
-        }
-        
         @Override
         public @NotNull Type<? extends CustomPacketPayload> type() {
             return TYPE;
@@ -262,7 +198,7 @@ public class ImmPtlNetworking {
         
         ClientPlayNetworking.registerGlobalReceiver(
             PortalSyncPacket.TYPE,
-            (packet, c) -> packet.handle()
+            (packet, c) -> ClientImmPtlNetworking.handlePortalSync(packet)
         );
     }
     

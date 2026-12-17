@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import qouteall.imm_ptl.peripheral.wand.ClientPortalWandItem;
 import qouteall.imm_ptl.peripheral.wand.PortalWandItem;
 
 @Mixin(Minecraft.class)
@@ -29,7 +30,7 @@ public class MixinMinecraft_PortalWand {
         assert player != null;
         ItemStack itemStack = player.getMainHandItem();
         if (itemStack.getItem() instanceof PortalWandItem) {
-            PortalWandItem.onClientLeftClick(player, itemStack);
+            ClientPortalWandItem.onLeftClick(player, itemStack);
             cir.setReturnValue(false);
         }
     }

@@ -42,7 +42,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.slf4j.Logger;
-import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.api.example.ExampleGuiPortalRendering;
 import qouteall.imm_ptl.core.chunk_loading.ChunkVisibility;
@@ -379,7 +378,8 @@ public class PortalDebugCommands {
             .executes(context -> {
                 ServerPlayer player = context.getSource().getPlayerOrException();
                 
-                CHelper.printChat(
+                McHelper.serverLog(
+                    player,
                     String.format(
                         "On Server %s %s removal:%s added:%s age:%s",
                         player.level().dimension().location(),

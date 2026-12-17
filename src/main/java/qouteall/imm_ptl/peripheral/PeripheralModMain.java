@@ -23,6 +23,7 @@ import qouteall.imm_ptl.peripheral.alternate_dimension.FormulaGenerator;
 import qouteall.imm_ptl.peripheral.alternate_dimension.NormalSkylandGenerator;
 import qouteall.imm_ptl.peripheral.dim_stack.DimStackManagement;
 import qouteall.imm_ptl.peripheral.portal_generation.IntrinsicPortalGeneration;
+import qouteall.imm_ptl.peripheral.wand.ClientPortalWandItem;
 import qouteall.imm_ptl.peripheral.wand.ClientPortalWandPortalDrag;
 import qouteall.imm_ptl.peripheral.wand.PortalWandInteraction;
 import qouteall.imm_ptl.peripheral.wand.PortalWandItem;
@@ -55,7 +56,7 @@ public class PeripheralModMain {
     public static void initClient() {
         IPOuterClientMisc.initClient();
         
-        PortalWandItem.initClient();
+        ClientPortalWandItem.init();
         
         ClientPortalWandPortalDrag.init();
     }

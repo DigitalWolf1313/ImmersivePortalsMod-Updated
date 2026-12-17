@@ -447,7 +447,7 @@ public class ClientPortalWandPortalAnimate {
         VertexConsumer vertexConsumer = bufferSource.getBuffer(RenderType.lines());
         
         for (UUID linkedId : linkedIds) {
-            Portal linked = WandUtil.getClientPortalByUUIDInAnyWorld(linkedId);
+            Portal linked = ClientWandUtil.getClientPortalByUUIDInAnyWorld(linkedId);
             if (linked != null && linked.level().dimension() == currDim) {
                 WireRenderingHelper.renderRectFrameFlow(
                     poseStack, cameraPos, vertexConsumer, linked.getThisSideState(), colorOfLinked, colorOfLinked
@@ -817,7 +817,7 @@ public class ClientPortalWandPortalAnimate {
         }
         
         // The server sends the ids shortly after the session starts, so the geometry is used until then.
-        Portal sessionPortal = portalId == null ? null : WandUtil.getClientPortalByUUIDInAnyWorld(portalId);
+        Portal sessionPortal = portalId == null ? null : ClientWandUtil.getClientPortalByUUIDInAnyWorld(portalId);
         if (sessionPortal == null) {
             return false;
         }
@@ -862,7 +862,7 @@ public class ClientPortalWandPortalAnimate {
             return;
         }
         
-        Portal sessionPortal = portalId == null ? null : WandUtil.getClientPortalByUUIDInAnyWorld(portalId);
+        Portal sessionPortal = portalId == null ? null : ClientWandUtil.getClientPortalByUUIDInAnyWorld(portalId);
         if (sessionPortal == null) {
             return;
         }

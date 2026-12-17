@@ -5,7 +5,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import qouteall.q_misc_util.platform.event.ServerTickEvents;
 import qouteall.q_misc_util.platform.net.ServerPlayNetworking;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -30,12 +29,9 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.dimlib.api.DimensionAPI;
 import qouteall.imm_ptl.core.CHelper;
-import qouteall.imm_ptl.core.ClientWorldLoader;
-import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.api.PortalAPI;
-import qouteall.imm_ptl.core.ducks.IEClientWorld;
 import qouteall.imm_ptl.core.network.ImmPtlNetworking;
 import qouteall.imm_ptl.core.platform_specific.O_O;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -87,7 +83,7 @@ public class GlobalPortalStorage extends SavedData {
         });
         
         if (!O_O.isDedicatedServer()) {
-            initClient();
+            ClientGlobalPortalStorage.init();
         }
     }
     
@@ -110,23 +106,7 @@ public class GlobalPortalStorage extends SavedData {
             "global_portal"
         );
     }
-    
-    @Environment(EnvType.CLIENT)
-    private static void initClient() {
-        IPCGlobal.CLIENT_CLEANUP_EVENT.register(GlobalPortalStorage::onClientCleanup);
-    }
-    
-    @Environment(EnvType.CLIENT)
-    private static void onClientCleanup() {
-        if (ClientWorldLoader.getIsInitialized()) {
-            for (ClientLevel clientWorld : ClientWorldLoader.getClientWorlds()) {
-                for (Portal globalPortal : getGlobalPortals(clientWorld)) {
-                    globalPortal.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                }
-            }
-        }
-    }
-    
+
     public GlobalPortalStorage(ServerLevel world_) {
         world = new WeakReference<>(world_);
         data = new ArrayList<>();
@@ -224,7 +204,8 @@ public class GlobalPortalStorage extends SavedData {
         clearAbnormalPortals(currWorld.getServer());
     }
     
-    private static List<Portal> getPortalsFromTag(
+    // Kept package-private for ClientGlobalPortalStorage, which calls it.
+    static List<Portal> getPortalsFromTag(
         CompoundTag tag,
         Level currWorld
     ) {
@@ -322,30 +303,10 @@ public class GlobalPortalStorage extends SavedData {
         //removed
     }
     
+    // kept for incase any other addons call it
     @Environment(EnvType.CLIENT)
     public static void receiveGlobalPortalSync(ResourceKey<Level> dimension, CompoundTag compoundTag) {
-        ClientLevel world = ClientWorldLoader.getWorld(dimension);
-        
-        List<Portal> oldGlobalPortals = ((IEClientWorld) world).ip_getGlobalPortals();
-        if (oldGlobalPortals != null) {
-            for (Portal p : oldGlobalPortals) {
-                p.remove(Entity.RemovalReason.KILLED);
-            }
-        }
-        
-        List<Portal> newPortals = getPortalsFromTag(compoundTag, world);
-        for (Portal p : newPortals) {
-            p.myUnsetRemoved();
-            p.isGlobalPortal = true;
-            
-            Validate.isTrue(p.isPortalValid());
-            
-            ClientWorldLoader.getWorld(p.getDestDim());
-        }
-        
-        ((IEClientWorld) world).ip_setGlobalPortals(newPortals);
-        
-        LOGGER.info("Global Portals Updated {}", dimension.location());
+        ClientGlobalPortalStorage.receiveGlobalPortalSync(dimension, compoundTag);
     }
     
     public static void convertNormalPortalIntoGlobalPortal(Portal portal) {

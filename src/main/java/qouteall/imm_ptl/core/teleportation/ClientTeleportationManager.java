@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.teleportation;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import qouteall.imm_ptl.core.ClientScaleUtils;
 import qouteall.q_misc_util.platform.net.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -25,7 +26,6 @@ import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.McHelper;
-import qouteall.imm_ptl.core.ScaleUtils;
 import qouteall.imm_ptl.core.api.PortalAPI;
 import qouteall.imm_ptl.core.collision.CollisionHelper;
 import qouteall.imm_ptl.core.collision.PortalCollisionHandler;
@@ -379,7 +379,7 @@ public class ClientTeleportationManager {
             TeleportationUtil.transformEntityVelocity(portal, vehicle, portalPointVelocity, oldVehiclePos);
         }
         
-        ScaleUtils.onClientPlayerTeleported(portal);
+        ClientScaleUtils.onClientPlayerTeleported(portal);
         
         if (IPSableCompat.isIPSablePresent) {
             IPSableIntegration.onLocalPlayerTeleported(portal);
