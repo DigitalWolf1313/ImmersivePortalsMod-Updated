@@ -56,6 +56,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -78,6 +79,7 @@ import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.IPFeatureDispatcherPool;
+import qouteall.imm_ptl.core.render.EntityRenderBoundsRecorder;
 import qouteall.imm_ptl.core.render.IPSubmitNodePool;
 import qouteall.imm_ptl.core.render.ImmPtlViewArea;
 import qouteall.imm_ptl.core.render.MyGameRenderer;
@@ -805,6 +807,30 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     @Override
     public void ip_setFeatureRenderDispatcher(FeatureRenderDispatcher dispatcher) {
         featureRenderDispatcher = dispatcher;
+    }
+    
+    @Override
+    @Nullable
+    public AABB ip_measureEntityBounds(Entity entity, float partialTick) {
+        // The entity is submitted at the origin, so the measured points stay precise far from the world origin.
+        // The nodes that the enclosing view has submitted must stay untouched, and the scratch nodes are never drawn.
+        IPSubmitNodePool.push(submitNodeStorage);
+        EntityRenderBoundsRecorder.begin();
+        try {
+            EntityRenderState state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            entityRenderDispatcher.submit(
+                state, levelRenderState.cameraRenderState,
+                0, 0, 0,
+                new PoseStack(), submitNodeStorage
+            );
+            
+            AABB relativeBounds = EntityRenderBoundsRecorder.end();
+            return relativeBounds == null ? null : relativeBounds.move(state.x, state.y, state.z);
+        }
+        finally {
+            EntityRenderBoundsRecorder.end();
+            IPSubmitNodePool.pop(submitNodeStorage);
+        }
     }
     
     @Override
