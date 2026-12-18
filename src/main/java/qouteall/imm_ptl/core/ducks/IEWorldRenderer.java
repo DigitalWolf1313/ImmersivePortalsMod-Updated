@@ -12,6 +12,8 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 
 public interface IEWorldRenderer {
     EntityRenderDispatcher ip_getEntityRenderDispatcher();
@@ -27,6 +29,13 @@ public interface IEWorldRenderer {
         PoseStack matrixStack,
         MultiBufferSource vertexConsumerProvider
     );
+    
+    /**
+     * Submits the entity into a scratch set of nodes and measures the geometry that it submits.
+     * Returns the bounds in world space, or null when the entity submits nothing measurable.
+     */
+    @Nullable
+    AABB ip_measureEntityBounds(Entity entity, float partialTick);
     
     LevelRenderState ip_getLevelRenderState();
     

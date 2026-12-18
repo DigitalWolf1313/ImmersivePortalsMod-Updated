@@ -133,6 +133,7 @@
     "client.render.MixinLevelRenderer_Fog",
     "client.render.MixinSkyRenderer",
     "client.render.MixinSubmitNodeStorage",
+    "client.render.MixinSubmitNodeCollection",
     "client.render.MixinFeatureRenderDispatcher",
     "client.render.MixinScreenEffectRenderer",
     "client.render.MixinSectionRenderDispatcher",

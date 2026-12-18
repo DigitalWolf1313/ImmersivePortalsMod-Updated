@@ -45,6 +45,7 @@ import net.minecraft.util.profiling.Profiler;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
@@ -71,6 +72,7 @@ import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 import qouteall.imm_ptl.core.render.FrontClipping;
+import qouteall.imm_ptl.core.render.EntityRenderBoundsRecorder;
 import qouteall.imm_ptl.core.render.IPSubmitNodePool;
 import qouteall.imm_ptl.core.render.ImmPtlViewArea;
 import qouteall.imm_ptl.core.render.MyGameRenderer;
@@ -744,6 +746,30 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
             featureRenderDispatcher.renderTranslucentFeatures();
         }
         finally {
+            IPSubmitNodePool.pop(submitNodeStorage);
+        }
+    }
+    
+    @Override
+    @Nullable
+    public AABB ip_measureEntityBounds(Entity entity, float partialTick) {
+        // The entity is submitted at the origin, so the measured points stay precise far from the world origin.
+        // The nodes that the enclosing view has submitted must stay untouched, and the scratch nodes are never drawn.
+        IPSubmitNodePool.push(submitNodeStorage);
+        EntityRenderBoundsRecorder.begin();
+        try {
+            EntityRenderState state = extractEntity(entity, partialTick);
+            entityRenderDispatcher.submit(
+                state, levelRenderState.cameraRenderState,
+                0, 0, 0,
+                new PoseStack(), submitNodeStorage
+            );
+            
+            AABB relativeBounds = EntityRenderBoundsRecorder.end();
+            return relativeBounds == null ? null : relativeBounds.move(state.x, state.y, state.z);
+        }
+        finally {
+            EntityRenderBoundsRecorder.end();
             IPSubmitNodePool.pop(submitNodeStorage);
         }
     }

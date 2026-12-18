@@ -25,6 +25,8 @@ import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.McHelper;
+import qouteall.imm_ptl.core.ScaleUtils;
+import qouteall.imm_ptl.core.collision.CollisionHelper;
 import qouteall.imm_ptl.core.collision.PortalCollisionEntry;
 import qouteall.imm_ptl.core.collision.PortalCollisionHandler;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
@@ -33,6 +35,7 @@ import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.portal.Mirror;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalManipulation;
+import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
@@ -41,6 +44,13 @@ import qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff;
 import qouteall.q_misc_util.Helper;
 import qouteall.q_misc_util.my_util.Plane;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 @Environment(EnvType.CLIENT)
@@ -50,8 +60,29 @@ public class CrossPortalEntityRenderer {
     //there is no weak hash set
     private static final WeakHashMap<Entity, Object> collidedEntities = new WeakHashMap<>();
     
-    // The render state does not reference its entity, so the portal-intersecting ones are recorded at extraction.
-    private static final WeakHashMap<EntityRenderState, Entity> collidedEntityStates = new WeakHashMap<>();
+    // How far the rendered geometry of an entity may reach beyond its hitbox, in blocks.
+    private static final double RENDER_REACH = 4.0;
+    
+    // The entities whose rendered geometry may reach a portal, with the portals that are near them.
+    // It is rebuilt every tick.
+    private static Map<Entity, List<Portal>> renderCandidates = new HashMap<>();
+    
+    // The geometry of a render candidate is measured at most once per frame.
+    private static final WeakHashMap<Entity, RenderMeasurement> renderMeasurements = new WeakHashMap<>();
+    
+    private static class RenderMeasurement {
+        int frameIndex = -1;
+        
+        // The bounds of the submitted geometry in world space. Null when nothing measurable was submitted.
+        @Nullable
+        AABB bounds;
+        
+        // The portals that the bounds reach.
+        List<Portal> portals = List.of();
+    }
+    
+    // The render state does not reference its entity, so the entities that may reach a portal are recorded at extraction.
+    private static final WeakHashMap<EntityRenderState, Entity> candidateEntityStates = new WeakHashMap<>();
     
     // The model view matrix that the normally rendered entities are submitted with.
     private static final Matrix4f entityModelView = new Matrix4f();
@@ -182,7 +213,9 @@ public class CrossPortalEntityRenderer {
     
     private static void cleanUp() {
         collidedEntities.clear();
-        collidedEntityStates.clear();
+        candidateEntityStates.clear();
+        renderCandidates = new HashMap<>();
+        renderMeasurements.clear();
     }
     
     private static void onClientTick() {
@@ -190,6 +223,54 @@ public class CrossPortalEntityRenderer {
             Entity entity = entry.getKey();
             return entity.isRemoved() || !((IEEntity) entity).ip_isCollidingWithPortal();
         });
+        
+        updateRenderCandidates();
+    }
+    
+    /**
+     * Finds the entities that are close enough to a portal for their rendered geometry to reach it.
+     * Their geometry is measured at render time, because the hitbox does not include things like held items.
+     */
+    private static void updateRenderCandidates() {
+        Map<Entity, List<Portal>> newCandidates = new HashMap<>();
+        
+        if (isCrossPortalRenderingEnabled() && ClientWorldLoader.getIsInitialized()) {
+            for (ClientLevel world : ClientWorldLoader.getClientWorlds()) {
+                List<Portal> portals = new ArrayList<>(GlobalPortalStorage.getGlobalPortals(world));
+                for (Entity entity : McHelper.getWorldEntityList(world)) {
+                    if (entity instanceof Portal portal) {
+                        portals.add(portal);
+                    }
+                }
+                
+                for (Portal portal : portals) {
+                    collectRenderCandidates(world, portal, newCandidates);
+                }
+            }
+        }
+        
+        renderCandidates = newCandidates;
+        renderMeasurements.keySet().retainAll(newCandidates.keySet());
+    }
+    
+    private static void collectRenderCandidates(ClientLevel world, Portal portal, Map<Entity, List<Portal>> output) {
+        AABB portalBox = portal.getBoundingBox();
+        
+        McHelper.foreachEntitiesByBoxApproximateRegions(
+            Entity.class, world, portalBox.inflate(RENDER_REACH), 8,
+            entity -> {
+                if (entity instanceof Portal || entity.isRemoved() || !portal.canCollideWithEntity(entity)) {
+                    return;
+                }
+                
+                double reach = RENDER_REACH * Math.max(1.0, ScaleUtils.getScale(entity));
+                if (!entity.getBoundingBox().inflate(reach).intersects(portalBox)) {
+                    return;
+                }
+                
+                output.computeIfAbsent(entity, e -> new ArrayList<>(2)).add(portal);
+            }
+        );
     }
     
     public static void onEntityTickClient(Entity entity) {
@@ -232,16 +313,19 @@ public class CrossPortalEntityRenderer {
     
     /**
      * Records the entity that an extracted render state belongs to.
-     * Only the entities that intersect a portal are recorded.
+     * Only the entities that may intersect a portal are recorded.
      */
     public static void onEntityExtracted(Entity entity, EntityRenderState state) {
-        if (collidedEntities.containsKey(entity)) {
-            collidedEntityStates.put(state, entity);
+        if (collidedEntities.containsKey(entity) || renderCandidates.containsKey(entity)) {
+            candidateEntityStates.put(state, entity);
         }
     }
     
     public static void beforeSubmittingEntity(EntityRenderState state) {
-        isRenderingPortalIntersectingEntity = isCrossPortalRenderingEnabled() && collidedEntityStates.containsKey(state);
+        Entity entity = candidateEntityStates.get(state);
+        isRenderingPortalIntersectingEntity = isCrossPortalRenderingEnabled()
+            && entity != null
+            && !getProjectionPortals(entity).isEmpty();
     }
     
     public static void afterSubmittingEntity() {
@@ -260,23 +344,101 @@ public class CrossPortalEntityRenderer {
             return null;
         }
         
-        Entity entity = collidedEntityStates.get(state);
+        Entity entity = candidateEntityStates.get(state);
         if (entity == null) {
             return null;
         }
         
-        PortalCollisionHandler collisionHandler = ((IEEntity) entity).ip_getPortalCollisionHandler();
-        if (collisionHandler == null) {
-            return null;
-        }
-        
         Portal result = null;
-        for (PortalCollisionEntry e : collisionHandler.portalCollisions) {
-            Portal portal = e.portal;
+        for (Portal portal : getProjectionPortals(entity)) {
             if (portal.getPortalShape().getOuterClipping(portal.getThisSideState()) != null) {
                 result = portal;
             }
         }
+        return result;
+    }
+    
+    /**
+     * Returns the portals that the entity is projected through.
+     * These are the portals that its hitbox collides with and the portals that its rendered geometry reaches.
+     */
+    private static List<Portal> getProjectionPortals(Entity entity) {
+        List<Portal> geometryPortals = measureRenderBounds(entity).portals;
+        
+        PortalCollisionHandler collisionHandler = ((IEEntity) entity).ip_getPortalCollisionHandler();
+        if (collisionHandler == null || collisionHandler.portalCollisions.isEmpty()) {
+            return geometryPortals;
+        }
+        
+        List<Portal> result = new ArrayList<>(geometryPortals);
+        for (PortalCollisionEntry e : collisionHandler.portalCollisions) {
+            if (!result.contains(e.portal)) {
+                result.add(e.portal);
+            }
+        }
+        return result;
+    }
+    
+    /**
+     * Measures the geometry that the entity submits, at most once per frame.
+     * The result has no portals when the entity is not a render candidate.
+     */
+    private static RenderMeasurement measureRenderBounds(Entity entity) {
+        List<Portal> nearbyPortals = renderCandidates.get(entity);
+        if (nearbyPortals == null) {
+            return NO_MEASUREMENT;
+        }
+        
+        RenderMeasurement measurement = renderMeasurements.computeIfAbsent(entity, e -> new RenderMeasurement());
+        if (measurement.frameIndex == RenderStates.frameIndex) {
+            return measurement;
+        }
+        measurement.frameIndex = RenderStates.frameIndex;
+        
+        float partialTick = RenderStates.getPartialTick();
+        
+        // The animation LOD of EMF must not skip the posing that the measurement needs.
+        boolean oldIsRendering = isRenderingPortalIntersectingEntity;
+        isRenderingPortalIntersectingEntity = true;
+        try {
+            measurement.bounds = ((IEWorldRenderer) client.levelRenderer).ip_measureEntityBounds(entity, partialTick);
+        }
+        finally {
+            isRenderingPortalIntersectingEntity = oldIsRendering;
+        }
+        
+        AABB bounds = measurement.bounds;
+        if (bounds == null) {
+            measurement.portals = List.of();
+        }
+        else {
+            Vec3 eyePos = entity.getEyePosition(partialTick);
+            List<Portal> portals = new ArrayList<>(2);
+            for (Portal portal : nearbyPortals) {
+                if (bounds.intersects(portal.getBoundingBox()) &&
+                    CollisionHelper.mayEntityCollideWithPortal(entity, portal, eyePos, bounds)
+                ) {
+                    portals.add(portal);
+                }
+            }
+            measurement.portals = portals.isEmpty() ? List.of() : portals;
+        }
+        
+        return measurement;
+    }
+    
+    private static final RenderMeasurement NO_MEASUREMENT = new RenderMeasurement();
+    
+    /**
+     * Returns the entities that may need a projection.
+     */
+    private static Collection<Entity> getProjectableEntities() {
+        if (renderCandidates.isEmpty()) {
+            return collidedEntities.keySet();
+        }
+        
+        Set<Entity> result = new LinkedHashSet<>(collidedEntities.keySet());
+        result.addAll(renderCandidates.keySet());
         return result;
     }
     
@@ -315,18 +477,14 @@ public class CrossPortalEntityRenderer {
         
         ResourceKey<Level> clientDim = client.level.dimension();
         
-        for (Entity entity : collidedEntities.keySet()) {
+        for (Entity entity : getProjectableEntities()) {
             if (ClientEntityPortalHandoff.hideDestinationEntity(entity)) continue;
-            PortalCollisionHandler collisionHandler = ((IEEntity) entity).ip_getPortalCollisionHandler();
             
-            if (collisionHandler != null) {
-                for (PortalCollisionEntry e : collisionHandler.portalCollisions) {
-                    Portal collidingPortal = e.portal;
-                    if (!(collidingPortal instanceof Mirror)) {
-                        ResourceKey<Level> projectionDimension = collidingPortal.getDestDim();
-                        if (clientDim == projectionDimension) {
-                            renderProjectedEntity(entity, collidingPortal, matrixStack);
-                        }
+            for (Portal collidingPortal : getProjectionPortals(entity)) {
+                if (!(collidingPortal instanceof Mirror)) {
+                    ResourceKey<Level> projectionDimension = collidingPortal.getDestDim();
+                    if (clientDim == projectionDimension) {
+                        renderProjectedEntity(entity, collidingPortal, matrixStack);
                     }
                 }
             }
@@ -340,7 +498,9 @@ public class CrossPortalEntityRenderer {
     public static void renderProjectionsInIrisShadowPass(
         Matrix4f shadowModelView, @Nullable Frustum frustum, MultiBufferSource.BufferSource consumers
     ) {
-        if (!isCrossPortalRenderingEnabled() || client.level == null || collidedEntities.isEmpty()) {
+        if (!isCrossPortalRenderingEnabled() || client.level == null
+            || (collidedEntities.isEmpty() && renderCandidates.isEmpty())
+        ) {
             return;
         }
         
@@ -348,13 +508,10 @@ public class CrossPortalEntityRenderer {
         poseStack.last().pose().set(shadowModelView);
         ResourceKey<Level> clientDim = client.level.dimension();
         
-        for (Entity entity : collidedEntities.keySet()) {
+        for (Entity entity : getProjectableEntities()) {
             if (ClientEntityPortalHandoff.hideDestinationEntity(entity)) continue;
-            PortalCollisionHandler collisionHandler = ((IEEntity) entity).ip_getPortalCollisionHandler();
-            if (collisionHandler == null) continue;
             
-            for (PortalCollisionEntry e : collisionHandler.portalCollisions) {
-                Portal portal = e.portal;
+            for (Portal portal : getProjectionPortals(entity)) {
                 if (portal instanceof Mirror || portal.getDestDim() != clientDim) continue;
                 
                 if (frustum != null) {
@@ -624,16 +781,28 @@ public class CrossPortalEntityRenderer {
         return true;
     }
     
+    /**
+     * Returns the hitbox at the rendered position, extended by the measured geometry when there is a recent one.
+     * Measuring here would submit an entity in the middle of the extraction, so only an existing measurement is used.
+     */
     private static AABB getInterpolatedRenderBounds(Entity entity) {
         // Entity rendering uses xOld/yOld/zOld, which can differ from xo/yo/zo outside normal ticks.
         double partialTick = RenderStates.getPartialTick();
         Vec3 pos = entity.position();
         
-        return entity.getBoundingBox().move(
+        AABB hitbox = entity.getBoundingBox().move(
             Mth.lerp(partialTick, entity.xOld, pos.x) - pos.x,
             Mth.lerp(partialTick, entity.yOld, pos.y) - pos.y,
             Mth.lerp(partialTick, entity.zOld, pos.z) - pos.z
         );
+        
+        RenderMeasurement measurement = renderMeasurements.get(entity);
+        if (measurement != null && measurement.bounds != null
+            && RenderStates.frameIndex - measurement.frameIndex <= 1
+        ) {
+            return hitbox.minmax(measurement.bounds);
+        }
+        return hitbox;
     }
     
     public static boolean shouldRenderPlayerNormally(Entity entity) {
