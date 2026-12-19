@@ -259,18 +259,56 @@ public class CrossPortalEntityRenderer {
         McHelper.foreachEntitiesByBoxApproximateRegions(
             Entity.class, world, portalBox.inflate(RENDER_REACH), 8,
             entity -> {
-                if (entity instanceof Portal || entity.isRemoved() || !portal.canCollideWithEntity(entity)) {
-                    return;
+                if (isRenderCandidate(entity, portal)) {
+                    output.computeIfAbsent(entity, e -> new ArrayList<>(2)).add(portal);
                 }
-                
-                double reach = RENDER_REACH * Math.max(1.0, ScaleUtils.getScale(entity));
-                if (!entity.getBoundingBox().inflate(reach).intersects(portalBox)) {
-                    return;
-                }
-                
-                output.computeIfAbsent(entity, e -> new ArrayList<>(2)).add(portal);
             }
         );
+    }
+    
+    private static boolean isRenderCandidate(Entity entity, Portal portal) {
+        if (entity instanceof Portal || entity.isRemoved() || !portal.canCollideWithEntity(entity)) {
+            return false;
+        }
+        
+        return entity.getBoundingBox().inflate(getRenderReach(entity)).intersects(portal.getBoundingBox());
+    }
+    
+    private static double getRenderReach(Entity entity) {
+        return RENDER_REACH * Math.max(1.0, ScaleUtils.getScale(entity));
+    }
+    
+    /**
+     * Drops the render data that describes the place an entity was moved away from.
+     * The portals near the new place become render candidates immediately instead of at the next tick.
+     */
+    public static void onEntityMoved(Entity entity) {
+        renderMeasurements.remove(entity);
+        
+        if (!isCrossPortalRenderingEnabled() || !(entity.level() instanceof ClientLevel world)) {
+            renderCandidates.remove(entity);
+            return;
+        }
+        
+        List<Portal> portals = new ArrayList<>(2);
+        for (Portal portal : GlobalPortalStorage.getGlobalPortals(world)) {
+            if (isRenderCandidate(entity, portal)) {
+                portals.add(portal);
+            }
+        }
+        
+        AABB searchBox = entity.getBoundingBox().inflate(getRenderReach(entity));
+        portals.addAll(McHelper.findEntitiesByBox(
+            Portal.class, world, searchBox, IPGlobal.maxNormalPortalRadius,
+            portal -> !portals.contains(portal) && isRenderCandidate(entity, portal)
+        ));
+        
+        if (portals.isEmpty()) {
+            renderCandidates.remove(entity);
+        }
+        else {
+            renderCandidates.put(entity, portals);
+        }
     }
     
     public static void onEntityTickClient(Entity entity) {
@@ -349,13 +387,49 @@ public class CrossPortalEntityRenderer {
             return null;
         }
         
+        AABB bounds = getInterpolatedRenderBounds(entity);
+        Plane viewPlane = PortalRendering.isRendering() ? PortalRendering.getActiveClippingPlane() : null;
+        Vec3 cameraPos = client.gameRenderer.getMainCamera().position();
+        
         Portal result = null;
+        boolean resultFacesCamera = false;
         for (Portal portal : getProjectionPortals(entity)) {
-            if (portal.getPortalShape().getOuterClipping(portal.getThisSideState()) != null) {
+            Plane plane = portal.getPortalShape().getOuterClipping(portal.getThisSideState());
+            if (plane == null) {
+                continue;
+            }
+            
+            // A plane that has the whole entity behind it would hide the entity.
+            // A plane that has the whole entity in front of it clips nothing and would take the batch's only plane.
+            // The reverse portal of the portal that the entity is leaving is such a plane.
+            if (CollisionHelper.isBoxFullyBehindPlane(plane.pos(), plane.normal(), bounds)
+                || CollisionHelper.isBoxFullyBehindPlane(plane.pos(), plane.normal().scale(-1), bounds)
+            ) {
+                continue;
+            }
+            
+            // The portal view's own plane already clips the entity.
+            // A coplanar plane that faces the other way would leave only a sliver of the entity.
+            if (viewPlane != null && isCoplanar(plane, viewPlane)) {
+                continue;
+            }
+            
+            // Portals of the same plane but opposite facing can both be listed.
+            // The one that faces the camera is chosen, so the choice does not depend on the list order.
+            boolean facesCamera = plane.isPointOnPositiveSide(cameraPos);
+            if (result == null || (facesCamera && !resultFacesCamera)) {
                 result = portal;
+                resultFacesCamera = facesCamera;
             }
         }
         return result;
+    }
+    
+    private static boolean isCoplanar(Plane a, Plane b) {
+        Vec3 normalA = a.normal().normalize();
+        Vec3 normalB = b.normal().normalize();
+        return Math.abs(Math.abs(normalA.dot(normalB)) - 1.0) < 1.0E-4
+            && Math.abs(a.pos().subtract(b.pos()).dot(normalA)) < 0.05;
     }
     
     /**
@@ -370,13 +444,25 @@ public class CrossPortalEntityRenderer {
             return geometryPortals;
         }
         
+        AABB bounds = getInterpolatedRenderBounds(entity);
+        
         List<Portal> result = new ArrayList<>(geometryPortals);
         for (PortalCollisionEntry e : collisionHandler.portalCollisions) {
-            if (!result.contains(e.portal)) {
+            if (!result.contains(e.portal) && !isProjectionFullyClipped(e.portal, bounds)) {
                 result.add(e.portal);
             }
         }
         return result;
+    }
+    
+    /**
+     * Returns whether the inner clipping of the portal removes the whole box.
+     * A collision entry can outlive the entity's move away from the portal, and its projection would be a ghost.
+     */
+    private static boolean isProjectionFullyClipped(Portal portal, AABB bounds) {
+        Plane innerClipping = portal.getInnerClipping();
+        return innerClipping != null
+            && CollisionHelper.isBoxFullyBehindPlane(innerClipping.pos(), innerClipping.normal(), bounds);
     }
     
     /**
@@ -799,6 +885,7 @@ public class CrossPortalEntityRenderer {
         RenderMeasurement measurement = renderMeasurements.get(entity);
         if (measurement != null && measurement.bounds != null
             && RenderStates.frameIndex - measurement.frameIndex <= 1
+            && measurement.bounds.intersects(hitbox.inflate(getRenderReach(entity)))
         ) {
             return hitbox.minmax(measurement.bounds);
         }

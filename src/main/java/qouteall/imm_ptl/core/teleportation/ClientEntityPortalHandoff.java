@@ -26,9 +26,11 @@ import qouteall.imm_ptl.core.ducks.IEEntity;
 import qouteall.imm_ptl.core.ducks.IEInterpolationHandler;
 import qouteall.imm_ptl.core.mixin.client.accessor.IELivingEntityInterpolation;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 import qouteall.q_misc_util.Helper;
 import qouteall.q_misc_util.my_util.DQuaternion;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -60,7 +62,14 @@ public class ClientEntityPortalHandoff {
     // An interpolation target closer than this to the entity counts as already reached.
     static final double LERP_TARGET_EPSILON_SQR = 1.0E-12;
     
-    private static final Map<Integer, PendingEntityTeleport> pendingEntityTeleports = new HashMap<>();
+    private static final Map<Integer, ArrayDeque<PendingEntityTeleport>> pendingEntityTeleports = new HashMap<>();
+    
+    // An entity that waits for more handoffs than this is too far behind the server to catch up smoothly.
+    private static final int MAX_QUEUED_HANDOFFS = 6;
+    
+    // Replayed packets must not be deferred again by the handoffs that are still queued.
+    private static boolean replayingPackets;
+    
     private static final Map<Integer, PendingCrossDimensionEntityTeleport> pendingCrossDimensionEntityTeleports = new HashMap<>();
     
     // The cross-dimension preparation can be processed after the destination entity is added.
@@ -146,34 +155,66 @@ public class ClientEntityPortalHandoff {
         final Entity entity;
         final Portal portal;
         final Runnable teleport;
+        final Vec3 sourceTarget;
         final List<Packet<ClientGamePacketListener>> packets = new ArrayList<>();
         int ticks;
         
-        PendingEntityTeleport(Entity entity, Portal portal, Runnable teleport) {
+        PendingEntityTeleport(Entity entity, Portal portal, Runnable teleport, Vec3 sourceTarget) {
             this.entity = entity;
             this.portal = portal;
             this.teleport = teleport;
+            this.sourceTarget = sourceTarget;
+        }
+        
+        /**
+         * Makes the entity move on to the server's position through this portal.
+         * It is called when all earlier handoffs of the entity are done, because then the entity is in the source frame.
+         * Without it the entity would stop at its last interpolation target and wait for the timeout.
+         */
+        void activate() {
+            if (isDue() || !passesThroughPortal(entity, portal, sourceTarget)) return;
+            setInterpolationTarget(entity, sourceTarget, entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS);
         }
         
         @Override
         public boolean shouldFinish() {
-            return entity.isRemoved() || portal.isRemoved() ||
-                hasCrossedPlane(portal, entity) || ++ticks >= MAX_HANDOFF_TICKS;
+            return isDue() || ++ticks >= MAX_HANDOFF_TICKS;
+        }
+        
+        /**
+         * Returns whether the entity has reached the portal or can no longer be handed off.
+         */
+        boolean isDue() {
+            return entity.isRemoved() || portal.isRemoved() || hasCrossedPlane(portal, entity);
         }
         
         @Override
         public void finish() {
-            pendingEntityTeleports.remove(entity.getId(), this);
+            ArrayDeque<PendingEntityTeleport> queue = pendingEntityTeleports.get(entity.getId());
+            if (queue != null) {
+                queue.remove(this);
+                if (queue.isEmpty()) pendingEntityTeleports.remove(entity.getId());
+            }
             if (entity.isRemoved() || entity.level().getEntity(entity.getId()) != entity) return;
-            LOGGER.debug("Finishing entity portal handoff: id={} ticks={} distance={} queuedPackets={}",
-                entity.getId(), ticks, portal.getDistanceToPlane(entity.getEyePosition()), packets.size());
+            LOGGER.debug("Finishing entity portal handoff: id={} ticks={} distance={} queuedPackets={} stillQueued={}",
+                entity.getId(), ticks, portal.getDistanceToPlane(entity.getEyePosition()), packets.size(),
+                queue == null ? 0 : queue.size());
             teleport.run();
             ClientPacketListener listener = ClientTeleportationManager.client.getConnection();
             if (listener != null) {
-                ClientWorldLoader.withSwitchedWorldFailSoft(entity.level().dimension(), () -> {
-                    for (Packet<ClientGamePacketListener> packet : packets) packet.handle(listener);
-                });
+                replayingPackets = true;
+                try {
+                    ClientWorldLoader.withSwitchedWorldFailSoft(entity.level().dimension(), () -> {
+                        for (Packet<ClientGamePacketListener> packet : packets) packet.handle(listener);
+                    });
+                }
+                finally {
+                    replayingPackets = false;
+                }
             }
+            
+            PendingEntityTeleport next = queue == null ? null : queue.peekFirst();
+            if (next != null) next.activate();
         }
     }
     
@@ -189,8 +230,28 @@ public class ClientEntityPortalHandoff {
     
     public static void tick() {
         tickPending(pendingCrossDimensionEntityTeleports);
-        tickPending(pendingEntityTeleports);
+        tickPendingEntityTeleports();
         tickDuplicateRemovals();
+    }
+    
+    /**
+     * Only the oldest handoff of an entity waits on a timeout.
+     * The later ones belong to portals that the entity reaches after it has been mapped through the earlier ones.
+     */
+    private static void tickPendingEntityTeleports() {
+        if (pendingEntityTeleports.isEmpty()) return;
+        
+        for (ArrayDeque<PendingEntityTeleport> queue : new ArrayList<>(pendingEntityTeleports.values())) {
+            PendingEntityTeleport head = queue.peekFirst();
+            if (head == null || !head.shouldFinish()) continue;
+            
+            head.finish();
+            
+            // A loop shorter than the distance moved in one tick can make several handoffs due at once.
+            while ((head = queue.peekFirst()) != null && head.isDue()) {
+                head.finish();
+            }
+        }
     }
     
     private static void tickDuplicateRemovals() {
@@ -276,9 +337,13 @@ public class ClientEntityPortalHandoff {
     }
     
     public static boolean deferEntityMovementPacket(Entity entity, Packet<ClientGamePacketListener> packet) {
-        PendingEntityTeleport pending = pendingEntityTeleports.get(entity.getId());
-        if (pending == null) return false;
-        pending.packets.add(packet);
+        if (replayingPackets) return false;
+        
+        ArrayDeque<PendingEntityTeleport> queue = pendingEntityTeleports.get(entity.getId());
+        PendingEntityTeleport newest = queue == null ? null : queue.peekLast();
+        if (newest == null) return false;
+        // A packet is relative to the newest teleport the server has sent.
+        newest.packets.add(packet);
         return true;
     }
     
@@ -325,6 +390,7 @@ public class ClientEntityPortalHandoff {
             collisionHandler.update(entity);
         }
         CollisionHelper.notifyCollidingPortalsForEntity(entity);
+        CrossPortalEntityRenderer.onEntityMoved(entity);
     }
     
     private static boolean hasCrossedPlane(Portal portal, Entity entity) {
@@ -499,14 +565,30 @@ public class ClientEntityPortalHandoff {
             // The server also sends the call to the teleporting player, whose client has already teleported itself.
             if (entity instanceof LocalPlayer) return;
             
-            PendingEntityTeleport previous = pendingEntityTeleports.get(entityId);
-            if (previous != null) previous.finish();
+            ArrayDeque<PendingEntityTeleport> queue = pendingEntityTeleports.get(entityId);
             
             Portal portal = findPortal(world, portalId, portalUuid);
             if (portal == null) {
+                pendingEntityTeleports.remove(entityId);
                 ClientTeleportationManager.RemoteCallables.updateEntityPos(
                     dim, entityId, serverNewPos, newYaw, newPitch, newHeadYaw
                 );
+                return;
+            }
+            
+            if (queue != null && queue.size() >= MAX_QUEUED_HANDOFFS) {
+                // The queued packets are relative to teleports that the snap replaces, so they are dropped.
+                LOGGER.debug("Snapping entity that is too far behind: id={} clientPos={} serverPos={} queued={}",
+                    entityId, entity.position(), serverNewPos, queue.size());
+                pendingEntityTeleports.remove(entityId);
+                Vec3 newVelocity = portal.getRotationD().rotate(entity.getDeltaMovement()).scale(portal.getScale());
+                if (newVelocity.length() > MAX_HANDOFF_SPEED) {
+                    newVelocity = newVelocity.normalize().scale(MAX_HANDOFF_SPEED);
+                }
+                ClientTeleportationManager.RemoteCallables.updateEntityPos(
+                    dim, entityId, serverNewPos, newYaw, newPitch, newHeadYaw
+                );
+                entity.lerpMotion(newVelocity);
                 return;
             }
             
@@ -520,18 +602,29 @@ public class ClientEntityPortalHandoff {
                 v -> rotation.rotate(v).scale(scale)
             );
             
+            Runnable apply = () -> applyEntityPosThroughPortal(dim, entityId, handoff);
+            
             Vec3 sourceTarget = rotation.getConjugated()
                 .rotate(serverNewPos.subtract(destPos).scale(1.0 / scale)).add(originPos);
+            
+            if (queue != null && !queue.isEmpty()) {
+                // The entity is still short of an earlier portal, so this portal is reached after the earlier handoffs.
+                // The source-side target is in the frame the entity is in after those handoffs, so it is used then.
+                LOGGER.debug("Queueing entity portal handoff: id={} queued={}", entityId, queue.size());
+                queue.addLast(new PendingEntityTeleport(entity, portal, apply, sourceTarget));
+                return;
+            }
+            
             if (!hasCrossedPlane(portal, entity) && passesThroughPortal(entity, portal, sourceTarget)) {
                 setInterpolationTarget(entity, sourceTarget, entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS);
                 LOGGER.debug("Delaying entity portal handoff: id={} sourcePos={} sourceTarget={} distance={}",
                     entityId, entity.position(), sourceTarget, portal.getDistanceToPlane(entity.getEyePosition()));
-                pendingEntityTeleports.put(entityId, new PendingEntityTeleport(
-                    entity, portal, () -> applyEntityPosThroughPortal(dim, entityId, handoff)
-                ));
+                ArrayDeque<PendingEntityTeleport> newQueue = new ArrayDeque<>();
+                newQueue.addLast(new PendingEntityTeleport(entity, portal, apply, sourceTarget));
+                pendingEntityTeleports.put(entityId, newQueue);
                 return;
             }
-            applyEntityPosThroughPortal(dim, entityId, handoff);
+            apply.run();
         }
     }
 }
