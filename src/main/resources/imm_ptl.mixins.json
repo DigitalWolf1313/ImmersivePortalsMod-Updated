@@ -115,6 +115,7 @@
     "client.render.MixinCamera",
     "client.render.MixinEntityRenderDispatcher",
     "client.render.MixinEntityRenderer_Lighting",
+    "client.render.MixinEntityRenderer_Culling",
     "client.render.MixinEntityRenderer_Shadow",
     "client.render.MixinFrustum_FixDeadLoop",
     "client.render.MixinGameRenderer",

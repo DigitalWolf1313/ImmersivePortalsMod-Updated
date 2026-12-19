@@ -9,6 +9,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
@@ -156,14 +157,16 @@ public class ClientEntityPortalHandoff {
         final Portal portal;
         final Runnable teleport;
         final Vec3 sourceTarget;
+        final double speed;
         final List<Packet<ClientGamePacketListener>> packets = new ArrayList<>();
         int ticks;
         
-        PendingEntityTeleport(Entity entity, Portal portal, Runnable teleport, Vec3 sourceTarget) {
+        PendingEntityTeleport(Entity entity, Portal portal, Runnable teleport, Vec3 sourceTarget, double speed) {
             this.entity = entity;
             this.portal = portal;
             this.teleport = teleport;
             this.sourceTarget = sourceTarget;
+            this.speed = speed;
         }
         
         /**
@@ -173,7 +176,10 @@ public class ClientEntityPortalHandoff {
          */
         void activate() {
             if (isDue() || !passesThroughPortal(entity, portal, sourceTarget)) return;
-            setInterpolationTarget(entity, sourceTarget, entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS);
+            setInterpolationTarget(
+                entity, getApproachTarget(entity, sourceTarget, speed),
+                entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS
+            );
         }
         
         @Override
@@ -387,6 +393,20 @@ public class ClientEntityPortalHandoff {
         // A packet is relative to the newest teleport the server has sent.
         newest.packets.add(packet);
         return true;
+    }
+    
+    /**
+     * Returns the interpolation target that moves the entity toward the target at least at the given speed.
+     * An interpolation covers an equal share of the remaining distance every tick,
+     * so a target that is near would make the entity slower than the server's motion.
+     * The extended target lies beyond the portal, so the leftover motion continues through the crossing.
+     */
+    private static Vec3 getApproachTarget(Entity entity, Vec3 target, double speed) {
+        Vec3 offset = target.subtract(entity.position());
+        double distance = offset.length();
+        double minDistance = Math.min(speed, MAX_HANDOFF_SPEED) * INTERPOLATION_STEPS;
+        if (distance < 1.0E-6 || distance >= minDistance) return target;
+        return entity.position().add(offset.scale(minDistance / distance));
     }
     
     public static void setInterpolationTarget(Entity entity, Vec3 target, float yaw, float pitch, int steps) {
@@ -627,10 +647,18 @@ public class ClientEntityPortalHandoff {
                 if (newVelocity.length() > MAX_HANDOFF_SPEED) {
                     newVelocity = newVelocity.normalize().scale(MAX_HANDOFF_SPEED);
                 }
-                ClientTeleportationManager.RemoteCallables.updateEntityPos(
-                    dim, entityId, serverNewPos, newYaw, newPitch, newHeadYaw
+                // The server's body yaw is unknown, so the body keeps its offset from the head.
+                float bodyYaw = entity instanceof LivingEntity living ?
+                    newHeadYaw + Mth.wrapDegrees(living.yBodyRot - living.yHeadRot) : newYaw;
+                ClientTeleportationManager.RemoteCallables.updateEntityPosWithBodyRotation(
+                    dim, entityId, serverNewPos, newYaw, newPitch, newHeadYaw, bodyYaw
                 );
                 entity.lerpMotion(newVelocity);
+                // The entity keeps moving until the next position packet arrives.
+                setInterpolationTarget(
+                    entity, serverNewPos.add(newVelocity.scale(INTERPOLATION_STEPS)),
+                    newYaw, newPitch, INTERPOLATION_STEPS
+                );
                 return;
             }
             
@@ -653,16 +681,19 @@ public class ClientEntityPortalHandoff {
                 // The entity is still short of an earlier portal, so this portal is reached after the earlier handoffs.
                 // The source-side target is in the frame the entity is in after those handoffs, so it is used then.
                 LOGGER.debug("Queueing entity portal handoff: id={} queued={}", entityId, queue.size());
-                queue.addLast(new PendingEntityTeleport(entity, portal, apply, sourceTarget));
+                queue.addLast(new PendingEntityTeleport(entity, portal, apply, sourceTarget, serverSpeed));
                 return;
             }
             
             if (!hasCrossedPlane(portal, entity) && passesThroughPortal(entity, portal, sourceTarget)) {
-                setInterpolationTarget(entity, sourceTarget, entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS);
+                setInterpolationTarget(
+                    entity, getApproachTarget(entity, sourceTarget, serverSpeed),
+                    entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS
+                );
                 LOGGER.debug("Delaying entity portal handoff: id={} sourcePos={} sourceTarget={} distance={}",
                     entityId, entity.position(), sourceTarget, portal.getDistanceToPlane(entity.getEyePosition()));
                 ArrayDeque<PendingEntityTeleport> newQueue = new ArrayDeque<>();
-                newQueue.addLast(new PendingEntityTeleport(entity, portal, apply, sourceTarget));
+                newQueue.addLast(new PendingEntityTeleport(entity, portal, apply, sourceTarget, serverSpeed));
                 pendingEntityTeleports.put(entityId, newQueue);
                 return;
             }

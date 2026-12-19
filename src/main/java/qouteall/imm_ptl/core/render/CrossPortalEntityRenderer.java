@@ -808,6 +808,30 @@ public class CrossPortalEntityRenderer {
         matrixStack.translate(-anchor.x, -anchor.y, -anchor.z);
     }
     
+    /**
+     * Returns the culling box moved to the position that the entity is drawn at.
+     * Returns null when the entity is drawn at the position of the given box.
+     * The box is not moved for an entity that has just been added, because its previous position is not set yet.
+     */
+    @Nullable
+    public static AABB getCullingBoxAtRenderPos(Entity entity, AABB cullingBox) {
+        if (entity.tickCount == 0) {
+            return null;
+        }
+        
+        double partialTick = RenderStates.getPartialTick();
+        double dx = Mth.lerp(partialTick, entity.xOld, entity.getX()) - entity.getX();
+        double dy = Mth.lerp(partialTick, entity.yOld, entity.getY()) - entity.getY();
+        double dz = Mth.lerp(partialTick, entity.zOld, entity.getZ()) - entity.getZ();
+        
+        double distanceSqr = dx * dx + dy * dy + dz * dz;
+        if (distanceSqr < 1.0E-6 || distanceSqr > 64.0 * 64.0) {
+            return null;
+        }
+        
+        return cullingBox.move(dx, dy, dz);
+    }
+    
     public static boolean shouldRenderPlayerDefault() {
         if (!IPGlobal.renderYourselfInPortal) {
             return false;
