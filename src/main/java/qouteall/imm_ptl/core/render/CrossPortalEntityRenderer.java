@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -20,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.slf4j.Logger;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPCGlobal;
@@ -393,6 +395,7 @@ public class CrossPortalEntityRenderer {
         
         Portal result = null;
         boolean resultFacesCamera = false;
+        boolean waitingForHandoff = ClientEntityPortalHandoff.getPendingHandoffPortal(entity) != null;
         for (Portal portal : getProjectionPortals(entity)) {
             Plane plane = portal.getPortalShape().getOuterClipping(portal.getThisSideState());
             if (plane == null) {
@@ -408,10 +411,15 @@ public class CrossPortalEntityRenderer {
                 continue;
             }
             
-            // The portal view's own plane already clips the entity.
-            // A coplanar plane that faces the other way would leave only a sliver of the entity.
+            // The portal view's own plane already clips the entity the same way as a plane that faces the same way.
+            // A coplanar plane that faces the other way hides the part that the outer clipping removes,
+            // so it is kept, except while the entity waits for its handoff.
+            // The entity is then already past the plane, and keeping that plane would hide all of it.
             if (viewPlane != null && isCoplanar(plane, viewPlane)) {
-                continue;
+                boolean sameFacing = plane.normal().dot(viewPlane.normal()) > 0;
+                if (sameFacing || waitingForHandoff) {
+                    continue;
+                }
             }
             
             // Portals of the same plane but opposite facing can both be listed.

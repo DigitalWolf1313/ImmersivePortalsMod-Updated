@@ -336,6 +336,48 @@ public class ClientEntityPortalHandoff {
         return pending != null && entity != pending.sourceEntity && entity.level().dimension().equals(pending.destination);
     }
     
+    /**
+     * Returns the portal that the entity is waiting to be handed off through.
+     * Returns null when the entity has no handoff that is still waiting.
+     */
+    @Nullable
+    public static Portal getPendingHandoffPortal(Entity entity) {
+        ArrayDeque<PendingEntityTeleport> queue = pendingEntityTeleports.get(entity.getId());
+        PendingEntityTeleport head = queue == null ? null : queue.peekFirst();
+        if (head != null && head.entity == entity && !head.portal.isRemoved()) {
+            return head.portal;
+        }
+        
+        PendingCrossDimensionEntityTeleport crossDimension = pendingCrossDimensionEntityTeleports.get(entity.getId());
+        if (crossDimension != null && crossDimension.sourceEntity == entity && !crossDimension.portal.isRemoved()) {
+            return crossDimension.portal;
+        }
+        return null;
+    }
+    
+    /**
+     * Returns the entities that are waiting to be handed off through a portal.
+     */
+    public static List<Entity> getPendingHandoffEntities() {
+        if (pendingEntityTeleports.isEmpty() && pendingCrossDimensionEntityTeleports.isEmpty()) {
+            return List.of();
+        }
+        
+        List<Entity> result = new ArrayList<>();
+        for (ArrayDeque<PendingEntityTeleport> queue : pendingEntityTeleports.values()) {
+            PendingEntityTeleport head = queue.peekFirst();
+            if (head != null && !head.entity.isRemoved()) {
+                result.add(head.entity);
+            }
+        }
+        for (PendingCrossDimensionEntityTeleport pending : pendingCrossDimensionEntityTeleports.values()) {
+            if (!pending.sourceEntity.isRemoved()) {
+                result.add(pending.sourceEntity);
+            }
+        }
+        return result;
+    }
+    
     public static boolean deferEntityMovementPacket(Entity entity, Packet<ClientGamePacketListener> packet) {
         if (replayingPackets) return false;
         
