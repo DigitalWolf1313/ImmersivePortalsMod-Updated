@@ -24,7 +24,7 @@ side = "BOTH"
 [[dependencies.immersive_portals_updated]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.4,26.5)"
+versionRange = "[26.4,26.4.2)"
 ordering = "NONE"
 side = "BOTH"
 
