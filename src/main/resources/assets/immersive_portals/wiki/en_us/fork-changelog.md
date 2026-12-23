@@ -6,6 +6,15 @@ description: "The latest updates of this fork."
 updated: 2026-12-14
 ---
 
+## 6.4.2
+
+:::tip Highlights in this update:
+Updated to 26.4.1 and some refactors to prepare for NeoForge support.
+:::
+
+- Updated to 26.4.1.
+- Some refactors/code changes to prepare for NeoForge support (next update will have a NeoForge release).
+
 ## 6.4.1
 
 :::tip Highlights in this update:

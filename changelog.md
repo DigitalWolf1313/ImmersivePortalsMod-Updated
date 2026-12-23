@@ -1,3 +1,7 @@
+## 6.4.2
+- Updated to 26.4.1
+- Some refactors to prepare for NeoForge support (next update will have a NeoForge release)
+
 ## 6.4.1
 - Fixed 26.x voxy breaking the main view while rendering portals and standing still
 - Made the create portal wand able to create portals from within portals
