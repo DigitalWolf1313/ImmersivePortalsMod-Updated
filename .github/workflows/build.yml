@@ -23,8 +23,15 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
-      - name: capture build artifacts
+      - name: capture Fabric jars
         uses: actions/upload-artifact@v7
         with:
-          name: Artifacts
-          path: build/libs/
+          name: Fabric
+          path: fabric/build/libs/
+          if-no-files-found: error
+      - name: capture NeoForge jars
+        uses: actions/upload-artifact@v7
+        with:
+          name: NeoForge
+          path: neoforge/build/libs/
+          if-no-files-found: error
