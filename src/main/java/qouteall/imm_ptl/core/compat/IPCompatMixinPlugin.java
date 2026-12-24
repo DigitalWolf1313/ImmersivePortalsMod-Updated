@@ -63,6 +63,10 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return platform.isModLoaded("punchy");
         }
         
+        if (mixinClassName.contains("ParkourReborn")) {
+            return platform.isModLoaded("parkour_reborn");
+        }
+        
         if (mixinClassName.contains("DistantHorizons")) {
             return platform.isModLoaded("distanthorizons");
         }

@@ -332,6 +332,27 @@ public class PortalCollisionHandler {
     }
     
     /**
+     * Returns the block collision shapes in the box, with the portals' exclusions applied.
+     * Shapes that a portal fully excludes are left out.
+     * The entity is only used as the collision context.
+     * This is for mods that simulate movement without going through vanilla entity collision.
+     */
+    public List<VoxelShape> getBlockCollisionsThisSide(Entity entity, AABB box) {
+        List<Portal> portals = getCollidingPortals();
+        List<VoxelShape> result = new ArrayList<>();
+        
+        for (VoxelShape shape : entity.level().getBlockCollisions(entity, box)) {
+            VoxelShape processed = processThisSideCollisionShape(shape, portals);
+            
+            if (processed != null && !processed.isEmpty()) {
+                result.add(processed);
+            }
+        }
+        
+        return result;
+    }
+    
+    /**
      * Returns whether the box overlaps blocks, with the portals' collision rules applied.
      * Blocks on this side that a portal excludes are ignored.
      * Blocks on the other side of any colliding portal are included.
