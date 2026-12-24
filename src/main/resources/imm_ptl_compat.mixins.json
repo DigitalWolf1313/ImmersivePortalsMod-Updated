@@ -16,6 +16,7 @@
     "flywheel.MixinFlywheelCrumblingRenderer",
     "flywheel.MixinFlywheelProgramCompiler",
     "flywheel.MixinFlywheelQuadConverter",
+    "parkourreborn.MixinParkourRebornSimWorld",
     "iris.MixinIrisCompositeRenderer",
     "iris.MixinIrisCameraPositionTracker",
     "iris.MixinIrisMatrixUniforms",
@@ -49,6 +50,7 @@
   ],
   "client": [
     "xaero.MixinXaeroMapProcessor",
+    "parkourreborn.MixinParkourRebornGrapplerClient",
     "punchymods.MixinPunchyMovement",
     "punchymods.MixinPunchyPendulum",
     "emf.MixinEntityModelFeaturesLODHandler",
