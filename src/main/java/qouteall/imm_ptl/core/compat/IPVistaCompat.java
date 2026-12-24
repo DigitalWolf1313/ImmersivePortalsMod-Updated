@@ -1,68 +1,25 @@
 package qouteall.imm_ptl.core.compat;
 
-import qouteall.q_misc_util.Helper;
+import net.mehvahdjukaar.vista.api.VistaClientApi;
+import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.q_misc_util.my_util.MyTaskList;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-
-// reason I Use this instead of a invoker/interface
-// is just because there would be a warning during remapping
+// This class is loadable without Vista, so it must not implement or extend any Vista type.
 public class IPVistaCompat {
     
-    private static final String VIEW_FINDER_CONTROLLER_CLASS =
-        "net.mehvahdjukaar.vista.client.ViewFinderController";
+    private static boolean isVistaLoaded = false;
     
-    private static boolean lookedUp = false;
-    
-    // This is null if Vista is absent or its API is not as expected.
-    private static MethodHandle isActiveHandle = null;
-    
-    /**
-     * Returns whether Vista's view finder is active.
-     * Returns false when Vista is not installed.
-     */
-    public static boolean isViewFinderActive() {
-        if (!lookedUp) {
-            lookedUp = true;
-            isActiveHandle = lookupIsActive();
-        }
+    public static void init() {
+        isVistaLoaded = true;
         
-        if (isActiveHandle == null) {
-            return false;
-        }
-        
-        try {
-            return (boolean) isActiveHandle.invokeExact();
-        }
-        catch (Throwable e) {
-            Helper.LOGGER.error("Failed to call Vista ViewFinderController.isActive", e);
-            isActiveHandle = null;
-            return false;
-        }
+        // The last registered renderer is the outermost one, and Vista's own wrappers must see the switched world.
+        // Registering on the first tick is late enough for Vista to have registered its wrappers.
+        IPGlobal.CLIENT_TASK_LIST.addTask(MyTaskList.oneShotTask(
+            () -> VistaClientApi.registerExtraViewRenderer(new IPVistaViewRenderer())
+        ));
     }
     
-    private static MethodHandle lookupIsActive() {
-        Class<?> clazz;
-        try {
-            clazz = Class.forName(VIEW_FINDER_CONTROLLER_CLASS);
-        }
-        catch (ClassNotFoundException e) {
-            return null;
-        }
-        catch (Throwable e) {
-            Helper.LOGGER.error("Failed to load Vista ViewFinderController", e);
-            return null;
-        }
-        
-        try {
-            return MethodHandles.publicLookup().findStatic(
-                clazz, "isActive", MethodType.methodType(boolean.class)
-            );
-        }
-        catch (Throwable e) {
-            Helper.LOGGER.error("Failed to find Vista ViewFinderController.isActive", e);
-            return null;
-        }
+    public static boolean isViewFinderActive() {
+        return isVistaLoaded && VistaClientApi.isUsingViewFinder();
     }
 }

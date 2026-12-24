@@ -1,6 +1,6 @@
 plugins {
 
-    id 'net.fabricmc.fabric-loom-remap' version '1.16-SNAPSHOT'
+    id 'net.fabricmc.fabric-loom-remap' version '1.18-SNAPSHOT'
     // uses qouteall's fork of fabric loom, see settings.gradle
 
     id 'maven-publish'
@@ -131,6 +131,8 @@ dependencies {
     modCompileOnly "${project.sodium_path}"
 
     modCompileOnly "${project.iris_path}"
+
+    modCompileOnly "${project.vista_path}"
 
     modCompileOnly("com.github.qouteall:GravityChanger:${gravity_changer_version}") {
         exclude(group: "net.fabricmc.fabric-api")

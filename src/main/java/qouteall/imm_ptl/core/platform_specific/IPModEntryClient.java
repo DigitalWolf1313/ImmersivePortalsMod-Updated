@@ -10,6 +10,7 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.IPModMainClient;
 import qouteall.imm_ptl.core.compat.IPModInfoChecking;
+import qouteall.imm_ptl.core.compat.IPVistaCompat;
 import qouteall.imm_ptl.core.compat.iris_compatibility.ExperimentalIrisPortalRenderer;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumCloudContext;
@@ -109,6 +110,10 @@ public class IPModEntryClient {
         }
         else {
             Helper.log("Iris is not present");
+        }
+        
+        if (Platform.get().isModLoaded("vista")) {
+            IPVistaCompat.init();
         }
         
         IPModInfoChecking.initClient();
