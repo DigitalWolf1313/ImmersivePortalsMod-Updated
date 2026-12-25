@@ -1,7 +1,6 @@
 package qouteall.q_misc_util.platform;
 
 import net.minecraft.client.KeyMapping;
-import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * Client side queries and actions that depend on the mod loader.
@@ -17,7 +16,4 @@ public interface PlatformClient {
      */
     KeyMapping registerKeyMapping(KeyMapping keyMapping);
     
-    void postClientChunkLoad(LevelChunk chunk);
-    
-    void postClientChunkUnload(LevelChunk chunk);
 }

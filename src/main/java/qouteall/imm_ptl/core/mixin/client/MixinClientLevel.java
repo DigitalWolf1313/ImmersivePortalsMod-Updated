@@ -6,8 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
 import net.minecraft.client.renderer.extract.LevelExtractor;
-import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.world.TickRateManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.chunk.EmptyLevelChunk;
@@ -27,10 +26,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPGlobal;
-import qouteall.imm_ptl.core.chunk_loading.ImmPtlClientChunkMap;
 import qouteall.imm_ptl.core.ducks.IEClientWorld;
 import qouteall.imm_ptl.core.ducks.IEEntity;
+import qouteall.imm_ptl.core.ducks.IELevelExtractor;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.render.ImmPtlViewArea;
 import qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff;
 import qouteall.q_misc_util.my_util.LimitedLogger;
 
@@ -49,7 +49,6 @@ public abstract class MixinClientLevel implements IEClientWorld {
     @Mutable
     private ClientPacketListener connection;
     
-    @Mutable
     @Shadow
     @Final
     private ClientChunkCache chunkSource;
@@ -95,22 +94,6 @@ public abstract class MixinClientLevel implements IEClientWorld {
         portal_globalPortals = arg;
     }
     
-    //use my client chunk manager
-    @Inject(
-        method = "<init>",
-        at = @At("RETURN")
-    )
-    void onConstructed(
-        ClientPacketListener clientPacketListener, ClientLevel.ClientLevelData clientLevelData,
-        ResourceKey resourceKey, Holder holder, int loadDistance, int serverSimulationDistance,
-        LevelExtractor levelExtractor, int seaLevel, CallbackInfo ci
-    ) {
-        ClientLevel clientWorld = (ClientLevel) (Object) this;
-        ClientChunkCache myClientChunkManager =
-            new ImmPtlClientChunkMap(clientWorld, loadDistance);
-        chunkSource = myClientChunkManager;
-    }
-    
     // avoid entity duplicate when an entity travels
     @Inject(
         method = "addEntity",
@@ -142,6 +125,16 @@ public abstract class MixinClientLevel implements IEClientWorld {
             if (chunk == null || chunk instanceof EmptyLevelChunk) {
                 cir.setReturnValue(false);
             }
+        }
+    }
+    
+    @Inject(method = "unload", at = @At("TAIL"))
+    private void onChunkUnloaded(LevelChunk chunk, CallbackInfo ci) {
+        ImmPtlViewArea.onClientChunkUnloaded(chunk);
+        
+        LevelExtractor extractor = ClientWorldLoader.WORLD_EXTRACTOR_MAP.get(chunk.getLevel().dimension());
+        if (extractor != null) {
+            ((IELevelExtractor) extractor).ip_onChunkUnloaded(chunk.getPos().x(), chunk.getPos().z());
         }
     }
     
