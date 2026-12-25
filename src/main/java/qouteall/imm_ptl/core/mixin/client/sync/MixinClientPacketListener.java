@@ -232,12 +232,19 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         ClientPortalMemory.onReconfiguration(((ClientPacketListener) (Object) this).getConnection());
     }
     
+    // NeoForge calls its own overload, which also takes the two dimensions.
     @Inject(
         method = "handleLogin",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;)V"
-        )
+        at = {
+            @At(
+                value = "INVOKE",
+                target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;)V"
+            ),
+            @At(
+                value = "INVOKE",
+                target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V"
+            )
+        }
     )
     private void ip_useMemoryAfterReconfiguration(ClientboundLoginPacket packet, CallbackInfo ci) {
         ClientPortalMemory.onLoginAfterReconfiguration(
@@ -296,7 +303,7 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     
     // This is optional because the screen is also closed after the respawn is handled.
     @WrapOperation(
-        method = "startWaitingForNewLevel",
+        method = "startWaitingForNewLevel*",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/Minecraft;setScreenAndShow(Lnet/minecraft/client/gui/screens/Screen;)V"
