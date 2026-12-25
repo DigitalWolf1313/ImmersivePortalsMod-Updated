@@ -1,5 +1,10 @@
 package qouteall.imm_ptl.core.mixin.client.sync;
 
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.clock.ClockNetworkState;
+import net.minecraft.core.Holder;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.ints.IntConsumer;
@@ -20,6 +25,7 @@ import net.minecraft.network.protocol.game.ClientboundMoveMinecartPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
@@ -27,6 +33,7 @@ import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -210,6 +217,40 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         );
     }
     
+    // Some proxies change the player's dimension with a new login packet instead of a respawn packet.
+    @Inject(method = "handleLogin", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER))
+    private void ip_rememberPortalViewOnLogin(ClientboundLoginPacket packet, CallbackInfo ci) {
+        ClientPortalMemory.onLeavingDimension(
+            packet.commonPlayerSpawnInfo().dimensionType(), packet.commonPlayerSpawnInfo().dimension()
+        );
+    }
+    
+    @Inject(method = "handleConfigurationStart", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER))
+    private void ip_rememberPortalViewOnReconfiguration(
+        ClientboundStartConfigurationPacket packet, CallbackInfo ci
+    ) {
+        ClientPortalMemory.onReconfiguration(((ClientPacketListener) (Object) this).getConnection());
+    }
+    
+    @Inject(
+        method = "handleLogin",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;)V"
+        )
+    )
+    private void ip_useMemoryAfterReconfiguration(ClientboundLoginPacket packet, CallbackInfo ci) {
+        ClientPortalMemory.onLoginAfterReconfiguration(
+            ((ClientPacketListener) (Object) this).getConnection(),
+            packet.commonPlayerSpawnInfo().dimensionType(), packet.commonPlayerSpawnInfo().dimension()
+        );
+    }
+    
+    @Inject(method = "handleLogin", at = @At("TAIL"))
+    private void ip_prefillFromMemoryOnLogin(ClientboundLoginPacket packet, CallbackInfo ci) {
+        ClientPortalMemory.onEnteredDimension();
+    }
+    
     @Inject(method = "handleRespawn", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER))
     private void ip_rememberPortalView(
         ClientboundRespawnPacket packet, CallbackInfo ci
@@ -268,6 +309,21 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         if (!ClientPortalMemory.shouldSkipLoadingScreen()) {
             original.call(minecraft, screen);
         }
+    }
+    
+    @ModifyArg(
+        method = "handleSetTime",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/ClientClockManager;handleUpdates(JLjava/util/Map;)V"
+        ),
+        index = 1
+    )
+    private Map<Holder<WorldClock>, ClockNetworkState> ip_keepClocksOfOtherDimensions(
+        Map<Holder<WorldClock>, ClockNetworkState> updates,
+        @Local(argsOnly = true) ClientboundSetTimePacket packet
+    ) {
+        return ClientPortalMemory.filterClockUpdates(level, packet.gameTime(), updates);
     }
     
     @Inject(method = "handleMovePlayer", at = @At("TAIL"))
@@ -358,6 +414,12 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         )
     )
     private void redirectHandleBlockChangedAck(ClientLevel instance, int seqNumber) {
+        // An ack can arrive after a level change, before the world loader is initialized again.
+        if (!ClientWorldLoader.getIsInitialized()) {
+            instance.handleBlockChangedAck(seqNumber);
+            return;
+        }
+        
         for (ClientLevel clientWorld : ClientWorldLoader.getClientWorlds()) {
             clientWorld.handleBlockChangedAck(seqNumber);
         }
@@ -431,7 +493,6 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         }
     }
     
-    // for debugging
     @Inject(
         method = "handleForgetLevelChunk",
         at = @At(
@@ -443,6 +504,8 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     private void onHandleForgetLevelChunk(
         ClientboundForgetLevelChunkPacket packet, CallbackInfo ci
     ) {
+        ClientPortalMemory.onServerUnload(level);
+        
         if (IPGlobal.chunkPacketDebug) {
             LOGGER.info(
                 "Chunk Unload Packet {} {} {}",
