@@ -3,6 +3,8 @@ package qouteall.imm_ptl.core.portal_memory;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.multiplayer.ServerReconfigScreen;
+import net.minecraft.network.Connection;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import qouteall.imm_ptl.core.render.MyGameRenderer;
@@ -14,6 +16,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.clock.ClockNetworkState;
+import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.Level;
@@ -95,8 +99,36 @@ public class ClientPortalMemory {
     private static final Map<End, List<Portal>> spawned = new HashMap<>();
     private static final Map<End, ClientLevel> loadedInto = new HashMap<>();
     
+    /** A clock as last seen in a dimension that uses it, with the game time of that world. */
+    record KnownClock(long totalTicks, float rate, long gameTime, long millis) {}
+    
+    private static final Map<ResourceKey<WorldClock>, KnownClock> knownClocks = new HashMap<>();
+    /** The level that has sent its own clock. */
+    private static @Nullable ClientLevel clockLevel;
+    /** Covers the delay of a dimension change and the jitter of the server. */
+    private static final long GAME_TIME_TOLERANCE = 200;
+    
+    private record Departure(ClientLevel level, End from, List<ClientboundLevelChunkWithLightPacket> view) {}
+    
+    /**
+     * The view taken when the server starts unloading chunks around a player in a portal.
+     * Folia unloads the old world before it sends the dimension change.
+     */
+    private static @Nullable Departure departure;
+    /** The kept world lost its chunks, so the remembered ones have to be loaded into it again. */
+    private static boolean keptWorldUnloaded;
+    
+    private record Reconfiguration(
+        Connection connection, ResourceKey<Level> dim,
+        @Nullable ResourceKey<DimensionType> dimType, @Nullable End from
+    ) {}
+    
+    /** Describes the world left for a reconfiguration, so it must survive the clearing on world exit. */
+    private static @Nullable Reconfiguration reconfiguration;
+    
     private static @Nullable End departedFrom;
     private static int arrivalTicks;
+    private static int ticksSinceChange;
     private static int nextEntityId = -1_000_000;
     
     private static boolean storageOpened;
@@ -129,13 +161,16 @@ public class ClientPortalMemory {
         IPCGlobal.CLIENT_CLEANUP_EVENT.register(() -> {
             spawned.clear();
             loadedInto.clear();
+            clockLevel = null;
         });
         
         IPCGlobal.CLIENT_EXIT_EVENT.register(() -> {
             dimTypes.clear();
             links.clear();
             views.clear();
+            knownClocks.clear();
             departedFrom = null;
+            departure = null;
             expectedArrival = null;
             storage = null;
             storageOpened = false;
@@ -153,6 +188,7 @@ public class ClientPortalMemory {
             storage = PortalMemoryStorage.forCurrentServer();
             if (storage != null) {
                 storage.loadIndex(dimTypes, links);
+                storage.loadClocks(knownClocks);
             }
         }
     }
@@ -228,7 +264,12 @@ public class ClientPortalMemory {
         
         ClientWorldLoader.attachWorld(world, renderer);
         if (from != null) {
-            loadedInto.put(from, world);
+            if (keptWorldUnloaded) {
+                loadedInto.remove(from);
+            }
+            else {
+                loadedInto.put(from, world);
+            }
         }
     }
     
@@ -251,25 +292,89 @@ public class ClientPortalMemory {
             return;
         }
         
-        // An adopted world already has these chunks.
-        if (!worldAdopted) {
-            view.forEach(client.getConnection()::handleLevelChunkWithLight);
-        }
-        else {
-            MyGameRenderer.vanillaTerrainSetupOverride = 1;
-        }
+        // A repeated respawn keeps the level, which may already have chunks from the server.
+        if (level != prefilledLevel) {
+            // An adopted world already has these chunks.
+            if (!worldAdopted) {
+                view.forEach(client.getConnection()::handleLevelChunkWithLight);
+            }
+            else {
+                MyGameRenderer.vanillaTerrainSetupOverride = 1;
+            }
         
-        prefilled.clear();
-        view.forEach(p -> prefilled.add(new ChunkPos(p.getX(), p.getZ())));
-        prefilledLevel = level;
-        prefillTicks = 0;
-        
+            prefilled.clear();
+            view.forEach(p -> prefilled.add(new ChunkPos(p.getX(), p.getZ())));
+            prefilledLevel = level;
+            prefillTicks = 0;
+        }
         
         Vec3 center = arrival.center();
         player.setPos(center.x, arrival.min().getY(), center.z);
         
-        if (client.screen instanceof LevelLoadingScreen) {
+        if (client.screen instanceof LevelLoadingScreen || client.screen instanceof ServerReconfigScreen) {
             client.setScreen(null);
+        }
+    }
+    
+    /**
+     * The client has one set of clocks for all dimensions.
+     * Some servers send each world's own time as every clock,
+     * so the nether would replace the overworld clock with an unrelated time.
+     * A clock that the current dimension does not use then keeps the value from its own dimension.
+     */
+    public static Map<Holder<WorldClock>, ClockNetworkState> filterClockUpdates(
+        ClientLevel level, long gameTime, Map<Holder<WorldClock>, ClockNetworkState> updates
+    ) {
+        if (!IPGlobal.portalMemory || ImmPtlNetworkConfig.doesServerHaveImmPtl() ||
+            level == null || updates.isEmpty()
+        ) {
+            return updates;
+        }
+        openStorage();
+        
+        var result = new HashMap<>(updates);
+        long now = System.currentTimeMillis();
+        Holder<WorldClock> own = level.dimensionType().defaultClock().orElse(null);
+        if (own != null && updates.containsKey(own)) {
+            ClockNetworkState state = updates.get(own);
+            own.unwrapKey().ifPresent(k -> knownClocks.put(
+                k, new KnownClock(state.totalTicks(), state.rate(), gameTime, now)
+            ));
+            clockLevel = level;
+            saveClocks();
+        }
+        
+        var registry = level.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK);
+        knownClocks.forEach((key, known) -> registry.get(key).ifPresent(clock -> {
+            long elapsed = Math.max(0, now - known.millis()) / 50;
+            long passed = gameTime - known.gameTime();
+            // A server with one timeline for all worlds can be trusted, which includes time changes.
+            boolean sameTimeline = passed >= -GAME_TIME_TOLERANCE && passed <= elapsed + GAME_TIME_TOLERANCE;
+            if (clock.equals(own) || sameTimeline) {
+                return;
+            }
+            long ticks = known.totalTicks() + (long) (elapsed * (double) known.rate());
+            result.put(clock, new ClockNetworkState(ticks, 0, known.rate()));
+        }));
+        return result;
+    }
+    
+    /** Refreshes the clock of the level being left, which has advanced since the server sent it. */
+    private static void keepClock(ClientLevel level) {
+        Holder<WorldClock> own = level.dimensionType().defaultClock().orElse(null);
+        if (own == null || level != clockLevel) {
+            return;
+        }
+        own.unwrapKey().ifPresent(key -> knownClocks.computeIfPresent(key, (k, known) -> new KnownClock(
+            level.clockManager().getTotalTicks(own), known.rate(),
+            level.getGameTime(), System.currentTimeMillis()
+        )));
+        saveClocks();
+    }
+    
+    private static void saveClocks() {
+        if (storage != null) {
+            storage.saveClocks(knownClocks);
         }
     }
     
@@ -297,45 +402,165 @@ public class ClientPortalMemory {
         }
     }
     
+    /** Must be called before the chunk is dropped, so that the snapshot still contains it. */
+    public static void onServerUnload(ClientLevel level) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!IPGlobal.portalMemory || ImmPtlNetworkConfig.doesServerHaveImmPtl() || player == null ||
+            level != Minecraft.getInstance().level || departure != null && departure.level() == level
+        ) {
+            return;
+        }
+        openStorage();
+        End from = findEnd(level, player.blockPosition());
+        if (from != null && from.blockArea().intersects(player.getBoundingBox())) {
+            departure = new Departure(level, from, snapshot(level, from.min()));
+        }
+    }
+    
+    /** The unload was not a departure when the player walks out while their chunk stays loaded. */
+    private static void discardStaleDeparture(ClientLevel level, LocalPlayer player) {
+        if (departure != null && (departure.level() != level || isLoaded(level, player.blockPosition()) &&
+            !departure.from().blockArea().intersects(player.getBoundingBox())
+        )) {
+            departure = null;
+        }
+    }
+    
+    private static boolean isLoaded(ClientLevel level, BlockPos pos) {
+        return level.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, false) != null;
+    }
+    
     /** Must be called before vanilla replaces the level on a dimension change. */
     public static void onLeavingDimension(Holder<DimensionType> newType, ResourceKey<Level> newDim) {
         ClientLevel level = Minecraft.getInstance().level;
         LocalPlayer player = Minecraft.getInstance().player;
+        Departure early = departure;
+        departure = null;
         if (ImmPtlNetworkConfig.doesServerHaveImmPtl() || level == null || player == null) {
             return;
         }
         if (level.dimension() == newDim) {
+            // Some servers repeat the dimension right after a change, which still belongs to that arrival.
+            // A later respawn or a death must not apply the arrival again.
+            if (player.isDeadOrDying() || ticksSinceChange > ARRIVAL_TIMEOUT_TICKS) {
+                expectedArrival = null;
+            }
+            worldAdopted = false;
             return;
         }
         
-        worldAdopted = false;
         if (!IPGlobal.portalMemory) {
-            departedFrom = null;
-            expectedArrival = null;
+            forgetArrival();
             return;
         }
         
         openStorage();
         level.dimensionTypeRegistration().unwrapKey().ifPresent(k -> dimTypes.put(level.dimension(), k));
         newType.unwrapKey().ifPresent(k -> dimTypes.put(newDim, k));
+        keepClock(level);
         
-        End from = player.isDeadOrDying() ? null : findEnd(level, player.blockPosition());
+        End from = rememberView(level, player, early);
+        LOGGER.info(
+            "Dimension change from {} to {}, departing portal: {}",
+            level.dimension().identifier(), newDim.identifier(), from
+        );
+        enterDimension(from, newDim);
+    }
+    
+    /** Must be called before vanilla unloads the level for a reconfiguration, which proxies may use. */
+    public static void onReconfiguration(Connection connection) {
+        ClientLevel level = Minecraft.getInstance().level;
+        LocalPlayer player = Minecraft.getInstance().player;
+        Departure early = departure;
+        departure = null;
+        reconfiguration = null;
+        if (ImmPtlNetworkConfig.doesServerHaveImmPtl() || level == null || player == null) {
+            return;
+        }
+        if (!IPGlobal.portalMemory) {
+            forgetArrival();
+            return;
+        }
+        
+        openStorage();
+        keepClock(level);
+        End from = rememberView(level, player, early);
+        LOGGER.info("Reconfiguration in {}, departing portal: {}", level.dimension().identifier(), from);
+        reconfiguration = new Reconfiguration(
+            connection, level.dimension(), level.dimensionTypeRegistration().unwrapKey().orElse(null), from
+        );
+    }
+    
+    /**
+     * Handles the login that ends a reconfiguration.
+     * Must be called after the player exists, which the server address and registries are read from,
+     * and before vanilla opens the loading screen.
+     */
+    public static void onLoginAfterReconfiguration(
+        Connection connection, Holder<DimensionType> newType, ResourceKey<Level> newDim
+    ) {
+        Reconfiguration left = reconfiguration;
+        reconfiguration = null;
+        if (left == null || left.connection() != connection || left.dim() == newDim) {
+            return;
+        }
+        
+        openStorage();
+        if (left.dimType() != null) {
+            dimTypes.put(left.dim(), left.dimType());
+        }
+        newType.unwrapKey().ifPresent(k -> dimTypes.put(newDim, k));
+        enterDimension(left.from(), newDim);
+    }
+    
+    /** Saves the view around the portal that the player is leaving through, and returns that portal. */
+    private static @Nullable End rememberView(ClientLevel level, LocalPlayer player, @Nullable Departure early) {
+        if (early != null && (early.level() != level || player.isDeadOrDying())) {
+            early = null;
+        }
+        End from = early != null ? early.from() :
+            player.isDeadOrDying() ? null : findEnd(level, player.blockPosition());
+        keptWorldUnloaded = false;
+        if (from == null) {
+            return null;
+        }
+        
+        List<ClientboundLevelChunkWithLightPacket> view = snapshot(level, from.min());
+        if (early != null && early.view().size() > view.size()) {
+            view = early.view();
+            keptWorldUnloaded = true;
+        }
+        LOGGER.info("Remembered {} chunks around {}, unloaded early: {}", view.size(), from, keptWorldUnloaded);
+        
+        // An empty snapshot must not replace a view from an earlier visit.
+        if (!view.isEmpty()) {
+            views.put(from, view);
+            if (storage != null) {
+                storage.saveView(from, view);
+            }
+        }
+        return from;
+    }
+    
+    private static void forgetArrival() {
+        departedFrom = null;
+        expectedArrival = null;
+        worldAdopted = false;
+    }
+    
+    private static void enterDimension(@Nullable End from, ResourceKey<Level> newDim) {
+        worldAdopted = false;
         departedFrom = from;
         // The server keeps the progress through a portal teleport and starts the cooldown.
         portalTime = from != null ? TELEPORT_TICKS : 0;
         portalCooldown = from != null ? PORTAL_COOLDOWN_TICKS : 0;
         barShown = false;
         arrivalTicks = 0;
+        ticksSinceChange = 0;
         positionReceived = false;
         expectedArrival = null;
         
         if (from != null) {
-            views.put(from, snapshot(level, from.min()));
-            LOGGER.info("Remembered {} chunks around {}", views.get(from).size(), from);
-            if (storage != null) {
-                storage.saveView(from, views.get(from));
-            }
-            
             End other = links.get(from);
             if (other != null && other.dim() == newDim && getView(other) != null) {
                 expectedArrival = other;
@@ -394,6 +619,14 @@ public class ClientPortalMemory {
         return null;
     }
     
+    /** A frame can span several chunks, and an unloaded one would look like a broken frame. */
+    private static boolean isFrameLoaded(ClientLevel level, End end) {
+        for (int w = -1; w <= end.width(); w++) {
+            if (!isLoaded(level, end.at(w, 0))) return false;
+        }
+        return true;
+    }
+    
     private static boolean isFrameIntact(ClientLevel level, End end) {
         for (int w = 0; w < end.width(); w++) {
             if (!level.getBlockState(end.at(w, -1)).is(Blocks.OBSIDIAN)) return false;
@@ -429,7 +662,9 @@ public class ClientPortalMemory {
         }
         
         openStorage();
+        ticksSinceChange++;
         dropUnsentChunks(level);
+        discardStaleDeparture(level, player);
         
         if (!IPGlobal.portalMemory) {
             removeViews(level, player);
@@ -446,9 +681,7 @@ public class ClientPortalMemory {
             if (here.dim() != level.dimension() || getView(there) == null) {
                 continue;
             }
-            if (level.getChunkSource().getChunk(
-                here.min().getX() >> 4, here.min().getZ() >> 4, ChunkStatus.FULL, false
-            ) == null) {
+            if (!isFrameLoaded(level, here)) {
                 continue;
             }
             

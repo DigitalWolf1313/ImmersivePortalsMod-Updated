@@ -12,6 +12,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.DimensionType;
 import org.jetbrains.annotations.Nullable;
@@ -106,6 +107,37 @@ class PortalMemoryStorage {
         }
         catch (Exception e) {
             LOGGER.error("Failed to load the portal memory index", e);
+        }
+    }
+    
+    void saveClocks(Map<ResourceKey<WorldClock>, ClientPortalMemory.KnownClock> clocks) {
+        var copy = Map.copyOf(clocks);
+        write("clocks.gz", out -> {
+            out.writeInt(copy.size());
+            for (var e : copy.entrySet()) {
+                out.writeUTF(e.getKey().identifier().toString());
+                out.writeLong(e.getValue().totalTicks());
+                out.writeFloat(e.getValue().rate());
+                out.writeLong(e.getValue().gameTime());
+                out.writeLong(e.getValue().millis());
+            }
+        });
+    }
+    
+    void loadClocks(Map<ResourceKey<WorldClock>, ClientPortalMemory.KnownClock> clocks) {
+        try (DataInputStream in = open("clocks.gz")) {
+            if (in == null) {
+                return;
+            }
+            for (int i = in.readInt(); i > 0; i--) {
+                clocks.put(
+                    ResourceKey.create(Registries.WORLD_CLOCK, Identifier.parse(in.readUTF())),
+                    new ClientPortalMemory.KnownClock(in.readLong(), in.readFloat(), in.readLong(), in.readLong())
+                );
+            }
+        }
+        catch (Exception e) {
+            LOGGER.error("Failed to load the portal memory clocks", e);
         }
     }
     

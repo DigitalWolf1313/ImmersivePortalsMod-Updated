@@ -25,6 +25,11 @@ public class MixinBlockStatePredictionHandler {
         at = @At("RETURN")
     )
     private void onStartPredictingEnd(CallbackInfoReturnable<BlockStatePredictionHandler> cir) {
+        // There are no other worlds to synchronize before the world loader is initialized.
+        if (!ClientWorldLoader.getIsInitialized()) {
+            return;
+        }
+        
         for (ClientLevel clientWorld : ClientWorldLoader.getClientWorlds()) {
             BlockStatePredictionHandler handler = ((IEClientWorld) clientWorld).ip_getBlockStatePredictionHandler();
             ((IEBlockStatePredictionHandler) handler).ip_setCurrentSequenceNumber(currentSequenceNr);
