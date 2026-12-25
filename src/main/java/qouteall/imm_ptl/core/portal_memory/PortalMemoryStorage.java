@@ -109,6 +109,35 @@ class PortalMemoryStorage {
         }
     }
     
+    void saveTimes(Map<ResourceKey<Level>, ClientPortalMemory.KnownTime> times) {
+        var copy = Map.copyOf(times);
+        write("times.gz", out -> {
+            out.writeInt(copy.size());
+            for (var e : copy.entrySet()) {
+                out.writeUTF(e.getKey().location().toString());
+                out.writeLong(e.getValue().dayTime());
+                out.writeLong(e.getValue().millis());
+            }
+        });
+    }
+    
+    void loadTimes(Map<ResourceKey<Level>, ClientPortalMemory.KnownTime> times) {
+        try (DataInputStream in = open("times.gz")) {
+            if (in == null) {
+                return;
+            }
+            for (int i = in.readInt(); i > 0; i--) {
+                times.put(
+                    ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(in.readUTF())),
+                    new ClientPortalMemory.KnownTime(in.readLong(), in.readLong())
+                );
+            }
+        }
+        catch (Exception e) {
+            LOGGER.error("Failed to load the portal memory times", e);
+        }
+    }
+    
     /** The packets are encoded on the calling thread because encoding needs the registries. */
     void saveView(ClientPortalMemory.End end, List<ClientboundLevelChunkWithLightPacket> packets) {
         var registries = Minecraft.getInstance().getConnection().registryAccess();
