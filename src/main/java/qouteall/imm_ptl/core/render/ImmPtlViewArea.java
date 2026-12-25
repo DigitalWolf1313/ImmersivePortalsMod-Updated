@@ -17,12 +17,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.McHelper;
-import qouteall.imm_ptl.core.chunk_loading.ImmPtlClientChunkMap;
 import qouteall.imm_ptl.core.ducks.IERenderSection;
 import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.miscellaneous.GcMonitor;
@@ -73,20 +73,18 @@ public class ImmPtlViewArea extends ViewArea {
     
     private boolean isAlive = true;
     
-    public static void init() {
-        ImmPtlClientChunkMap.clientChunkUnloadSignal.connect(section -> {
-            ResourceKey<Level> dimension = section.getLevel().dimension();
-            
-            LevelRenderer worldRenderer = ClientWorldLoader.WORLD_RENDERER_MAP.get(dimension);
-            
-            if (worldRenderer != null) {
-                ViewArea viewArea = ((IEWorldRenderer) worldRenderer).ip_getBuiltChunkStorage();
-                if (viewArea instanceof ImmPtlViewArea immPtlViewArea) {
-                    immPtlViewArea.onChunkUnload(section.getPos().x(), section.getPos().z());
-                }
-            }
-        });
+    public static void onClientChunkUnloaded(LevelChunk chunk) {
+        LevelRenderer worldRenderer = ClientWorldLoader.WORLD_RENDERER_MAP.get(chunk.getLevel().dimension());
         
+        if (worldRenderer != null) {
+            ViewArea viewArea = ((IEWorldRenderer) worldRenderer).ip_getBuiltChunkStorage();
+            if (viewArea instanceof ImmPtlViewArea immPtlViewArea) {
+                immPtlViewArea.onChunkUnload(chunk.getPos().x(), chunk.getPos().z());
+            }
+        }
+    }
+    
+    public static void init() {
         IPGlobal.POST_CLIENT_TICK_EVENT.register(() -> {
             if (ClientWorldLoader.getIsInitialized()) {
                 for (ClientLevel world : ClientWorldLoader.getClientWorlds()) {
