@@ -14,6 +14,9 @@ import java.lang.reflect.Field;
 
 public class IrisInterface {
     
+    /** Stops Iris from destroying its cached per-dimension pipelines. */
+    public static boolean keepPipelines;
+    
     public static class Invoker {
         public boolean isIrisPresent() {
             return false;
