@@ -54,6 +54,11 @@ public class PlayerChunkLoading {
     
     public int loadedChunks = 0;
     
+    // These describe the last chunk tracking update.
+    public int lastUpdateGeneration = -1;
+    public long lastUpdateChunkPos = 0;
+    public ResourceKey<Level> lastUpdateDimension = null;
+    
     // normally chunk loading will update following to an interval
     // but if this is true, it will immediately update next tick
     public boolean shouldUpdateImmediately = false;
