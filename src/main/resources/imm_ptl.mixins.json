@@ -81,6 +81,7 @@
   ],
   "client": [
     "client.MixinAbstractClientPlayer",
+    "client.MixinClientChunkCache",
     "client.MixinClientConnection",
     "client.MixinClientLevel",
     "client.MixinDebugScreenOverlay",

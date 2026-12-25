@@ -420,7 +420,7 @@ public class ClientWorldLoader {
         
         CLIENT.getProfiler().push("create_world");
         
-        int chunkLoadDistance = 3; // my own chunk manager doesn't need it
+        int chunkLoadDistance = 3; // The chunks outside this window are kept in extra tiles.
         
         LevelRenderer worldRenderer = new LevelRenderer(
             CLIENT,

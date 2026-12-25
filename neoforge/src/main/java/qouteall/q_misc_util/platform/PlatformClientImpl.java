@@ -7,10 +7,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.ChunkEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,15 +45,5 @@ public class PlatformClientImpl implements PlatformClient {
     @SuppressWarnings("deprecation")
     public void setBlockRenderLayer(Block block, RenderType renderType) {
         ItemBlockRenderTypes.setRenderLayer(block, renderType);
-    }
-    
-    @Override
-    public void postClientChunkLoad(LevelChunk chunk) {
-        NeoForge.EVENT_BUS.post(new ChunkEvent.Load(chunk, false));
-    }
-    
-    @Override
-    public void postClientChunkUnload(LevelChunk chunk) {
-        NeoForge.EVENT_BUS.post(new ChunkEvent.Unload(chunk));
     }
 }

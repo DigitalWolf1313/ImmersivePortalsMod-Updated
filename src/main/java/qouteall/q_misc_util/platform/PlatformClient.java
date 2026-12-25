@@ -6,7 +6,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * Client side queries and actions that depend on the mod loader.
@@ -29,8 +28,4 @@ public interface PlatformClient {
     <T extends Entity> void registerEntityRenderer(EntityType<? extends T> type, EntityRendererProvider<T> provider);
     
     void setBlockRenderLayer(Block block, RenderType renderType);
-    
-    void postClientChunkLoad(LevelChunk chunk);
-    
-    void postClientChunkUnload(LevelChunk chunk);
 }
