@@ -241,6 +241,8 @@
   "text.autoconfig.immersive_portals.option.enableWarning": "Enable Warning",
   "text.autoconfig.immersive_portals.option.maxPortalLayer": "Max Portal Rendering Recursion Layer",
   "text.autoconfig.immersive_portals.option.maxPortalLayer.@Tooltip": "Controls the max level of portal-in-portal rendering",
+  "text.autoconfig.immersive_portals.option.portalMemory": "Portal Memory",
+  "text.autoconfig.immersive_portals.option.portalMemory.@Tooltip": "Shows a remembered view through nether portals on servers without Immersive Portals.",
   "text.autoconfig.immersive_portals.option.irisPortalShadow": "Include Portals in Iris Shadows",
   "text.autoconfig.immersive_portals.option.irisPortalShadow.@Tooltip": "Controls whether portal surfaces cast shadows while shaders are enabled",
   "text.autoconfig.immersive_portals.option.lagAttackProof": "Lag Attack Proof",

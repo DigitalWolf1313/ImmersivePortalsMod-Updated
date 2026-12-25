@@ -264,6 +264,32 @@ public class ClientWorldLoader {
         }
     }
     
+    public record WorldRenderers(LevelRenderer renderer, LevelExtractor extractor) {}
+    
+    /**
+     * Removes a secondary world without disposing it, so that it can become the main one.
+     * Returns its renderers, or null when the dimension has no world.
+     */
+    public static @Nullable WorldRenderers detachWorld(ResourceKey<Level> dimension) {
+        CLIENT_WORLD_MAP.remove(dimension);
+        LevelRenderer renderer = WORLD_RENDERER_MAP.remove(dimension);
+        LevelExtractor extractor = WORLD_EXTRACTOR_MAP.remove(dimension);
+        if (renderer == null) {
+            return null;
+        }
+        EXTRACTOR_BY_RENDERER.remove(renderer);
+        return new WorldRenderers(renderer, extractor);
+    }
+    
+    /** Adds a world that was detached, as a secondary world. */
+    public static void attachWorld(ClientLevel world, WorldRenderers renderers) {
+        initializeIfNeeded();
+        CLIENT_WORLD_MAP.put(world.dimension(), world);
+        WORLD_RENDERER_MAP.put(world.dimension(), renderers.renderer());
+        WORLD_EXTRACTOR_MAP.put(world.dimension(), renderers.extractor());
+        EXTRACTOR_BY_RENDERER.put(renderers.renderer(), renderers.extractor());
+    }
+    
     private static void disposeWorldRenderer(LevelRenderer worldRenderer) {
         LevelExtractor worldExtractor = EXTRACTOR_BY_RENDERER.get(worldRenderer);
         if (worldExtractor != null) {
