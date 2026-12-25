@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -161,80 +162,111 @@ public class ImmPtlChunkTracking {
     public static void updateForPlayer(ServerPlayer player) {
         PlayerChunkLoading playerInfo = getPlayerInfo(player);
         playerInfo.visibleDimensions.clear();
-        int lastLoadedChunks = playerInfo.loadedChunks;
-        playerInfo.loadedChunks = 0;
         
-        ObjectOpenHashSet<ChunkLoader> chunkLoaders = new ObjectOpenHashSet<>();
+        // A second update in one generation only counts the newly watched chunks.
+        if (playerInfo.lastUpdateGeneration != generationCounter) {
+            playerInfo.lastUpdateGeneration = generationCounter;
+            playerInfo.loadedChunks = 0;
+        }
         
-        ChunkVisibility.foreachBaseChunkLoaders(
-            player,
-            chunkLoaders::add
+        playerInfo.lastUpdateChunkPos = player.chunkPosition().pack();
+        playerInfo.lastUpdateDimension = player.level().dimension();
+        
+        ChunkLoader direct = ChunkVisibility.playerDirectLoader(player);
+        
+        // Like vanilla, send one ring past the view distance,
+        // because the client only builds a section when its neighbor chunks are present.
+        watchChunks(
+            player, playerInfo,
+            new ChunkLoader(direct.dimension(), direct.x(), direct.z(), direct.radius() + 1),
+            true
         );
         
+        ObjectOpenHashSet<ChunkLoader> chunkLoaders = new ObjectOpenHashSet<>();
+        ChunkVisibility.foreachPortalChunkLoaders(player, chunkLoaders::add);
         chunkLoaders.addAll(playerInfo.additionalChunkLoaders);
         
-        MinecraftServer server = player.level().getServer();
-        
         for (ChunkLoader chunkLoader : chunkLoaders) {
-            ResourceKey<Level> dimension = chunkLoader.dimension();
-            var chunkRecordMap = getDimChunkWatchRecords(dimension);
+            watchChunks(player, playerInfo, chunkLoader, false);
+        }
+    }
+    
+    private static void watchChunks(
+        ServerPlayer player, PlayerChunkLoading playerInfo,
+        ChunkLoader chunkLoader, boolean isDirectLoader
+    ) {
+        ResourceKey<Level> dimension = chunkLoader.dimension();
+        var chunkRecordMap = getDimChunkWatchRecords(dimension);
+        
+        ServerLevel world = player.level().getServer().getLevel(dimension);
+        if (world == null) {
+            LOGGER.warn("Dimension not loaded {} in chunk loader {}", dimension, chunkLoader);
+            return;
+        }
+        
+        playerInfo.visibleDimensions.add(dimension);
+        
+        ImmPtlChunkTickets ticketInfo = ImmPtlChunkTickets.get(world);
+        
+        // The direct loader's outer ring gets no ticket, its neighbors' tickets already load it.
+        int ticketRadius = isDirectLoader ? chunkLoader.radius() - 1 : chunkLoader.radius();
+        
+        chunkLoader.foreachChunkPos((dim, x, z, distanceToSource) -> {
+            boolean needsTicket = distanceToSource <= ticketRadius;
             
-            ServerLevel world = server.getLevel(dimension);
-            if (world == null) {
-                LOGGER.warn("Dimension not loaded {} in chunk loader {}", dimension, chunkLoader);
+            // This skips the corners of the outer ring, as vanilla does.
+            if (!needsTicket && !ChunkTrackingView.isWithinDistance(
+                chunkLoader.x(), chunkLoader.z(), ticketRadius, x, z, true
+            )) {
                 return;
             }
             
-            playerInfo.visibleDimensions.add(dimension);
+            long chunkPos = ChunkPos.pack(x, z);
+            var records =
+                chunkRecordMap.computeIfAbsent(chunkPos, k -> new Object2ObjectOpenHashMap<>());
             
-            ImmPtlChunkTickets ticketInfo = ImmPtlChunkTickets.get(world);
+            if (needsTicket) {
+                ticketInfo.markForLoading(chunkPos, distanceToSource, generationCounter, !isDirectLoader);
+            }
             
-            chunkLoader.foreachChunkPos((dim, x, z, distanceToSource) -> {
-                long chunkPos = ChunkPos.pack(x, z);
-                var records =
-                    chunkRecordMap.computeIfAbsent(chunkPos, k -> new Object2ObjectOpenHashMap<>());
-                
-                ticketInfo.markForLoading(chunkPos, distanceToSource, generationCounter);
-                
-                records.compute(player, (k, record) -> {
-                    boolean isBoundary = distanceToSource == chunkLoader.radius();
-                    if (record == null) {
-                        PlayerWatchRecord newRecord = new PlayerWatchRecord(
-                            player, dimension, chunkPos, generationCounter, distanceToSource,
-                            false, isBoundary
-                        );
-                        playerInfo.markPendingLoading(newRecord);
-                        playerInfo.loadedChunks++;
-                        return newRecord;
+            records.compute(player, (k, record) -> {
+                boolean isBoundary = distanceToSource >= ticketRadius;
+                if (record == null) {
+                    PlayerWatchRecord newRecord = new PlayerWatchRecord(
+                        player, dimension, chunkPos, generationCounter, distanceToSource,
+                        false, isBoundary
+                    );
+                    playerInfo.markPendingLoading(newRecord);
+                    playerInfo.loadedChunks++;
+                    return newRecord;
+                }
+                else {
+                    int oldDistance = record.distanceToSource;
+                    if (record.lastWatchGeneration == generationCounter) {
+                        // being updated again in the same turn
+                        if (distanceToSource < oldDistance) {
+                            record.distanceToSource = distanceToSource;
+                            playerInfo.markPendingLoading(record);
+                        }
+                        
+                        record.isBoundary = (record.isBoundary && isBoundary);
                     }
                     else {
-                        int oldDistance = record.distanceToSource;
-                        if (record.lastWatchGeneration == generationCounter) {
-                            // being updated again in the same turn
-                            if (distanceToSource < oldDistance) {
-                                record.distanceToSource = distanceToSource;
-                                playerInfo.markPendingLoading(record);
-                            }
-                            
-                            record.isBoundary = (record.isBoundary && isBoundary);
+                        // being updated at the first time in this turn
+                        playerInfo.loadedChunks++;
+                        if (distanceToSource < oldDistance) {
+                            playerInfo.markPendingLoading(record);
                         }
-                        else {
-                            // being updated at the first time in this turn
-                            playerInfo.loadedChunks++;
-                            if (distanceToSource < oldDistance) {
-                                playerInfo.markPendingLoading(record);
-                            }
-                            
-                            record.distanceToSource = distanceToSource;
-                            record.lastWatchGeneration = generationCounter;
-                            record.isBoundary = isBoundary;
-                        }
+                        
+                        record.distanceToSource = distanceToSource;
+                        record.lastWatchGeneration = generationCounter;
+                        record.isBoundary = isBoundary;
                     }
-                    
-                    return record;
-                });
+                }
+                
+                return record;
             });
-        }
+        });
     }
     
     private static void purge(
@@ -303,7 +335,8 @@ public class ImmPtlChunkTracking {
                         return true;
                     }
                     return false;
-                }
+                },
+                generationCounter
             );
         }
     }
@@ -349,7 +382,7 @@ public class ImmPtlChunkTracking {
                 @Override
                 public void consume(ResourceKey<Level> dimension, int x, int z, int distanceToSource) {
                     long chunkPos = ChunkPos.pack(x, z);
-                    dimTicketManager.markForLoading(chunkPos, distanceToSource, generationCounter);
+                    dimTicketManager.markForLoading(chunkPos, distanceToSource, generationCounter, true);
                     set.add(chunkPos);
                 }
             });
@@ -368,8 +401,13 @@ public class ImmPtlChunkTracking {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             PlayerChunkLoading playerInfo = getPlayerInfo(player);
             
+            // Vanilla reacts to a chunk change at once.
+            boolean changedChunk =
+                playerInfo.lastUpdateChunkPos != player.chunkPosition().pack() ||
+                    playerInfo.lastUpdateDimension != player.level().dimension();
+            
             // spread the player updates to different ticks
-            if (playerInfo.shouldUpdateImmediately ||
+            if (playerInfo.shouldUpdateImmediately || changedChunk ||
                 ((player.getId() % updateInterval) == (gameTime % updateInterval))
             ) {
                 playerInfo.shouldUpdateImmediately = false;
@@ -578,7 +616,7 @@ public class ImmPtlChunkTracking {
         ImmPtlChunkTickets dimTicketManager = ImmPtlChunkTickets.get(world);
         
         chunkLoader.foreachChunkPos((dim, x, z, distanceToSource) -> {
-            dimTicketManager.markForLoading(ChunkPos.pack(x, z), distanceToSource, generationCounter);
+            dimTicketManager.markForLoading(ChunkPos.pack(x, z), distanceToSource, generationCounter, true);
         });
     }
     

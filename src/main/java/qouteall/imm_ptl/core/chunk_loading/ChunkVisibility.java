@@ -182,14 +182,17 @@ public class ChunkVisibility {
     public static void foreachBaseChunkLoaders(
         ServerPlayer player, Consumer<ChunkLoader> func
     ) {
+        func.accept(playerDirectLoader(player));
+        foreachPortalChunkLoaders(player, func);
+    }
+    
+    public static void foreachPortalChunkLoaders(
+        ServerPlayer player, Consumer<ChunkLoader> func
+    ) {
         PerformanceLevel perfLevel = ImmPtlChunkTracking.getPlayerInfo(player).performanceLevel;
         int visiblePortalRangeChunks = PerformanceLevel.getVisiblePortalRangeChunks(perfLevel);
         int indirectVisiblePortalRangeChunks = PerformanceLevel.getIndirectVisiblePortalRangeChunks(perfLevel);
         
-        ChunkLoader playerDirectLoader = playerDirectLoader(player);
-    
-        func.accept(playerDirectLoader);
-    
         List<Portal> nearbyPortals = getNearbyPortals(
             ((ServerLevel) player.level()),
             player.position(),

@@ -66,6 +66,13 @@ public class ImmPtlChunkTickets {
         new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION)
     );
     
+    // The player's own area uses this, because vanilla's player tickets already simulate it.
+    public static final TicketType LOADING_TICKET_TYPE = Registry.register(
+        BuiltInRegistries.TICKET_TYPE,
+        Identifier.fromNamespaceAndPath("imm_ptl", "imm_ptl_loading"),
+        new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING)
+    );
+    
     // for debugging
     @SuppressWarnings("FieldMayBeFinal")
     private static boolean enableDebugRateStat = false;
@@ -85,6 +92,9 @@ public class ImmPtlChunkTickets {
     public static class ChunkTicketInfo {
         public int lastUpdateGeneration;
         public int distanceToSource;
+        public int lastSimulationGeneration = Integer.MIN_VALUE / 2;
+        // It's null until the ticket is added.
+        public TicketType ticketType = null;
         
         public ChunkTicketInfo(int lastUpdateGeneration, int distanceToSource) {
             this.lastUpdateGeneration = lastUpdateGeneration;
@@ -111,7 +121,7 @@ public class ImmPtlChunkTickets {
         return BY_DIMENSION.computeIfAbsent(world, k -> new ImmPtlChunkTickets());
     }
     
-    public void markForLoading(long chunkPos, int distanceToSource, int generation) {
+    public void markForLoading(long chunkPos, int distanceToSource, int generation, boolean simulate) {
         Validate.isTrue(distanceToSource >= 0);
         
         ChunkTicketInfo info = chunkPosToTicketInfo.get(chunkPos);
@@ -139,6 +149,10 @@ public class ImmPtlChunkTickets {
                     }
                 }
             }
+        }
+        
+        if (simulate) {
+            chunkPosToTicketInfo.get(chunkPos).lastSimulationGeneration = generation;
         }
     }
     
@@ -223,9 +237,15 @@ public class ImmPtlChunkTickets {
                     }
                     
                     long chunkPos = queue.removeFirstLong();
-                    if (chunkPosToTicketInfo.containsKey(chunkPos)) {
-                        addTicket(distanceManager, chunkPos);
-                        
+                    ChunkTicketInfo info = chunkPosToTicketInfo.get(chunkPos);
+                    if (info != null) {
+                        if (IPConfig.getConfig().enableImmPtlChunkLoading) {
+                            // A stale simulation request is downgraded by the next purge.
+                            info.ticketType = info.lastSimulationGeneration >= 0 ?
+                                TICKET_TYPE : LOADING_TICKET_TYPE;
+                            addTicket(distanceManager, chunkPos, info.ticketType);
+                        }
+                                                
                         waitingForLoading.add(chunkPos);
                     }
                     else {
@@ -236,46 +256,53 @@ public class ImmPtlChunkTickets {
         }
     }
     
-    private static void addTicket(DistanceManager distanceManager, long chunkPos) {
-        if (!IPConfig.getConfig().enableImmPtlChunkLoading) {
-            return;
-        }
-        
-        ChunkPos chunkPosObj = ChunkPos.unpack(chunkPos);
-        ((qouteall.imm_ptl.core.mixin.common.chunk_sync.IEDistanceManager) distanceManager).ip_getTicketStorage().addTicketWithRadius(TICKET_TYPE, chunkPosObj, getLoadingRadius());
+    private static void addTicket(DistanceManager distanceManager, long chunkPos, TicketType type) {
+        ((qouteall.imm_ptl.core.mixin.common.chunk_sync.IEDistanceManager) distanceManager).ip_getTicketStorage()
+            .addTicketWithRadius(type, ChunkPos.unpack(chunkPos), getLoadingRadius());
         
         if (enableDebugRateStat) {
             debugRateStat.hit();
         }
     }
     
+    private static void removeTicket(DistanceManager distanceManager, long chunkPos, TicketType type) {
+        ((qouteall.imm_ptl.core.mixin.common.chunk_sync.IEDistanceManager) distanceManager).ip_getTicketStorage()
+            .removeTicketWithRadius(type, ChunkPos.unpack(chunkPos), getLoadingRadius());
+    }
+    
     public void purge(
         ServerLevel world,
-        LongPredicate shouldKeepLoadingFunc
+        LongPredicate shouldKeepLoadingFunc,
+        int generation
     ) {
         DistanceManager distanceManager = getDistanceManager(world);
         
         chunkPosToTicketInfo.long2ObjectEntrySet().removeIf(e -> {
             long chunkPos = e.getLongKey();
-            ChunkTicketInfo ticketInfo = e.getValue();
+            ChunkTicketInfo info = e.getValue();
             
-            boolean keepLoading = shouldKeepLoadingFunc.test(chunkPos);
-            
-            if (!keepLoading) {
+            if (!shouldKeepLoadingFunc.test(chunkPos)) {
                 waitingForLoading.remove(chunkPos);
+                getQueueByDistance(info.distanceToSource).remove(chunkPos);
                 
-                boolean pendingTicketAdding = getQueueByDistance(ticketInfo.distanceToSource)
-                    .remove(chunkPos);
-                
-                if (!pendingTicketAdding) {
-                    ChunkPos chunkPosObj = ChunkPos.unpack(chunkPos);
-                    ((qouteall.imm_ptl.core.mixin.common.chunk_sync.IEDistanceManager) distanceManager).ip_getTicketStorage().removeTicketWithRadius(TICKET_TYPE, chunkPosObj, getLoadingRadius());
+                if (info.ticketType != null) {
+                    removeTicket(distanceManager, chunkPos, info.ticketType);
                 }
                 return true;
             }
-            else {
-                return false;
+            
+            if (info.ticketType != null) {
+                TicketType wantedType = generation - info.lastSimulationGeneration <= 1 ?
+                    TICKET_TYPE : LOADING_TICKET_TYPE;
+                
+                if (wantedType != info.ticketType) {
+                    // Adding first keeps the chunk level from dropping in between.
+                    addTicket(distanceManager, chunkPos, wantedType);
+                    removeTicket(distanceManager, chunkPos, info.ticketType);
+                    info.ticketType = wantedType;
+                }
             }
+            return false;
         });
     }
     
@@ -302,7 +329,7 @@ public class ImmPtlChunkTickets {
             
             // avoid removing ticket when iterating the ticket set
             List<Ticket> toRemove = tickets.stream()
-                .filter(t -> t.getType() == TICKET_TYPE).toList();
+                .filter(t -> t.getType() == TICKET_TYPE || t.getType() == LOADING_TICKET_TYPE).toList();
             
             ChunkPos chunkPos = ChunkPos.unpack(pos);
             for (Ticket ticket : toRemove) {
