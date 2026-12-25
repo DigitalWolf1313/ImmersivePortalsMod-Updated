@@ -134,6 +134,18 @@ public class Portal extends Entity implements
     
     protected boolean teleportable = true;
     
+    public static final int MAX_VIEW_OPACITY = 16;
+    /** The saved opacity of the view, in dithering steps. */
+    private int viewOpacity = MAX_VIEW_OPACITY;
+    
+    public static final double DEFAULT_VIEW_FADE_DISTANCE = 0.5;
+    /** The view changes its opacity when the camera is closer than this. 0 disables the fade. */
+    public double viewFadeDistance = DEFAULT_VIEW_FADE_DISTANCE;
+    /** The least opacity that the fade leaves, from 0 to 1. 1 means no fading. */
+    public float minViewOpacity = 1;
+    /** Reverses the fade, so the view appears as the camera gets close. */
+    public boolean revealWhenClose = false;
+    
     protected @Nullable PortalShape portalShape;
     
     /**
@@ -384,6 +396,11 @@ public class Portal extends Entity implements
             visible = true;
         }
         
+        setViewOpacity(compoundTag.getIntOr("viewOpacity", MAX_VIEW_OPACITY));
+        viewFadeDistance = compoundTag.getDoubleOr("viewFadeDistance", DEFAULT_VIEW_FADE_DISTANCE);
+        minViewOpacity = compoundTag.getFloatOr("minViewOpacity", 1);
+        revealWhenClose = compoundTag.getBooleanOr("revealWhenClose", false);
+        
         if (compoundTag.contains("renderIrisShadow")) {
             renderIrisShadow = compoundTag.getBooleanOr("renderIrisShadow", false);
         }
@@ -445,6 +462,11 @@ public class Portal extends Entity implements
         compoundTag.putBoolean("isVisible", visible);
         
         compoundTag.putBoolean("renderIrisShadow", renderIrisShadow);
+        
+        compoundTag.putInt("viewOpacity", viewOpacity);
+        compoundTag.putDouble("viewFadeDistance", viewFadeDistance);
+        compoundTag.putFloat("minViewOpacity", minViewOpacity);
+        compoundTag.putBoolean("revealWhenClose", revealWhenClose);
         
         if (commandsOnTeleported != null) {
             ListTag list = new ListTag();
@@ -1543,6 +1565,27 @@ public class Portal extends Entity implements
      */
     public boolean isTeleportChangesScale() {
         return teleportChangesScale;
+    }
+    
+    /** Returns the fraction of the view's pixels that are drawn. */
+    public float getViewOpacity(Vec3 cameraPos) {
+        float opacity = (float) viewOpacity / MAX_VIEW_OPACITY;
+        if (viewFadeDistance <= 0) {
+            return opacity;
+        }
+        double byDistance = getDistanceToNearestPointInPortal(cameraPos) / viewFadeDistance;
+        // A revealed view is complete at half the distance, so it can be seen before crossing.
+        double visibility = revealWhenClose ? 2 - 2 * byDistance : byDistance;
+        return (float) Math.min(opacity, Math.max(minViewOpacity, visibility));
+    }
+    
+    public int getViewOpacitySteps() {
+        return viewOpacity;
+    }
+    
+    /** Clamps the value to the range from 0 to {@link #MAX_VIEW_OPACITY}. */
+    public void setViewOpacity(int steps) {
+        viewOpacity = Math.max(0, Math.min(MAX_VIEW_OPACITY, steps));
     }
     
     public void setFuseView(boolean fuseView) {

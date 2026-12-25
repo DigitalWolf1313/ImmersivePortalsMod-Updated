@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.commands;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.Permissions;
 import com.mojang.brigadier.CommandDispatcher;
@@ -621,6 +623,35 @@ public class PortalCommand {
                     sendMessage(context, "Deleted %d portal entities".formatted(removed.size()));
                 }
             ))
+        );
+        
+        builder.then(Commands.literal("change_view_opacity")
+            .then(Commands.argument("steps", IntegerArgumentType.integer())
+                .executes(context -> processPortalTargetedCommand(
+                    context, portal -> {
+                        int steps = IntegerArgumentType.getInteger(context, "steps");
+                        portal.setViewOpacity(portal.getViewOpacitySteps() + steps);
+                        reloadPortal(portal);
+                        sendMessage(context, "View opacity: " +
+                            portal.getViewOpacitySteps() + "/" + Portal.MAX_VIEW_OPACITY);
+                    }
+                ))
+            )
+        );
+        
+        builder.then(Commands.literal("change_view_fade_distance")
+            .then(Commands.argument("blocks", DoubleArgumentType.doubleArg())
+                .executes(context -> processPortalTargetedCommand(
+                    context, portal -> {
+                        double blocks = DoubleArgumentType.getDouble(context, "blocks");
+                        portal.viewFadeDistance =
+                            Math.max(0.25, Math.min(64, portal.viewFadeDistance + blocks));
+                        reloadPortal(portal);
+                        sendMessage(context, "Fading starts at " + portal.viewFadeDistance + " blocks" +
+                            (portal.minViewOpacity >= 1 ? " (fading is off)" : ""));
+                    }
+                ))
+            )
         );
         
         builder.then(Commands.literal("move_portal")
