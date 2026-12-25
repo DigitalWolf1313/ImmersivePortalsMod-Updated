@@ -28,6 +28,7 @@ import qouteall.imm_ptl.core.miscellaneous.IPortalInitialScreen;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.portal.animation.ClientPortalAnimationManagement;
 import qouteall.imm_ptl.core.portal.animation.StableClientTimer;
+import qouteall.imm_ptl.core.portal_memory.ClientPortalMemory;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
@@ -168,6 +169,25 @@ public abstract class MixinMinecraft implements IEMinecraftClient {
         else {
             LOGGER.info("Client world updated but not counted as cleanup");
         }
+    }
+    
+    // Setting the level of an adopted renderer would rebuild all of its chunks.
+    @WrapOperation(
+        method = "Lnet/minecraft/client/Minecraft;updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;Z)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;setLevel(Lnet/minecraft/client/multiplayer/ClientLevel;)V"
+        )
+    )
+    private void ip_keepAdoptedRenderer(LevelRenderer old, ClientLevel newLevel, Operation<Void> original) {
+        LevelRenderer adopted = ClientPortalMemory.takeAdoptedRenderer();
+        if (adopted == null) {
+            original.call(old, newLevel);
+            return;
+        }
+        
+        // The old renderer keeps its level, because it goes on to show the world that was left.
+        levelRenderer = adopted;
     }
     
     //avoid messing up rendering states in fabulous

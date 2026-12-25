@@ -27,6 +27,9 @@ public class IPConfig implements ConfigData {
     public int maxPortalLayer = 5;
     @ConfigEntry.Category("client")
     @ConfigEntry.Gui.Tooltip
+    public boolean portalMemory = true;
+    @ConfigEntry.Category("client")
+    @ConfigEntry.Gui.Tooltip
     public boolean irisPortalShadow = true;
     @ConfigEntry.Category("client")
     @ConfigEntry.Gui.Tooltip
@@ -185,6 +188,7 @@ public class IPConfig implements ConfigData {
         IPGlobal.enableWarning = enableWarning;
         IPGlobal.enableMirrorCreation = enableMirrorCreation;
         IPGlobal.doCheckGlError = doCheckGlError;
+        IPGlobal.portalMemory = portalMemory;
         IPGlobal.maxPortalLayer = maxPortalLayer;
         IPGlobal.irisPortalShadow = irisPortalShadow;
         IPGlobal.lagAttackProof = lagAttackProof;
