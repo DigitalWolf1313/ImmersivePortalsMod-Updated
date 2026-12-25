@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.compat.iris_compatibility;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3d;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.render.MyGameRenderer;
@@ -42,8 +43,12 @@ public final class IrisTemporalContext {
         
         IrisTemporalViewState parent = current;
         CapturedRenderingState captured = CapturedRenderingState.INSTANCE;
-        Matrix4f modelView = new Matrix4f(captured.getGbufferModelView());
-        Matrix4f projection = new Matrix4f(captured.getGbufferProjection());
+        // Iris leaves the matrices null until a level has been rendered,
+        // and a cross portal view can be the first one.
+        Matrix4fc currentModelView = captured.getGbufferModelView();
+        Matrix4fc currentProjection = captured.getGbufferProjection();
+        Matrix4f modelView = currentModelView == null ? null : new Matrix4f(currentModelView);
+        Matrix4f projection = currentProjection == null ? null : new Matrix4f(currentProjection);
         Vector3d fog = new Vector3d(captured.getFogColor());
         float fogDensity = captured.getFogDensity();
         try {
@@ -51,8 +56,8 @@ public final class IrisTemporalContext {
         }
         finally {
             activate(parent);
-            captured.setGbufferModelView(modelView);
-            captured.setGbufferProjection(projection);
+            if (modelView != null) captured.setGbufferModelView(modelView);
+            if (projection != null) captured.setGbufferProjection(projection);
             captured.setFogColor((float) fog.x, (float) fog.y, (float) fog.z);
             captured.setFogDensity(fogDensity);
             if (Iris.getPipelineManager().getPipelineNullable() instanceof IEIrisNewWorldRenderingPipeline pipeline) {

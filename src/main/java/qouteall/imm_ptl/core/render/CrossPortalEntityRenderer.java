@@ -52,6 +52,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -213,6 +214,8 @@ public class CrossPortalEntityRenderer {
         ClientWorldLoader.CLIENT_DIMENSION_DYNAMIC_REMOVE_EVENT.register(dim -> cleanUp());
     }
     
+    private static final double MAX_SECTION_SEARCH_SIZE = 512;
+    
     private static void cleanUp() {
         collidedEntities.clear();
         candidateEntityStates.clear();
@@ -258,14 +261,21 @@ public class CrossPortalEntityRenderer {
     private static void collectRenderCandidates(ClientLevel world, Portal portal, Map<Entity, List<Portal>> output) {
         AABB portalBox = portal.getBoundingBox();
         
-        McHelper.foreachEntitiesByBoxApproximateRegions(
-            Entity.class, world, portalBox.inflate(RENDER_REACH), 8,
-            entity -> {
-                if (isRenderCandidate(entity, portal)) {
-                    output.computeIfAbsent(entity, e -> new ArrayList<>(2)).add(portal);
-                }
+        Consumer<Entity> collector = entity -> {
+            if (isRenderCandidate(entity, portal)) {
+                output.computeIfAbsent(entity, e -> new ArrayList<>(2)).add(portal);
             }
-        );
+        };
+        
+        // Global portals can span the whole world, which is too large for a search by sections.
+        if (Math.max(portalBox.getXsize(), portalBox.getZsize()) > MAX_SECTION_SEARCH_SIZE) {
+            McHelper.getWorldEntityList(world).forEach(collector);
+        }
+        else {
+            McHelper.foreachEntitiesByBoxApproximateRegions(
+                Entity.class, world, portalBox.inflate(RENDER_REACH), 8, collector
+            );
+        }
     }
     
     private static boolean isRenderCandidate(Entity entity, Portal portal) {
