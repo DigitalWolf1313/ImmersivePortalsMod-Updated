@@ -280,6 +280,10 @@ public class PortalManipulation {
         to.animation.defaultAnimation = from.animation.defaultAnimation.copy();
         to.setIsVisible(from.isVisible());
         to.setRenderIrisShadow(from.getRenderIrisShadow());
+        to.setViewOpacity(from.getViewOpacitySteps());
+        to.viewFadeDistance = from.viewFadeDistance;
+        to.minViewOpacity = from.minViewOpacity;
+        to.revealWhenClose = from.revealWhenClose;
         
         if (includeSpecialProperties) {
             to.portalTag = from.portalTag;

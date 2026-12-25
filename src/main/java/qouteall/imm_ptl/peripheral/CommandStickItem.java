@@ -293,6 +293,33 @@ public class CommandStickItem extends Item {
             "make_visible", "nbt {isVisible:true}"
         );
         registerPortalSubCommandStick(
+            "increase_view_opacity", "change_view_opacity 1"
+        );
+        registerPortalSubCommandStick(
+            "decrease_view_opacity", "change_view_opacity -1"
+        );
+        registerPortalSubCommandStick(
+            "fade_when_close", "nbt {minViewOpacity:0,revealWhenClose:false}"
+        );
+        registerPortalSubCommandStick(
+            "fade_partly_when_close", "nbt {minViewOpacity:0.5,revealWhenClose:false}"
+        );
+        registerPortalSubCommandStick(
+            "disable_close_fade", "nbt {minViewOpacity:1}"
+        );
+        registerPortalSubCommandStick(
+            "appear_when_close", "nbt {minViewOpacity:0,revealWhenClose:true,viewFadeDistance:4}"
+        );
+        registerPortalSubCommandStick(
+            "appear_partly_when_close", "nbt {minViewOpacity:0.5,revealWhenClose:true,viewFadeDistance:4}"
+        );
+        registerPortalSubCommandStick(
+            "increase_view_fade_distance", "change_view_fade_distance 0.25"
+        );
+        registerPortalSubCommandStick(
+            "decrease_view_fade_distance", "change_view_fade_distance -0.25"
+        );
+        registerPortalSubCommandStick(
             "enable_portal_shadows", "nbt {renderIrisShadow:true}"
         );
         registerPortalSubCommandStick(

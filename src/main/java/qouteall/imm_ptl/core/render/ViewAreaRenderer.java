@@ -106,16 +106,19 @@ public class ViewAreaRenderer {
         
         Vec3 originRelativeToCamera = portal.getOriginPos().subtract(cameraPos);
         
+        // The area shaders dither the view by this alpha.
+        float opacity = portal.getViewOpacity(cameraPos);
+        
         TriangleConsumer vertexOutput = (p0x, p0y, p0z, p1x, p1y, p1z, p2x, p2y, p2z) -> {
             bufferBuilder
                 .addVertex((float) p0x, (float) p0y, (float) p0z)
-                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f);
+                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, opacity);
             bufferBuilder
                 .addVertex((float) p1x, (float) p1y, (float) p1z)
-                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f);
+                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, opacity);
             bufferBuilder
                 .addVertex((float) p2x, (float) p2y, (float) p2z)
-                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0f);
+                .setColor((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, opacity);
         };
         
         portal.renderViewAreaMesh(originRelativeToCamera, vertexOutput);
