@@ -268,6 +268,7 @@ public class ImmPtlNetworkConfig {
                 // serverProtocolInfo will always be nul
                 // it will become not null when receiving ImmPtl config packet
                 serverVersion = null;
+                missingWarningShown = false;
             }
         );
         
@@ -278,7 +279,10 @@ public class ImmPtlNetworkConfig {
     
     private static void onClientJoin() {
         if (serverVersion == null) {
-            warnServerMissingImmPtl();
+            if (!missingWarningShown) {
+                missingWarningShown = true;
+                warnServerMissingImmPtl();
+            }
         }
         else {
             if (serverVersion.isNormalVersion() &&
@@ -301,6 +305,9 @@ public class ImmPtlNetworkConfig {
             }
         }
     }
+    
+    /** A proxy can send a new login on each dimension change, so the warning shows once for each connection. */
+    private static boolean missingWarningShown;
     
     // used on client
     private static @Nullable ImmPtlNetworkConfig.ModVersion serverVersion = null;
