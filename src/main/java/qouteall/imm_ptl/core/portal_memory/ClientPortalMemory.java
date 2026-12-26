@@ -1221,8 +1221,10 @@ public class ClientPortalMemory {
             portal.setRotation(DQuaternion.rotationByDegrees(new Vec3(0, 1, 0), angle));
         }
         
-        // Without the server companion the server does not know this portal, so the client must not teleport.
+        // Without the server companion the server does not know this portal,
+        // so the client must not teleport or interact through it.
         portal.setTeleportable(companion);
+        portal.setInteractable(companion);
         if (!companion) {
             portal.viewFadeDistance = VIEW_FADE_DISTANCE;
             portal.minViewOpacity = 0;
