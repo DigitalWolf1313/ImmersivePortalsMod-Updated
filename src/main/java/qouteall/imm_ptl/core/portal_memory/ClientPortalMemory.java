@@ -14,6 +14,38 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import qouteall.imm_ptl.core.block_manipulation.BlockManipulationClient;
+import qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import qouteall.imm_ptl.core.network.CompanionPayloads;
+import qouteall.q_misc_util.platform.net.ClientPlayNetworking;
+import java.util.function.Consumer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.clock.ClockNetworkState;
 import net.minecraft.world.clock.WorldClock;
@@ -21,6 +53,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -98,6 +131,12 @@ public class ClientPortalMemory {
     private static final Map<End, List<Portal>> spawned = new HashMap<>();
     private static final Map<End, ClientLevel> loadedInto = new HashMap<>();
     
+    private record Arrival(ResourceKey<Level> dim, Vec3 pos) {}
+    
+    /** The end portals of the server companion. Their height is the size along z. */
+    private static final Map<End, Arrival> endLinks = new HashMap<>();
+    private static final Map<End, Portal> endSpawned = new HashMap<>();
+    
     /** A clock as last seen in a dimension that uses it, with the game time of that world. */
     record KnownClock(long totalTicks, float rate, long gameTime, long millis) {}
     
@@ -154,11 +193,304 @@ public class ClientPortalMemory {
     private static @Nullable ClientLevel keptWorld;
     private static @Nullable ClientWorldLoader.WorldRenderers keptRenderers;
     
+    /** The server companion sends live links, chunks and entities, so nothing is remembered. */
+    private static boolean companion;
+    
+    public static boolean isCompanion() {
+        return companion;
+    }
+    
+    /** The dimension that the server companion has the player in, which lags behind the client after a crossing. */
+    private static @Nullable ResourceKey<Level> serverDim;
+    
+    /**
+     * Vanilla packets do not name their dimension, so the ones that change a world
+     * are handled in the world that the server has the player in.
+     * Returns false when the packet can be handled as usual.
+     */
+    public static boolean handleInServerWorld(Packet<?> packet, Runnable handle) {
+        ClientLevel current = Minecraft.getInstance().level;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (serverDim == null || current == null || player == null || current.dimension() == serverDim ||
+            !changesWorld(packet, player.getId())
+        ) {
+            return false;
+        }
+        inRemoteWorld(serverDim, world -> handle.run());
+        return true;
+    }
+    
+    private static boolean changesWorld(Packet<?> packet, int playerId) {
+        // The player's own entity is already in the new world.
+        if (packet instanceof ClientboundSetEntityDataPacket p) return p.id() != playerId;
+        if (packet instanceof ClientboundSetEntityMotionPacket p) return p.id() != playerId;
+        if (packet instanceof ClientboundUpdateAttributesPacket p) return p.getEntityId() != playerId;
+        
+        return packet instanceof ClientboundLevelChunkWithLightPacket ||
+            packet instanceof ClientboundForgetLevelChunkPacket ||
+            packet instanceof ClientboundLightUpdatePacket ||
+            packet instanceof ClientboundChunksBiomesPacket ||
+            packet instanceof ClientboundBlockUpdatePacket ||
+            packet instanceof ClientboundSectionBlocksUpdatePacket ||
+            packet instanceof ClientboundBlockEntityDataPacket ||
+            packet instanceof ClientboundBlockEventPacket ||
+            packet instanceof ClientboundBlockDestructionPacket ||
+            packet instanceof ClientboundBundlePacket ||
+            packet instanceof ClientboundAddEntityPacket ||
+            packet instanceof ClientboundRemoveEntitiesPacket ||
+            packet instanceof ClientboundMoveEntityPacket ||
+            packet instanceof ClientboundTeleportEntityPacket ||
+            packet instanceof ClientboundEntityPositionSyncPacket ||
+            packet instanceof ClientboundRotateHeadPacket ||
+            packet instanceof ClientboundSetEquipmentPacket ||
+            packet instanceof ClientboundSetPassengersPacket ||
+            packet instanceof ClientboundEntityEventPacket ||
+            packet instanceof ClientboundAnimatePacket ||
+            packet instanceof ClientboundLevelEventPacket ||
+            packet instanceof ClientboundLevelParticlesPacket ||
+            packet instanceof ClientboundSoundPacket;
+    }
+    
+    private static End toEnd(CompanionPayloads.End e) {
+        dimTypes.put(e.dim(), e.dimType());
+        return new End(e.dim(), e.min(), e.alongX() ? Direction.Axis.X : Direction.Axis.Z, e.width(), e.height());
+    }
+    
+    private static void removeSpawned(End end) {
+        List<Portal> old = spawned.remove(end);
+        if (old != null) {
+            old.forEach(p -> ((ClientLevel) p.level()).removeEntity(p.getId(), Portal.RemovalReason.DISCARDED));
+        }
+    }
+    
+    private static void onCompanionLinks(CompanionPayloads.Links payload) {
+        if (!companion) {
+            LOGGER.info("The server runs the server companion");
+            companion = true;
+            List.copyOf(spawned.keySet()).forEach(ClientPortalMemory::removeSpawned);
+            links.clear();
+            views.clear();
+            departedFrom = null;
+            expectedArrival = null;
+        }
+        Map<End, End> updated = new HashMap<>();
+        payload.links().forEach(l -> updated.put(toEnd(l.from()), toEnd(l.to())));
+        for (End end : List.copyOf(spawned.keySet())) {
+            if (!java.util.Objects.equals(links.get(end), updated.get(end))) {
+                if (!updated.containsKey(end)) {
+                    restorePortalBlocks((ClientLevel) spawned.get(end).getFirst().level(), end);
+                }
+                removeSpawned(end);
+            }
+        }
+        links.clear();
+        links.putAll(updated);
+    }
+    
+    private static void onCompanionEndLinks(CompanionPayloads.EndLinks payload) {
+        Map<End, Arrival> updated = new HashMap<>();
+        payload.links().forEach(l -> {
+            End to = toEnd(l.to());
+            updated.put(toEnd(l.from()), new Arrival(to.dim(), l.destination()));
+        });
+        for (End end : List.copyOf(endSpawned.keySet())) {
+            if (java.util.Objects.equals(endLinks.get(end), updated.get(end))) {
+                continue;
+            }
+            ClientLevel level = (ClientLevel) endSpawned.get(end).level();
+            removeEndPortal(end);
+            if (!updated.containsKey(end)) {
+                restoreEndPortalBlocks(level, end);
+            }
+        }
+        endLinks.clear();
+        endLinks.putAll(updated);
+    }
+    
+    private static void removeEndPortal(End end) {
+        Portal old = endSpawned.remove(end);
+        if (old != null) {
+            ((ClientLevel) old.level()).removeEntity(old.getId(), Portal.RemovalReason.DISCARDED);
+        }
+    }
+    
+    private static void tickEndPortals(ClientLevel level, LocalPlayer player) {
+        endLinks.forEach((here, arrival) -> {
+            if (here.dim() != level.dimension() || !isLoaded(level, here.min()) ||
+                !isLoaded(level, here.min().offset(here.width() - 1, 0, here.height() - 1))
+            ) {
+                return;
+            }
+            BlockState state = level.getBlockState(here.min());
+            if (!state.is(Blocks.END_PORTAL) && !state.is(Blocks.LIGHT)) {
+                removeEndPortal(here);
+                return;
+            }
+            
+            inRemoteWorld(arrival.dim(), world -> {});
+            hideEndPortalBlocks(level, here);
+            Portal portal = endSpawned.get(here);
+            if (portal == null || portal.isRemoved()) {
+                portal = spawnEndPortal(level, here, arrival);
+                endSpawned.put(here, portal);
+            }
+            portal.setTeleportable(player.getVehicle() == null);
+        });
+    }
+    
+    private static Portal spawnEndPortal(ClientLevel level, End here, Arrival arrival) {
+        Portal portal = Portal.ENTITY_TYPE.create(level, EntitySpawnReason.LOAD);
+        portal.setId(nextEntityId--);
+        // The height of the surface is the top of the vanilla end portal block.
+        portal.setOriginPos(new Vec3(
+            here.min().getX() + here.width() / 2.0, here.min().getY() + 0.75,
+            here.min().getZ() + here.height() / 2.0
+        ));
+        portal.setOrientationAndSize(new Vec3(0, 0, 1), new Vec3(1, 0, 0), here.height(), here.width());
+        portal.setDestinationDimension(arrival.dim());
+        portal.setDestination(arrival.pos());
+        // The server companion cannot apply interactions through end portals.
+        portal.setInteractable(false);
+        // A client that sinks into solid blocks under the portal would be pulled back by the server.
+        portal.setCrossPortalCollisionEnabled(false);
+        level.addEntity(portal);
+        return portal;
+    }
+    
+    private static void hideEndPortalBlocks(ClientLevel level, End end) {
+        for (int x = 0; x < end.width(); x++) {
+            for (int z = 0; z < end.height(); z++) {
+                BlockPos pos = end.min().offset(x, 0, z);
+                if (level.getBlockState(pos).is(Blocks.END_PORTAL)) {
+                    hideBlock(level, pos);
+                }
+            }
+        }
+    }
+    
+    private static void restoreEndPortalBlocks(ClientLevel level, End end) {
+        for (int x = 0; x < end.width(); x++) {
+            for (int z = 0; z < end.height(); z++) {
+                BlockPos pos = end.min().offset(x, 0, z);
+                if (level.getBlockState(pos).is(Blocks.LIGHT)) {
+                    level.setBlock(pos, Blocks.END_PORTAL.defaultBlockState(), 18);
+                }
+            }
+        }
+    }
+    
+    /** An invisible light block keeps the light that the portal block gives off. */
+    private static void hideBlock(ClientLevel level, BlockPos pos) {
+        int light = level.getBlockState(pos).getLightEmission();
+        level.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, light), 18);
+    }
+    
+    /** Runs the action with the given dimension as the packet listener's world. */
+    private static void inRemoteWorld(ResourceKey<Level> dim, Consumer<ClientLevel> action) {
+        ClientLevel current = Minecraft.getInstance().level;
+        if (current == null || current.dimension() == dim || !dimTypes.containsKey(dim)) {
+            return;
+        }
+        ClientWorldLoader.dimIdToDimTypeId = new HashMap<>(dimTypes);
+        ClientLevel world = ClientWorldLoader.getWorld(dim);
+        ClientWorldLoader.withSwitchedWorld(world, () -> action.accept(world));
+    }
+    
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void onCompanionRedirected(CompanionPayloads.Redirected payload) {
+        Runnable handle = () -> ((Packet) payload.packet()).handle(Minecraft.getInstance().getConnection());
+        ClientLevel current = Minecraft.getInstance().level;
+        if (current != null && current.dimension() == payload.dim()) {
+            handle.run();
+        }
+        else {
+            inRemoteWorld(payload.dim(), world -> handle.run());
+        }
+    }
+    
+    /**
+     * The server adds an entity again when its tracking changes hands.
+     * Recreating the entity would snap its pose, so the existing one is kept.
+     */
+    public static boolean keepExistingEntity(ClientLevel level, ClientboundAddEntityPacket packet) {
+        if (!companion) {
+            return false;
+        }
+        Entity entity = level.getEntity(packet.getId());
+        if (entity == null || !entity.getUUID().equals(packet.getUUID()) || entity.getType() != packet.getType()) {
+            return false;
+        }
+        Vec3 pos = new Vec3(packet.getX(), packet.getY(), packet.getZ());
+        entity.syncPacketPositionCodec(pos.x, pos.y, pos.z);
+        entity.moveOrInterpolateTo(pos, packet.getYRot(), packet.getXRot());
+        entity.lerpHeadTo(packet.getYHeadRot());
+        return true;
+    }
+    
+    /**
+     * Wraps a packet that acts through portals, so that the server companion knows where to apply it.
+     * Returns null when the packet needs no wrapping.
+     */
+    public static @Nullable Packet<?> wrapCompanionInteraction(Packet<?> packet) {
+        if (!companion || !CompanionPayloads.Interact.supports(packet) ||
+            packet instanceof ServerboundPlayerActionPacket action &&
+                !BlockManipulationServer.isAttackingAction(action.getAction())
+        ) {
+            return null;
+        }
+        // An unknown portal leaves the path short, and then the server rejects the packet.
+        List<CompanionPayloads.Step> path = new ArrayList<>();
+        for (java.util.UUID id : BlockManipulationClient.remotePortalChain) {
+            spawned.entrySet().stream()
+                .filter(e -> e.getValue().stream().anyMatch(p -> p.getUUID().equals(id)))
+                .findFirst()
+                .ifPresent(e -> path.add(new CompanionPayloads.Step(e.getKey().dim(), e.getKey().min())));
+        }
+        return ClientPlayNetworking.createServerboundPacket(new CompanionPayloads.Interact(path, packet));
+    }
+    
+    /** Returns false when the server does not run the server companion. */
+    public static boolean sendCompanionTeleport(Portal portal, Vec3 newEyePos) {
+        if (!companion) {
+            return false;
+        }
+        spawned.forEach((end, portals) -> {
+            if (portals.contains(portal)) {
+                sendTeleport(end, newEyePos);
+            }
+        });
+        endSpawned.forEach((end, endPortal) -> {
+            if (endPortal == portal) {
+                sendTeleport(end, newEyePos);
+            }
+        });
+        return true;
+    }
+    
+    private static void sendTeleport(End from, Vec3 newEyePos) {
+        if (serverDim == null) {
+            serverDim = from.dim();
+        }
+        Minecraft.getInstance().getConnection().send(ClientPlayNetworking.createServerboundPacket(
+            new CompanionPayloads.Teleport(from.dim(), from.min(), newEyePos)
+        ));
+        LOGGER.info("Companion teleport from {}", from);
+    }
+    
     public static void init() {
+        ClientPlayNetworking.registerGlobalReceiver(
+            CompanionPayloads.Status.TYPE, (p, c) -> ImmPtlNetworkConfig.onCompanionStatus(p)
+        );
+        ClientPlayNetworking.registerGlobalReceiver(CompanionPayloads.Links.TYPE, (p, c) -> onCompanionLinks(p));
+        ClientPlayNetworking.registerGlobalReceiver(CompanionPayloads.EndLinks.TYPE, (p, c) -> onCompanionEndLinks(p));
+        ClientPlayNetworking.registerGlobalReceiver(CompanionPayloads.Arrived.TYPE, (p, c) -> serverDim = p.dim());
+        ClientPlayNetworking.registerGlobalReceiver(CompanionPayloads.Redirected.TYPE, (p, c) -> onCompanionRedirected(p));
+        
         IPGlobal.POST_CLIENT_TICK_EVENT.register(ClientPortalMemory::tick);
         
         IPCGlobal.CLIENT_CLEANUP_EVENT.register(() -> {
             spawned.clear();
+            endSpawned.clear();
             loadedInto.clear();
             clockLevel = null;
         });
@@ -166,6 +498,7 @@ public class ClientPortalMemory {
         IPCGlobal.CLIENT_EXIT_EVENT.register(() -> {
             dimTypes.clear();
             links.clear();
+            endLinks.clear();
             views.clear();
             knownClocks.clear();
             departedFrom = null;
@@ -178,6 +511,8 @@ public class ClientPortalMemory {
             portalTime = 0;
             portalCooldown = 0;
             barShown = false;
+            companion = false;
+            serverDim = null;
         });
     }
     
@@ -186,7 +521,10 @@ public class ClientPortalMemory {
             storageOpened = true;
             storage = PortalMemoryStorage.forCurrentServer();
             if (storage != null) {
-                storage.loadIndex(dimTypes, links);
+                // The server companion sends the links, so saved ones must not be mixed in.
+                if (!companion) {
+                    storage.loadIndex(dimTypes, links);
+                }
                 storage.loadClocks(knownClocks);
             }
         }
@@ -404,7 +742,7 @@ public class ClientPortalMemory {
     /** Must be called before the chunk is dropped, so that the snapshot still contains it. */
     public static void onServerUnload(ClientLevel level) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (!IPGlobal.portalMemory || ImmPtlNetworkConfig.doesServerHaveImmPtl() || player == null ||
+        if (!IPGlobal.portalMemory || ImmPtlNetworkConfig.doesServerHaveImmPtl() || companion || player == null ||
             level != Minecraft.getInstance().level || departure != null && departure.level() == level
         ) {
             return;
@@ -435,7 +773,8 @@ public class ClientPortalMemory {
         LocalPlayer player = Minecraft.getInstance().player;
         Departure early = departure;
         departure = null;
-        if (ImmPtlNetworkConfig.doesServerHaveImmPtl() || level == null || player == null) {
+        serverDim = null;
+        if (ImmPtlNetworkConfig.doesServerHaveImmPtl() || companion || level == null || player == null) {
             return;
         }
         if (level.dimension() == newDim) {
@@ -473,7 +812,7 @@ public class ClientPortalMemory {
         Departure early = departure;
         departure = null;
         reconfiguration = null;
-        if (ImmPtlNetworkConfig.doesServerHaveImmPtl() || level == null || player == null) {
+        if (ImmPtlNetworkConfig.doesServerHaveImmPtl() || companion || level == null || player == null) {
             return;
         }
         if (!IPGlobal.portalMemory) {
@@ -639,6 +978,26 @@ public class ClientPortalMemory {
     }
     
     /**
+     * Hides the linked portal blocks as soon as the server sends them,
+     * so that they are never rendered and never start the portal overlay.
+     */
+    public static void onServerBlocksApplied(ClientLevel level) {
+        if (!companion) {
+            return;
+        }
+        for (End end : links.keySet()) {
+            if (end.dim() == level.dimension() && isPortal(level, end.at(0, 0))) {
+                hidePortalBlocks(level, end);
+            }
+        }
+        for (End end : endLinks.keySet()) {
+            if (end.dim() == level.dimension() && level.getBlockState(end.min()).is(Blocks.END_PORTAL)) {
+                hideEndPortalBlocks(level, end);
+            }
+        }
+    }
+    
+    /**
      * Only the client's blocks change, so the server still teleports the player.
      * The known shape flag stops neighbor updates from affecting the frame.
      */
@@ -646,7 +1005,7 @@ public class ClientPortalMemory {
         for (int w = 0; w < end.width(); w++) {
             for (int h = 0; h < end.height(); h++) {
                 if (isPortal(level, end.at(w, h))) {
-                    level.setBlock(end.at(w, h), Blocks.AIR.defaultBlockState(), 18);
+                    hideBlock(level, end.at(w, h));
                 }
             }
         }
@@ -660,14 +1019,21 @@ public class ClientPortalMemory {
             return;
         }
         
-        openStorage();
-        ticksSinceChange++;
-        dropUnsentChunks(level);
-        discardStaleDeparture(level, player);
+        // The portal memory setting only controls remembered views, so companion views ignore it.
+        if (!companion) {
+            openStorage();
+            ticksSinceChange++;
+            dropUnsentChunks(level);
+            discardStaleDeparture(level, player);
+            
+            if (!IPGlobal.portalMemory) {
+                removeViews(level, player);
+                return;
+            }
+        }
         
-        if (!IPGlobal.portalMemory) {
-            removeViews(level, player);
-            return;
+        if (companion) {
+            tickEndPortals(level, player);
         }
         
         if (departedFrom != null) {
@@ -677,7 +1043,7 @@ public class ClientPortalMemory {
         for (var entry : List.copyOf(links.entrySet())) {
             End here = entry.getKey();
             End there = entry.getValue();
-            if (here.dim() != level.dimension() || getView(there) == null) {
+            if (here.dim() != level.dimension() || !companion && getView(there) == null) {
                 continue;
             }
             if (!isFrameLoaded(level, here)) {
@@ -686,7 +1052,9 @@ public class ClientPortalMemory {
             
             if (!isFrameIntact(level, here)) {
                 links.remove(here);
-                saveIndex();
+                if (!companion) {
+                    saveIndex();
+                }
                 List<Portal> old = spawned.remove(here);
                 if (old != null) {
                     old.forEach(p -> level.removeEntity(p.getId(), Portal.RemovalReason.DISCARDED));
@@ -694,17 +1062,27 @@ public class ClientPortalMemory {
                 continue;
             }
             
-            loadView(there);
+            if (companion) {
+                inRemoteWorld(there.dim(), world -> {});
+            }
+            else {
+                loadView(there);
+            }
             hidePortalBlocks(level, here);
             
             List<Portal> portals = spawned.get(here);
             if (portals == null || portals.stream().anyMatch(Portal::isRemoved)) {
                 spawned.put(here, List.of(spawn(level, here, there, 1), spawn(level, here, there, -1)));
             }
+            if (companion) {
+                spawned.get(here).forEach(p -> p.setTeleportable(player.getVehicle() == null));
+            }
         }
         
-        showTeleportProgress(level, player);
-        updateViewOpacity(level, player);
+        if (!companion) {
+            showTeleportProgress(level, player);
+            updateViewOpacity(level, player);
+        }
     }
     
     /** Removes the views and restores the hidden portal blocks. The saved memory is kept. */
@@ -732,7 +1110,7 @@ public class ClientPortalMemory {
             .setValue(BlockStateProperties.HORIZONTAL_AXIS, end.axis());
         for (int w = 0; w < end.width(); w++) {
             for (int h = 0; h < end.height(); h++) {
-                if (level.getBlockState(end.at(w, h)).isAir()) {
+                if (level.getBlockState(end.at(w, h)).is(Blocks.LIGHT)) {
                     level.setBlock(end.at(w, h), state, 18);
                 }
             }
@@ -837,14 +1215,18 @@ public class ClientPortalMemory {
         portal.setDestination(there.center());
         
         // Vanilla turns the player by 90 degrees of yaw when the two axes differ.
+        // Vanilla turns the same way in both directions, but companion portals must undo each other.
         if (here.axis() != there.axis()) {
-            portal.setRotation(DQuaternion.rotationByDegrees(new Vec3(0, 1, 0), -90));
+            double angle = companion && here.axis() == Direction.Axis.Z ? 90 : -90;
+            portal.setRotation(DQuaternion.rotationByDegrees(new Vec3(0, 1, 0), angle));
         }
         
-        // The server does not know this portal, so the client must never teleport through it.
-        portal.setTeleportable(false);
-        portal.viewFadeDistance = VIEW_FADE_DISTANCE;
-        portal.minViewOpacity = 0;
+        // Without the server companion the server does not know this portal, so the client must not teleport.
+        portal.setTeleportable(companion);
+        if (!companion) {
+            portal.viewFadeDistance = VIEW_FADE_DISTANCE;
+            portal.minViewOpacity = 0;
+        }
         level.addEntity(portal);
         return portal;
     }

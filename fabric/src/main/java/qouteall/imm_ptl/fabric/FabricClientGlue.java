@@ -30,6 +30,9 @@ final class FabricClientGlue {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
             qouteall.q_misc_util.platform.net.ClientPlayConnectionEvents.JOIN.invoker().onPlayReady(handler, sender, client)
         );
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+            qouteall.q_misc_util.platform.net.ClientPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(handler, client)
+        );
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
             ScreenEvents.afterExtract(screen).register((s, graphics) ->
                 qouteall.q_misc_util.platform.event.ScreenEvents.fireAfterExtract(s, graphics)

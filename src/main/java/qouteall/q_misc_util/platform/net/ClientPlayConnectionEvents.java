@@ -17,10 +17,23 @@ public final class ClientPlayConnectionEvents {
             }
         }
     );
+    public static final Event<Disconnect> DISCONNECT = EventFactory.createArrayBacked(
+        Disconnect.class,
+        listeners -> (handler, client) -> {
+            for (Disconnect listener : listeners) {
+                listener.onPlayDisconnect(handler, client);
+            }
+        }
+    );
     
     @FunctionalInterface
     public interface Join {
         void onPlayReady(Object handler, Object sender, Minecraft client);
+    }
+
+    @FunctionalInterface
+    public interface Disconnect {
+        void onPlayDisconnect(Object handler, Minecraft client);
     }
     
     private ClientPlayConnectionEvents() {

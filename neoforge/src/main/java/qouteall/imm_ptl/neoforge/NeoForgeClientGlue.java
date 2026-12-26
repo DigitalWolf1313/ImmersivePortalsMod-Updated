@@ -89,6 +89,9 @@ final class NeoForgeClientGlue {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) ->
             ClientLoginConnectionEvents.INIT.invoker().onLoginStart(null, Minecraft.getInstance())
         );
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) ->
+            ClientPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(null, Minecraft.getInstance())
+        );
         NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent event) -> {
             CommandDispatcher<ClientCommandSource> shared = new CommandDispatcher<>();
             ClientCommandRegistrationCallback.EVENT.invoker().register(shared, event.getBuildContext());
