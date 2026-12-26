@@ -11,12 +11,14 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.ducks.IESoundEngine;
 import qouteall.imm_ptl.core.ducks.IESoundManager;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal_memory.ClientPortalMemory;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 
 import java.util.Comparator;
@@ -173,8 +175,50 @@ public class CrossPortalSound {
             }
         ).orElse(null);
         
+        if (result == null && ClientPortalMemory.isCompanion() && !isPlayerWorld(soundWorld)) {
+            result = createSoundThroughViewPortal(
+                soundWorld, soundEvent, soundSource, soundPos, soundVol, soundPitch, seed,
+                soundRadius, playerCameraPos
+            );
+        }
+        
         soundWorld.getProfiler().pop();
         
+        return result;
+    }
+    
+    /**
+     * Transfers a sound through a portal in the player's world that leads to the sound's world.
+     * The server companion's portals have no portal in the far world that leads back.
+     */
+    @Nullable
+    private static SimpleSoundInstance createSoundThroughViewPortal(
+        ClientLevel soundWorld, SoundEvent soundEvent, SoundSource soundSource, Vec3 soundPos,
+        float soundVol, float soundPitch, long seed, double soundRadius, Vec3 playerCameraPos
+    ) {
+        SimpleSoundInstance result = null;
+        double closest = Double.MAX_VALUE;
+        for (Portal portal : IPMcHelper.getNearbyPortalList(
+            ClientWorldLoader.getWorld(RenderStates.originalPlayerDimension),
+            playerCameraPos, IPGlobal.maxNormalPortalRadius,
+            portal -> portal.getDestDim() == soundWorld.dimension()
+        )) {
+            // The sound source as seen from the player's side of the portal.
+            Vec3 apparentPos = portal.inverseTransformPoint(soundPos);
+            Vec3 exitPoint = portal.getNearestPointInPortal(apparentPos);
+            double distance = apparentPos.distanceTo(exitPoint);
+            if (distance >= closest || !exitPoint.closerThan(playerCameraPos, soundRadius)) {
+                continue;
+            }
+            closest = distance;
+            float volumeMultiplier =
+                Math.max(0, 1 - (float) (playerCameraPos.distanceTo(exitPoint) / VOLUME_RADIUS_MULT));
+            float volume = Math.max(0, soundVol - (float) distance / VOLUME_RADIUS_MULT) * volumeMultiplier;
+            result = new SimpleSoundInstance(
+                soundEvent, soundSource, volume, soundPitch, RandomSource.create(seed),
+                exitPoint.x(), exitPoint.y(), exitPoint.z()
+            );
+        }
         return result;
     }
     

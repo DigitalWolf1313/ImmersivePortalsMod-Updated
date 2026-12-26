@@ -28,6 +28,7 @@ import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.block_manipulation.BlockManipulationClient;
 import qouteall.imm_ptl.core.block_manipulation.BlockManipulationServer;
 import qouteall.imm_ptl.core.ducks.IEClientPlayerInteractionManager;
+import qouteall.imm_ptl.core.portal_memory.ClientPortalMemory;
 import qouteall.q_misc_util.api.McRemoteProcedureCall;
 
 @Mixin(MultiPlayerGameMode.class)
@@ -153,6 +154,11 @@ public abstract class MixinMultiPlayerGameMode implements IEClientPlayerInteract
     
     private static Packet<?> ip_redirectPacket(Packet<?> packet) {
         if (ClientWorldLoader.getIsWorldSwitched()) {
+            Packet<?> companion = ClientPortalMemory.wrapCompanionInteraction(packet);
+            if (companion != null) {
+                return companion;
+            }
+            
             ResourceKey<Level> dimension = Minecraft.getInstance().level.dimension();
             if (packet instanceof ServerboundPlayerActionPacket playerActionPacket) {
                 if (BlockManipulationServer.isAttackingAction(playerActionPacket.getAction())) {
