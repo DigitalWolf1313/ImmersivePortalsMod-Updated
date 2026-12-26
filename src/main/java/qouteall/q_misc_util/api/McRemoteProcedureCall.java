@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientCommonPacketListener;
 import net.minecraft.network.protocol.common.ServerCommonPacketListener;
 import net.minecraft.server.level.ServerPlayer;
+import qouteall.imm_ptl.core.network.ImmPtlNetworkConfig;
 import qouteall.q_misc_util.ImplRemoteProcedureCall;
 
 /**
@@ -147,6 +148,10 @@ public class McRemoteProcedureCall {
     public static void tellServerToInvoke(
         String methodPath, Object... arguments
     ) {
+        // NeoForge throws when a payload is sent to a server that has not registered it.
+        if (!ImmPtlNetworkConfig.doesServerHaveImmPtl()) {
+            return;
+        }
         var packet = createPacketToSendToServer(methodPath, arguments);
         Minecraft.getInstance().getConnection().send(packet);
     }
