@@ -442,6 +442,11 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         cancellable = true
     )
     private void onHandleAddEntity(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+        if (ClientPortalMemory.keepExistingEntity(level, packet)) {
+            ci.cancel();
+            return;
+        }
+        
         int entityId = packet.getId();
         
         Entity existingEntity = level.getEntity(entityId);
@@ -500,6 +505,15 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         }
     }
     
+    @Inject(
+        method = {"handleLevelChunkWithLight", "handleBlockUpdate", "handleChunkBlocksUpdate"},
+        at = @At("TAIL")
+    )
+    private void ip_hideLinkedPortalBlocks(CallbackInfo ci) {
+        ClientPortalMemory.onServerBlocksApplied(level);
+    }
+    
+    // for debugging
     @Inject(
         method = "handleForgetLevelChunk",
         at = @At(

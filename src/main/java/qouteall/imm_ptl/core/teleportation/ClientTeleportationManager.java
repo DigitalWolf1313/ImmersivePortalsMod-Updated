@@ -45,6 +45,7 @@ import qouteall.imm_ptl.core.network.PacketRedirectionClient;
 import qouteall.imm_ptl.core.platform_specific.O_O;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal_memory.ClientPortalMemory;
 import qouteall.imm_ptl.core.portal.PortalExtension;
 import qouteall.imm_ptl.core.portal.animation.ClientPortalAnimationManagement;
 import qouteall.imm_ptl.core.portal.animation.StableClientTimer;
@@ -383,13 +384,15 @@ public class ClientTeleportationManager {
         
         ClientScaleUtils.onClientPlayerTeleported(portal);
         
-        player.connection.send(ClientPlayNetworking.createServerboundPacket(
-            new ImmPtlNetworking.TeleportPacket(
-                PortalAPI.clientDimKeyToInt(fromDimension),
-                thisTickEyePos,
-                portal.getUUID()
-            )
-        ));
+        if (!ClientPortalMemory.sendCompanionTeleport(portal, newThisTickEyePos)) {
+            player.connection.send(ClientPlayNetworking.createServerboundPacket(
+                new ImmPtlNetworking.TeleportPacket(
+                    PortalAPI.clientDimKeyToInt(fromDimension),
+                    thisTickEyePos,
+                    portal.getUUID()
+                )
+            ));
+        }
         
         PortalCollisionHandler.updateCollidingPortalAfterTeleportation(
             player, newThisTickEyePos, newLastTickEyePos

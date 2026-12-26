@@ -172,6 +172,14 @@ public class ImmPtlNetworking {
     }
     
     public static void init() {
+        PayloadTypeRegistry.clientboundPlay().register(CompanionPayloads.Status.TYPE, CompanionPayloads.Status.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CompanionPayloads.Links.TYPE, CompanionPayloads.Links.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CompanionPayloads.EndLinks.TYPE, CompanionPayloads.EndLinks.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CompanionPayloads.Redirected.TYPE, CompanionPayloads.Redirected.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CompanionPayloads.Arrived.TYPE, CompanionPayloads.Arrived.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CompanionPayloads.Interact.TYPE, CompanionPayloads.Interact.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CompanionPayloads.Teleport.TYPE, CompanionPayloads.Teleport.CODEC);
+        
         PayloadTypeRegistry.serverboundPlay().register(
             TeleportPacket.TYPE, TeleportPacket.CODEC
         );

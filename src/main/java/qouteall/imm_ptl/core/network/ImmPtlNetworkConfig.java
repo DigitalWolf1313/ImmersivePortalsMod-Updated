@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core.network;
 
+import qouteall.imm_ptl.core.IPGlobal;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
@@ -275,14 +276,23 @@ public class ImmPtlNetworkConfig {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             onClientJoin();
         });
+        
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> statusWaitTicks = 0);
+        IPGlobal.POST_CLIENT_TICK_EVENT.register(() -> {
+            // No status arrived, so the server does not have the server companion.
+            if (statusWaitTicks > 0 && --statusWaitTicks == 0 && !missingWarningShown) {
+                missingWarningShown = true;
+                warnServerMissingImmPtl(Component.translatable(IPGlobal.portalMemory ?
+                    "imm_ptl.server_missing_immptl_memory" : "imm_ptl.server_missing_immptl"
+                ));
+            }
+        });
     }
     
     private static void onClientJoin() {
         if (serverVersion == null) {
-            if (!missingWarningShown) {
-                missingWarningShown = true;
-                warnServerMissingImmPtl();
-            }
+            // The server companion's status arrives after joining.
+            statusWaitTicks = STATUS_TIMEOUT_TICKS;
         }
         else {
             if (serverVersion.isNormalVersion() &&
@@ -317,9 +327,23 @@ public class ImmPtlNetworkConfig {
         return serverVersion != null;
     }
     
-    private static void warnServerMissingImmPtl() {
-        Minecraft.getInstance().execute(() -> {
-            CHelper.printChat(Component.translatable("imm_ptl.server_missing_immptl"));
-        });
+    private static final int STATUS_TIMEOUT_TICKS = 40;
+    private static int statusWaitTicks;
+    
+    // used on client
+    public static void onCompanionStatus(CompanionPayloads.Status status) {
+        statusWaitTicks = 0;
+        MutableComponent text = Component.translatable(
+            status.enabled() ? "imm_ptl.companion_active" :
+                status.portalMemory() ? "imm_ptl.companion_disabled" : "imm_ptl.companion_disabled_no_memory"
+        );
+        if (status.enabled() && !status.interactions()) {
+            text.append(" ").append(Component.translatable("imm_ptl.companion_no_interactions"));
+        }
+        warnServerMissingImmPtl(text);
+    }
+    
+    private static void warnServerMissingImmPtl(Component text) {
+        Minecraft.getInstance().execute(() -> CHelper.printChat(text));
     }
 }
