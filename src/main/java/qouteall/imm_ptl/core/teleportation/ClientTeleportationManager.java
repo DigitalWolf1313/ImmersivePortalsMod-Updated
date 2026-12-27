@@ -33,6 +33,7 @@ import qouteall.imm_ptl.core.compat.GravityChangerInterface;
 import qouteall.imm_ptl.core.compat.IPSableCompat;
 import qouteall.imm_ptl.core.compat.IPVoxyCompat;
 import qouteall.imm_ptl.core.compat.PunchyTeleportCompat;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IEAbstractClientPlayer;
 import qouteall.imm_ptl.core.ducks.IEClientPlayNetworkHandler;
 import qouteall.imm_ptl.core.ducks.IEEntity;
@@ -444,6 +445,8 @@ public class ClientTeleportationManager {
         
         isTeleportingTick = true;
         isTeleportingFrame = true;
+        
+        IrisInterface.invoker.onTeleportedThroughPortal(portal);
         
         if (IPVoxyCompat.isVoxyPresent && fromDimension.equals(toDimension)) {
             // The outer camera is about to take over the space the portal was rendering and the

@@ -8,6 +8,8 @@ import net.irisshaders.iris.uniforms.SystemTimeUniforms;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPCGlobal;
+import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.PortalManipulation;
 import qouteall.q_misc_util.Helper;
 
 import java.lang.reflect.Field;
@@ -52,7 +54,11 @@ public class IrisInterface {
         }
     
         public void updatePerFrameUniforms() {
-
+            
+        }
+        
+        public void onTeleportedThroughPortal(Portal portal) {
+        
         }
         
         @Nullable
@@ -62,6 +68,15 @@ public class IrisInterface {
     }
     
     public static class OnIrisPresent extends Invoker {
+        
+        @Override
+        public void onTeleportedThroughPortal(Portal portal) {
+            Portal reversePortal = PortalManipulation.findReversePortal(portal);
+            IrisTemporalHistory.onTeleported(
+                portal.getDiscriminator(),
+                reversePortal == null ? null : reversePortal.getDiscriminator()
+            );
+        }
         
         private Field worldRendererPipelineField = Helper.noError(() -> {
             Field field = LevelRenderer.class.getDeclaredField("pipeline");
