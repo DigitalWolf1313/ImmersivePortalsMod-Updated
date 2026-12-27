@@ -109,6 +109,18 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         this.level = world;
     }
     
+    // The debug renderers also run for portal views, which show the entities of another level.
+    @ModifyArg(
+        method = "createDebugValueAccess",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientDebugSubscriber;createDebugValueAccess(Lnet/minecraft/world/level/Level;)Lnet/minecraft/util/debug/DebugValueAccess;"
+        )
+    )
+    private Level ip_useRenderedLevelForDebugValues(Level packetListenerLevel) {
+        return Minecraft.getInstance().level;
+    }
+    
     // Vanilla's removal lambda still runs for every entity that is not being handed through a portal.
     @WrapOperation(
         method = "handleRemoveEntities",
