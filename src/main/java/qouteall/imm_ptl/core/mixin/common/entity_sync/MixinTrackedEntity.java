@@ -173,7 +173,6 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
         else {
             sableTrackedPlayers = null;
         }
-        
         seenBy.removeIf(connection -> {
             ServerPlayer player = connection.getPlayer();
             boolean shouldRemove = !watches(entity, watchRecMap, effectiveRange, player);
