@@ -10,12 +10,10 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.moddiscovery.ModInfo;
 import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
-import net.neoforged.neoforge.event.EventHooks;
 import org.apache.maven.artifact.versioning.ComparableVersion;
 import org.jetbrains.annotations.Nullable;
 
@@ -126,11 +124,5 @@ public class PlatformImpl implements Platform {
         ServerConfigurationPacketListenerImpl handler, CustomPacketPayload.Type<?> type
     ) {
         return ((ICommonPacketListener) handler).hasChannel(type);
-    }
-    
-    @Override
-    public void syncChunkData(ServerPlayer player, LevelChunk chunk) {
-        // It syncs the data attachments and notifies other mods, like vanilla chunk sending does.
-        EventHooks.fireChunkSent(player, chunk, player.level());
     }
 }
