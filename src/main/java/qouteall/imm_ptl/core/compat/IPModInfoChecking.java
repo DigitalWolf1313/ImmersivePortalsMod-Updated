@@ -209,8 +209,9 @@ public class IPModInfoChecking {
                                     text1.append(Component.literal(" " + info.desc + " "));
                                 }
                                 
-                                if (info.link != null) {
-                                    text1.append(McHelper.getLinkText(" " + info.link));
+                                if (info.link != null && !info.link.isEmpty()) {
+                                    text1.append(Component.literal(" "));
+                                    text1.append(McHelper.getLinkText(info.link));
                                 }
                                 
                                 texts.add(text1);
@@ -345,8 +346,9 @@ public class IPModInfoChecking {
                                 text1.append(Component.literal(" " + mod.desc + " "));
                             }
                             
-                            if (mod.link != null) {
-                                text1.append(McHelper.getLinkText(" " + mod.link));
+                            if (mod.link != null && !mod.link.isEmpty()) {
+                                text1.append(Component.literal(" "));
+                                text1.append(McHelper.getLinkText(mod.link));
                             }
                             
                             LOGGER.error("[Immersive Portals] Detected a mildly incompatible mod: {} {} description: {} link: {}",
