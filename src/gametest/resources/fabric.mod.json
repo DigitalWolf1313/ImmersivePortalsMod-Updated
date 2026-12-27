@@ -6,7 +6,7 @@
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": [
-      "qouteall.imm_ptl.test.ImmersivePortalsGameTest"
+      "qouteall.imm_ptl.test.ImmersivePortalsGameTest", "qouteall.imm_ptl.test.MobAITest", "qouteall.imm_ptl.test.MobAIPlayerTest"
     ]
   },
   "depends": {

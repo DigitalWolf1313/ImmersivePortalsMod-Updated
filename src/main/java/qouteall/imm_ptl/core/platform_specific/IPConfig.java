@@ -114,6 +114,8 @@ public class IPConfig implements ConfigData {
     @ConfigEntry.Gui.Tooltip
     public boolean enableServerPerformanceAdjustment = true;
     public boolean enableDatapackPortalGen = true;
+    @ConfigEntry.Gui.Tooltip
+    public boolean enableCrossPortalMobAI = true;
     @ConfigEntry.Gui.EnumHandler(option = ConfigEntry.Gui.EnumHandler.EnumDisplayOption.BUTTON)
     public IPGlobal.IndirectLoadingRadiusCapMode indirectLoadingRadiusCapMode =
         IPGlobal.IndirectLoadingRadiusCapMode.RenderDistance;
@@ -212,6 +214,7 @@ public class IPConfig implements ConfigData {
         IPGlobal.easeCommandStickPermission = easeCommandStickPermission;
         IPGlobal.enableSharedBlockMeshBuffers = sharedBlockMeshBufferOptimization;
         IPGlobal.enableDatapackPortalGen = enableDatapackPortalGen;
+        IPGlobal.enableCrossPortalMobAI = enableCrossPortalMobAI;
         IPGlobal.enableCrossPortalView = enableCrossPortalView;
         IPGlobal.enableClippingMechanism = enableClippingMechanism;
         IPGlobal.lightVanillaNetherPortalWhenCrouching = lightVanillaNetherPortalWhenCrouching;
