@@ -170,7 +170,7 @@ dependencies {
     testImplementation('org.junit.jupiter:junit-jupiter')
 
     gametestImplementation sourceSets.main.output
-    def fabricGametestApi = "net.fabricmc.fabric-api:fabric-gametest-api-v1:2.0.5+6fc22b9919"
+    def fabricGametestApi = "net.fabricmc.fabric-api:fabric-gametest-api-v1:4.0.20+867b87624c"
     gametestCompileOnly fabricGametestApi
     // Add the mapped runtime dependency only for explicit GameTest runs.
     if (gradle.startParameter.taskNames.any {

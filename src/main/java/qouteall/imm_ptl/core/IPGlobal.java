@@ -140,6 +140,7 @@ public class IPGlobal {
     
     public static boolean enableClientPerformanceAdjustment = true;
     public static boolean enableServerPerformanceAdjustment = true;
+    public static boolean enableCrossPortalMobAI = true;
     
     public static boolean enableCrossPortalSound = true;
     
