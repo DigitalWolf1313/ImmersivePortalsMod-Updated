@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.mixin.common.entity_sync;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
@@ -15,10 +17,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import qouteall.imm_ptl.core.chunk_loading.EntitySync;
 import qouteall.imm_ptl.core.ducks.IEChunkMap;
 import qouteall.imm_ptl.core.ducks.IETrackedEntity;
 import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
+import qouteall.imm_ptl.core.network.PacketRedirection;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
 @Mixin(ChunkMap.class)
@@ -40,7 +42,7 @@ public abstract class MixinChunkMap_E implements IEChunkMap {
     
     /**
      * Pairs the new tracker with the players that see it, including through portals.
-     * The vanilla player update is cancelled in {@link MixinTrackedEntity}.
+     * Vanilla only updates the players of the entity's dimension.
      * This must not redirect the vanilla {@code updatePlayers} call in {@code addEntity}.
      * Mods such as VMP already replace that call, so a redirect would find no target and crash.
      */
@@ -74,12 +76,11 @@ public abstract class MixinChunkMap_E implements IEChunkMap {
         }
     }
     
-    /**
-     * Managed by {@link EntitySync}
-     */
-    @Inject(method = "Lnet/minecraft/server/level/ChunkMap;tick()V", at = @At("HEAD"), cancellable = true)
-    private void onTickEntityMovement(CallbackInfo ci) {
-        ci.cancel();
+    // Vanilla sends the entity changes here.
+    // The packets belong to this dimension.
+    @WrapMethod(method = "tick()V")
+    private void ip_redirectTick(Operation<Void> original) {
+        PacketRedirection.withForceRedirect(level, () -> original.call());
     }
     
     @Override

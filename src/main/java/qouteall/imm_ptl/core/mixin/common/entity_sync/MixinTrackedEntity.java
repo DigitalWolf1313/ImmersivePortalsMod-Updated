@@ -1,40 +1,39 @@
 package qouteall.imm_ptl.core.mixin.common.entity_sync;
 
+import com.llamalad7.mixinextras.expression.Expression;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.sugar.Local;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import net.minecraft.core.SectionPos;
-import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.world.entity.Entity;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
-import qouteall.imm_ptl.core.ducks.IEChunkMap;
-import qouteall.imm_ptl.core.ducks.IEEntityTrackerEntry;
-import qouteall.imm_ptl.core.ducks.IETrackedEntity;
-import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
-import qouteall.imm_ptl.core.mixin.common.other_sync.MixinPlayerList;
-import qouteall.imm_ptl.core.network.PacketRedirection;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import qouteall.imm_ptl.core.compat.IPSableCompat;
 import qouteall.imm_ptl.core.compat.sable_compatibility.SableInterface;
+import qouteall.imm_ptl.core.ducks.IEEntityTrackerEntry;
+import qouteall.imm_ptl.core.ducks.IETrackedEntity;
+import qouteall.imm_ptl.core.network.PacketRedirection;
+import qouteall.imm_ptl.core.portal.Portal;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
 
 //NOTE must redirect all packets about entities
 @SuppressWarnings({"JavadocReference", "resource"})
@@ -60,75 +59,61 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
     @Shadow
     private SectionPos lastSectionPos;
     
-    @Redirect(
-        method = "Lnet/minecraft/server/level/ChunkMap$TrackedEntity;broadcast(Lnet/minecraft/network/protocol/Packet;)V",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/server/network/ServerPlayerConnection;send(Lnet/minecraft/network/protocol/Packet;)V"
-        )
-    )
-    private void onSendToOtherNearbyPlayers(
-        ServerPlayerConnection entityTrackingListener, Packet<?> packet
-    ) {
+    @Shadow
+    public abstract void removePlayer(ServerPlayer player);
+    
+    @Shadow
+    public abstract void updatePlayers(List<ServerPlayer> players);
+    
+    // Vanilla does the tracking.
+    // The packets it sends, including those of other mods' hooks, belong to the entity's dimension.
+    @WrapMethod(method = "updatePlayer")
+    private void ip_redirectUpdatePlayer(ServerPlayer player, Operation<Void> original) {
         PacketRedirection.withForceRedirect(
-            ((ServerLevel) entity.level()),
-            () -> {
-                entityTrackingListener.send(packet);
-            }
+            (ServerLevel) entity.level(), () -> original.call(player)
         );
     }
     
-    @SuppressWarnings("rawtypes")
-    @Redirect(
-        method = "Lnet/minecraft/server/level/ChunkMap$TrackedEntity;broadcastAndSend(Lnet/minecraft/network/protocol/Packet;)V",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;)V"
-        )
-    )
-    private void onSendToNearbyPlayers(
-        ServerGamePacketListenerImpl serverPlayNetworkHandler,
-        Packet packet
-    ) {
-        PacketRedirection.sendRedirectedPacket(
-            serverPlayNetworkHandler, packet, entity.level().dimension()
+    @WrapMethod(method = "broadcast")
+    private void ip_redirectBroadcast(Packet<?> packet, Operation<Void> original) {
+        PacketRedirection.withForceRedirect(
+            (ServerLevel) entity.level(), () -> original.call(packet)
         );
     }
     
-    /**
-     * @author qouteall
-     * @reason managed by ImmPtl
-     * In vanilla, entity tracking updates when
-     * - {@link ChunkMap#move(ServerPlayer)}
-     *   When the player moves, the entities in curr dim except that player updates to that player,
-     *   and that player updates to all player in that dimension.
-     *   In ImmPtl, handled in {@link ImmPtlChunkTracking#tick(MinecraftServer)}
-     *
-     * - {@link ChunkMap#addEntity(Entity)}
-     *   When adding a new entity, it's updated to all players in curr dim.
-     *   When adding a new player, all entities (except the player) in curr dim updates to that player.
-     *   In ImmPtl, adding entity is handled in
-     *   {@link MixinChunkMap_E#onAddEntityReturn(Entity, CallbackInfo)}
-     *   player login is handled in
-     *   {@link MixinPlayerList#onOnPlayerConnect(Connection, ServerPlayer, CommonListenerCookie, CallbackInfo)}
-     *
-     * - {@link ChunkMap#tick()}
-     *   If a player's section pos changes, all entities in curr dim updates to that player.
-     *   If an entity's section pos changes, it's updates to all players in that dimension.
-     *   In ImmPtl, handled in {@link ImmPtlChunkTracking#tick(MinecraftServer)}
-     */
-    @Inject(method = "updatePlayer", at = @At("HEAD"), cancellable = true)
-    private void iPortals$cancelUpdatePlayer(ServerPlayer player, CallbackInfo ci) {
-        ci.cancel();
+    @WrapMethod(method = "broadcastAndSend")
+    private void ip_redirectBroadcastAndSend(Packet<?> packet, Operation<Void> original) {
+        PacketRedirection.withForceRedirect(
+            (ServerLevel) entity.level(), () -> original.call(packet)
+        );
     }
     
-    /**
-     * @author qouteall
-     * @reason managed by ImmPtl
-     */
-    @Inject(method = "updatePlayers", at = @At("HEAD"), cancellable = true)
-    private void iPortals$cancelUpdatePlayers(List<ServerPlayer> list, CallbackInfo ci) {
-        ci.cancel();
+    // This is the range comparison of {@code updatePlayer}.
+    // Vanilla's result only applies within one dimension, and portal viewers also pass.
+    @Expression("? <= ?")
+    @ModifyExpressionValue(method = "updatePlayer", at = @At("MIXINEXTRAS:EXPRESSION"))
+    private boolean ip_isInRange(boolean original, @Local(argsOnly = true) ServerPlayer player) {
+        if (original && player.level() == entity.level()) {
+            return true;
+        }
+        
+        int effectiveRange = getEffectiveRange();
+        Predicate<ImmPtlChunkTracking.PlayerWatchRecord> inRange =
+            record -> record.distanceToSource * 16 + 8 <= effectiveRange;
+        ResourceKey<Level> dimension = entity.level().dimension();
+        ChunkPos chunkPos = entity.chunkPosition();
+        
+        // Portals stay tracked in the corners of the view, where vanilla's circular range ends,
+        // because a large portal can be visible while its center is out of range.
+        if (entity instanceof Portal) {
+            return ImmPtlChunkTracking.isPlayerWatchingChunk(
+                player, dimension, chunkPos.x, chunkPos.z, inRange
+            );
+        }
+        
+        return ImmPtlChunkTracking.isPlayerWatchingChunkRemotely(
+            player, dimension, chunkPos.x, chunkPos.z, inRange
+        );
     }
     
     @Override
@@ -137,150 +122,44 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
     }
     
     /**
-     * {@link ChunkMap.TrackedEntity#updatePlayer(ServerPlayer)}
-     * This only checks the players viewing the chunk.
-     * Vanilla checks all players in dimension {@link ChunkMap#tick()}
-     * so this is more efficient in this aspect.
-     * However, in vanilla, if both the entity and player doesn't move, it won't update.
-     * But in ImmPtl, it constantly updates because portals can change at any time and
-     * that can changes entity visibility at anytime.
+     * Vanilla only updates the players of the entity's dimension, and only when something moves.
+     * Portals let other players see the entity, and can change its visibility at any time.
      */
-    @IPVanillaCopy
     @Override
     public void ip_updateEntityTrackingStatus() {
-        IEChunkMap chunkMap = (IEChunkMap)
-            ((ServerLevel) entity.level()).getChunkSource().chunkMap;
-        
-        var watchRecMap = ImmPtlChunkTracking.getWatchRecordForChunk(
+        var watchRecords = ImmPtlChunkTracking.getWatchRecordForChunk(
             entity.level().dimension(),
             entity.chunkPosition().x, entity.chunkPosition().z
         );
         
-        // no need to clamp it with render distance, as we check chunk watch records now
-        int effectiveRange = getEffectiveRange();
+        Set<ServerPlayer> players = new ReferenceOpenHashSet<>();
+        if (watchRecords != null) {
+            players.addAll(watchRecords.keySet());
+        }
+        for (ServerPlayerConnection connection : seenBy) {
+            players.add(connection.getPlayer());
+        }
         
-        // If the entity is in a Sable plot chunk, get the players Sable considers
-        // as tracking that sublevel. Sable entities are stored physically far away
-        // (plot grid) so ImmPtl's distance-based watch records will not cover them.
-        final @Nullable List<ServerPlayer> sableTrackedPlayers;
+        // Sable stores the entities of sub-levels far away, out of reach of the watch records.
         if (IPSableCompat.isSablePresent && SableInterface.isSablePlotChunk(
             entity.level(), entity.chunkPosition()
         )) {
-            sableTrackedPlayers = SableInterface.getPlayersTrackingPlotChunk(
+            List<ServerPlayer> sablePlayers = SableInterface.getPlayersTrackingPlotChunk(
                 entity.level(), entity.chunkPosition()
             );
-        }
-        else {
-            sableTrackedPlayers = null;
-        }
-        seenBy.removeIf(connection -> {
-            ServerPlayer player = connection.getPlayer();
-            boolean shouldRemove = !watches(entity, watchRecMap, effectiveRange, player);
-            // For Sable plot entities, also check if Sable tracks this player
-            if (shouldRemove && sableTrackedPlayers != null) {
-                shouldRemove = !sableTrackedPlayers.contains(player);
-            }
-            if (shouldRemove) {
-                PacketRedirection.withForceRedirect(
-                    ((ServerLevel) entity.level()),
-                    () -> {
-                        this.serverEntity.removePairing(player);
-                    }
-                );
-            }
-            return shouldRemove;
-        });
-        
-        if (watchRecMap != null) {
-            for (var e : watchRecMap.entrySet()) {
-                ServerPlayer player = e.getKey();
-                ImmPtlChunkTracking.PlayerWatchRecord rec = e.getValue();
-                
-                if (recWatches(entity, effectiveRange, rec, player)) {
-                    if (seenBy.add(player.connection)) {
-                        PacketRedirection.withForceRedirect(
-                            ((ServerLevel) entity.level()),
-                            () -> {
-                                this.serverEntity.addPairing(player);
-                            }
-                        );
-                    }
-                }
+            if (sablePlayers != null) {
+                players.addAll(sablePlayers);
             }
         }
         
-        // For Sable plot entities, also add players that Sable tracks directly
-        // (e.g. players inside the sublevel). This catches entities that are
-        // physically in the plot grid where ImmPtl's chunk watch records won't reach.
-        if (sableTrackedPlayers != null) {
-            for (ServerPlayer player : sableTrackedPlayers) {
-                if (entity == player) {
-                    continue;
-                }
-                if (seenBy.add(player.connection)) {
-                    PacketRedirection.withForceRedirect(
-                        ((ServerLevel) entity.level()),
-                        () -> {
-                            this.serverEntity.addPairing(player);
-                        }
-                    );
-                }
-            }
-        }
-    }
-    
-    @Unique
-    private static boolean watches(
-        Entity entity,
-        @Nullable Map<ServerPlayer, ImmPtlChunkTracking.PlayerWatchRecord> watchRec,
-        int effectiveRange,
-        ServerPlayer player
-    ) {
-        if (watchRec == null) {
-            return false;
-        }
-        
-        if (entity == player) {
-            return false;
-        }
-        
-        ImmPtlChunkTracking.PlayerWatchRecord rec = watchRec.get(player);
-        
-        return recWatches(entity, effectiveRange, rec, player);
-    }
-    
-    @Unique
-    private static boolean recWatches(
-        Entity entity, int effectiveRange,
-        ImmPtlChunkTracking.PlayerWatchRecord rec, ServerPlayer player
-    ) {
-        if (rec == null) {
-            return false;
-        }
-        
-        if (!rec.isLoadedToPlayer) {
-            // when player logging in standing on cross portal collision
-            // we need to send add entity packet early,
-            // otherwise cross portal collision will not work early enough
-            // but if the portal is big (center can be 4 chunks away from player)
-            // the new slow chunk sending mechanism will slow its packet sent
-            // TODO find a solution to this
-            return false;
-        }
-        
-        if (entity == player) {
-            return false;
-        }
-        
-        return rec.distanceToSource * 16 + 8 <= effectiveRange;
+        updatePlayers(new ArrayList<>(players));
     }
     
     @Override
     public void ip_onDimensionRemove() {
-        for (ServerPlayerConnection connection : seenBy) {
-            serverEntity.removePairing(connection.getPlayer());
+        for (ServerPlayerConnection connection : List.copyOf(seenBy)) {
+            removePlayer(connection.getPlayer());
         }
-        seenBy.clear();
     }
     
     @Override

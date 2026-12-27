@@ -1,76 +1,94 @@
 package qouteall.imm_ptl.core.mixin.common.chunk_sync;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundChunkBatchStartPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.PlayerChunkSender;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import org.slf4j.Logger;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
+import qouteall.imm_ptl.core.chunk_loading.PlayerChunkLoading;
+import qouteall.imm_ptl.core.network.PacketRedirection;
 
 /**
- * Disable the functionality of this class.
- * Because its implementation is based on single-dimension loaded and near-loading-only assumption.
+ * {@link PlayerChunkLoading} holds one sender per dimension.
+ * The connection's own sender only has the chunks that other mods queue on it.
  */
-@SuppressWarnings({"JavadocReference", "UnstableApiUsage"})
-@Mixin(value = PlayerChunkSender.class)
+@Mixin(PlayerChunkSender.class)
 public class MixinPlayerChunkSender {
-    @Shadow @Final private static Logger LOGGER;
-    
-    /**
-     * @author qouteall
-     * @reason see class comment
-     */
-    @Overwrite
-    public void markChunkPendingToSend(LevelChunk levelChunk) {
-    
+    // Vanilla ticks the connection's sender, which drives the per-dimension senders.
+    @Inject(method = "sendNextChunks", at = @At("HEAD"))
+    private void ip_sendOtherSenders(ServerPlayer player, CallbackInfo ci) {
+        if (PlayerChunkLoading.getSendingLevel() == null) {
+            ImmPtlChunkTracking.getPlayerInfo(player).doChunkSending(player, null);
+        }
     }
     
-    /**
-     * @author qouteall
-     * @reason see class comment
-     */
-    @Overwrite
-    public void dropChunk(ServerPlayer serverPlayer, ChunkPos chunkPos) {
-    
-    }
-    
-    /**
-     * Fabric API mixins this method
-     * {@link net.fabricmc.fabric.mixin.attachment.ChunkDataSenderMixin}
-     */
-    @Inject(
+    @ModifyExpressionValue(
         method = "sendNextChunks",
-        at = @At("HEAD"),
-        cancellable = true
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayer;serverLevel()Lnet/minecraft/server/level/ServerLevel;"
+        )
     )
-    public void sendNextChunks(ServerPlayer serverPlayer, CallbackInfo ci) {
-        ImmPtlChunkTracking.getPlayerInfo(serverPlayer).doChunkSending(serverPlayer);
-        ci.cancel();
+    private ServerLevel ip_useSendingLevel(ServerLevel original) {
+        ServerLevel level = PlayerChunkLoading.getSendingLevel();
+        return level != null ? level : original;
     }
     
-    /**
-     * @author qouteall
-     * @reason see class comment
-     */
-    @Overwrite
-    public void onChunkBatchReceivedByClient(float f) {
-    
+    @ModifyExpressionValue(
+        method = "sendNextChunks",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayer;chunkPosition()Lnet/minecraft/world/level/ChunkPos;"
+        )
+    )
+    private ChunkPos ip_useSendingCenter(ChunkPos original) {
+        ChunkPos center = PlayerChunkLoading.getSendingCenter();
+        return center != null ? center : original;
     }
     
-    /**
-     * @author qouteall
-     * @reason see class comment
-     */
-    @Overwrite
-    public boolean isPending(long l) {
-        LOGGER.error("This should not be called", new Throwable());
-        return false;
+    // The batch packets are not redirected, so the client always handles and acknowledges them.
+    @WrapOperation(
+        method = "sendNextChunks",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;)V"
+        )
+    )
+    private void ip_sendBatchPacket(
+        ServerGamePacketListenerImpl connection, Packet<?> packet, Operation<Void> original,
+        ServerPlayer player
+    ) {
+        if (packet instanceof ClientboundChunkBatchStartPacket) {
+            ImmPtlChunkTracking.getPlayerInfo(player).onBatchStart((PlayerChunkSender) (Object) this);
+        }
+        PacketRedirection.withForceRedirectDisabled(() -> original.call(connection, packet));
+    }
+    
+    // This runs before the loaders' per-chunk hooks, which may ask whether the chunk is tracked.
+    @Inject(method = "sendChunk", at = @At("HEAD"))
+    private static void ip_onSendChunk(
+        ServerGamePacketListenerImpl connection, ServerLevel level, LevelChunk chunk, CallbackInfo ci
+    ) {
+        ImmPtlChunkTracking.onChunkSent(connection.player, level.dimension(), chunk.getPos());
+    }
+    
+    // A dead player still has to forget the chunks of other dimensions.
+    @ModifyExpressionValue(
+        method = "dropChunk",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;isAlive()Z")
+    )
+    private boolean ip_alsoDropForDeadPlayer(boolean original) {
+        return true;
     }
 }
