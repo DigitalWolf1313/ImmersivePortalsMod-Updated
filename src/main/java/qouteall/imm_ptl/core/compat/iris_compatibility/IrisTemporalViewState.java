@@ -25,9 +25,9 @@ public final class IrisTemporalViewState {
 
     /** Returns whether the stored image history can still be used. */
     public boolean begin(int newFrame, Vector3d position, Matrix4fc view, Matrix4fc proj,
-                         int newWidth, int newHeight, boolean cameraCut) {
+                         int newWidth, int newHeight) {
         boolean continuous = initialized && (newFrame == frame || newFrame == frame + 1)
-            && width == newWidth && height == newHeight && !cameraCut
+            && width == newWidth && height == newHeight
             && position.distanceSquared(unshiftedCamera) < 256.0;
         if (initialized && newFrame != frame) {
             previousUnshiftedCamera.set(unshiftedCamera);

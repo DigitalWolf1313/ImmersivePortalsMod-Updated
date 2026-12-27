@@ -13,18 +13,20 @@ import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
-import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -56,10 +58,53 @@ public final class IrisTemporalHistory {
         }
     }
 
+    /** The histories of all live pipelines. */
+    private static final Set<IrisTemporalHistory> INSTANCES = new HashSet<>();
+
     private final Map<ViewKey, View> views = new HashMap<>();
     private View active;
     private int readFramebuffer;
     private int drawFramebuffer;
+
+    public IrisTemporalHistory() {
+        INSTANCES.add(this);
+    }
+
+    /**
+     * Moves every view to the path it has from the other side of the portal.
+     * The view through the portal becomes the outer view.
+     * The outer view becomes the view through the reverse portal.
+     */
+    public static void onTeleported(UUID portal, @Nullable UUID reversePortal) {
+        INSTANCES.forEach(history -> history.swapViews(portal, reversePortal));
+    }
+
+    private void swapViews(UUID portal, @Nullable UUID reversePortal) {
+        Map<ViewKey, View> throughPortal = new HashMap<>();
+        Map<ViewKey, View> behind = new HashMap<>();
+        views.forEach((key, view) -> {
+            List<UUID> path = new ArrayList<>(key.path());
+            if (!path.isEmpty() && portal.equals(path.get(0))) {
+                path.remove(0);
+                throughPortal.put(new ViewKey(key.dimension(), path), view);
+            }
+            else if (reversePortal != null) {
+                path.add(0, reversePortal);
+                behind.put(new ViewKey(key.dimension(), path), view);
+            }
+            else {
+                view.destroy();
+            }
+        });
+        views.clear();
+        views.putAll(throughPortal);
+
+        // The former outer view covers the whole screen, so it wins over a nested view with the same path.
+        behind.forEach((key, view) -> {
+            View displaced = views.put(key, view);
+            if (displaced != null) displaced.destroy();
+        });
+    }
 
     public void begin() {
         int frame = RenderStates.frameIndex;
@@ -79,7 +124,7 @@ public final class IrisTemporalHistory {
         var captured = CapturedRenderingState.INSTANCE;
         boolean continuous = active.camera.begin(frame, CameraUniforms.getUnshiftedCameraPosition(),
             captured.getGbufferModelView(), captured.getGbufferProjection(),
-            target.width, target.height, ClientTeleportationManager.isTeleportingFrame);
+            target.width, target.height);
         active.valid &= continuous;
         active.lastFrame = frame;
         IrisTemporalContext.activate(active.camera);
@@ -220,6 +265,7 @@ public final class IrisTemporalHistory {
     }
 
     public void destroy() {
+        INSTANCES.remove(this);
         for (View view : views.values()) {
             if (IrisTemporalContext.current() == view.camera) IrisTemporalContext.activate(null);
             view.destroy();
