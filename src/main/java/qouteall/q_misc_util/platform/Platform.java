@@ -4,7 +4,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
@@ -71,9 +70,4 @@ public interface Platform {
     boolean canSendConfigurationPayload(
         ServerConfigurationPacketListenerImpl handler, CustomPacketPayload.Type<?> type
     );
-    
-    /**
-     * Sends the loader's per-chunk data that normally follows a chunk packet.
-     */
-    void syncChunkData(ServerPlayer player, LevelChunk chunk);
 }

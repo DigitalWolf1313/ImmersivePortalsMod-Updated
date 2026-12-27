@@ -11,15 +11,10 @@ import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
-import net.fabricmc.fabric.impl.attachment.AttachmentTargetImpl;
-import net.fabricmc.fabric.impl.attachment.sync.AttachmentChange;
-import net.fabricmc.fabric.impl.attachment.sync.AttachmentSync;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.level.chunk.LevelChunk;
-import java.util.ArrayList;
 
 public class PlatformImpl implements Platform {
     private final FabricLoader loader = FabricLoader.getInstance();
@@ -112,15 +107,5 @@ public class PlatformImpl implements Platform {
         ServerConfigurationPacketListenerImpl handler, CustomPacketPayload.Type<?> type
     ) {
         return ServerConfigurationNetworking.canSend(handler, type);
-    }
-    
-    @Override
-    public void syncChunkData(ServerPlayer player, LevelChunk chunk) {
-        List<AttachmentChange> changes = new ArrayList<>();
-        ((AttachmentTargetImpl) chunk).fabric_computeInitialSyncChanges(player, changes::add);
-        
-        if (!changes.isEmpty()) {
-            AttachmentSync.trySync(changes, player);
-        }
     }
 }

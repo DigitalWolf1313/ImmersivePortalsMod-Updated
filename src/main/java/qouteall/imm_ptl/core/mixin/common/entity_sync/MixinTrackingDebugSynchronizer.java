@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
 import qouteall.imm_ptl.core.network.PacketRedirection;
 
 import java.util.HashSet;
@@ -73,11 +74,10 @@ public abstract class MixinTrackingDebugSynchronizer {
             }
             else if (ip_localSubscribers.add(id)) {
                 PacketRedirection.withForceRedirect(level, () ->
-                    player.getChunkTrackingView().forEach(chunkPos -> {
-                        if (!player.connection.chunkSender.isPending(chunkPos.pack())) {
-                            startTrackingChunk(player, chunkPos);
-                        }
-                    })
+                    ImmPtlChunkTracking.forEachChunkLoadedToPlayer(
+                        player, level.dimension(),
+                        chunkPos -> startTrackingChunk(player, chunkPos)
+                    )
                 );
             }
         }
