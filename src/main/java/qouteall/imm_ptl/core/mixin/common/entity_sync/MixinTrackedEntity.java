@@ -157,6 +157,8 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
         // no need to clamp it with render distance, as we check chunk watch records now
         int effectiveRange = getEffectiveRange();
         
+        boolean hadViewers = !seenBy.isEmpty();
+        
         seenBy.removeIf(connection -> {
             ServerPlayer player = connection.getPlayer();
             boolean shouldRemove = !watches(entity, watchRecMap, effectiveRange, player);
@@ -171,6 +173,10 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
             return shouldRemove;
         });
         
+        if (hadViewers && seenBy.isEmpty()) {
+            ((ServerLevel) entity.level()).debugSynchronizers().dropEntity(entity);
+        }
+        
         if (watchRecMap != null) {
             for (var e : watchRecMap.entrySet()) {
                 ServerPlayer player = e.getKey();
@@ -182,6 +188,13 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
                             ((ServerLevel) entity.level()),
                             () -> {
                                 this.serverEntity.addPairing(player);
+                                
+                                var debugSynchronizers =
+                                    ((ServerLevel) entity.level()).debugSynchronizers();
+                                if (seenBy.size() == 1) {
+                                    debugSynchronizers.registerEntity(entity);
+                                }
+                                debugSynchronizers.startTrackingEntity(player, entity);
                             }
                         );
                     }

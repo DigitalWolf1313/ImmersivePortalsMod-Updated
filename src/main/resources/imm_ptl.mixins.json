@@ -45,6 +45,7 @@
     "common.entity_sync.MixinServerGamePacketListenerImpl_Redirect",
     "common.entity_sync.MixinServerPlayer",
     "common.entity_sync.MixinTrackedEntity",
+    "common.entity_sync.MixinTrackingDebugSynchronizer",
     "common.interaction.IEClipContext",
     "common.interaction.MixinBucketItem",
     "common.interaction.MixinItem_Interaction",
