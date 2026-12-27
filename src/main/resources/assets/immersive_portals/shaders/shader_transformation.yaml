@@ -111,6 +111,8 @@ configs:
     type: vs
     affectedShaders:
       - iris_gbuffers_terrain
+      - iris_gbuffers_terrain_solid
+      - iris_gbuffers_terrain_cutout
       - iris_gbuffers_water
     transformations:
       - pattern: |-
