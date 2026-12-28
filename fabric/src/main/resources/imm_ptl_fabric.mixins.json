@@ -11,7 +11,9 @@
     "client.MixinFabricLevelExtractor",
     "client.MixinLevelRenderer_ForceMainThreadRebuild_Fabric",
     "client.MixinDirectStateAccess_Core_Fabric",
-    "client.MixinDirectStateAccess_Emulated_Fabric"
+    "client.MixinDirectStateAccess_Emulated_Fabric",
+    "client.MixinFabricLevelRenderContext",
+    "client.MixinLevelRenderer_FabricContext"
   ],
   "injectors": {
     "defaultRequire": 1
