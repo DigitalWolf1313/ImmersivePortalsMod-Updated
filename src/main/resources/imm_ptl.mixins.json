@@ -22,6 +22,7 @@
     "common.chunk_sync.MixinPlayerChunkSender",
     "common.chunk_sync.MixinPlayerTicketTracker",
     "common.chunk_sync.MixinServerGamePacketListenerImpl_ChunkSync",
+    "common.chunk_sync.MixinServerPlayer_ChunkSync",
     "common.collision.IEEntity_Collision",
     "common.collision.MixinAbstractArrow",
     "common.collision.MixinAbstractMinecartEntity",

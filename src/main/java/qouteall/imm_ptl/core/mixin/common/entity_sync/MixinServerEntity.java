@@ -36,13 +36,12 @@ public abstract class MixinServerEntity implements IEEntityTrackerEntry {
     @Final
     private static Logger LOGGER;
     
-    // make sure that the packet is being redirected
-    @Inject(
-        method = "Lnet/minecraft/server/level/ServerEntity;sendChanges()V",
-        at = @At("HEAD")
-    )
-    private void onTick(CallbackInfo ci) {
-        PacketRedirection.validateForceRedirecting();
+    // VMP also calls this outside ChunkMap#tick, for example while it removes a player.
+    @WrapMethod(method = "sendChanges")
+    private void ip_redirectSendChanges(Operation<Void> original) {
+        PacketRedirection.withForceRedirect(
+            (ServerLevel) entity.level(), () -> original.call()
+        );
     }
     
     @WrapMethod(method = "removePairing")
