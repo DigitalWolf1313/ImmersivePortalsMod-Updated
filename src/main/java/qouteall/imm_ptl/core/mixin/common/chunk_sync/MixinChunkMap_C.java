@@ -76,6 +76,24 @@ public abstract class MixinChunkMap_C implements IEChunkMap {
         ci.cancel();
     }
     
+    // VMP calls these two directly from its own player area map.
+    // The connection's sender would resend chunks of the player's dimension,
+    // and its forget packets would unload chunks of the dimension the client is in.
+
+    @Inject(
+        method = "markChunkPendingToSend(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;)V",
+        at = @At("HEAD"),
+        cancellable = true
+    )
+    private void ip_cancelMarkChunkPendingToSend(ServerPlayer player, ChunkPos pos, CallbackInfo ci) {
+        ci.cancel();
+    }
+
+    @Inject(method = "dropChunk", at = @At("HEAD"), cancellable = true)
+    private static void ip_cancelDropChunk(ServerPlayer player, ChunkPos pos, CallbackInfo ci) {
+        ci.cancel();
+    }
+
     @Inject(method = "onChunkReadyToSend", at = @At("TAIL"))
     private void ip_onChunkReadyToSend(ChunkHolder chunkHolder, LevelChunk chunk, CallbackInfo ci) {
         ImmPtlChunkTracking.onChunkReadyToSend(chunk);
