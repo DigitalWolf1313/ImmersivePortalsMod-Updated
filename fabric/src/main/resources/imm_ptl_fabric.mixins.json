@@ -10,7 +10,9 @@
     "client.MixinFabricClientPlayNetworkAddon",
     "client.MixinFabricInvalidateRenderStateCallback",
     "client.MixinDirectStateAccess_Core_Fabric",
-    "client.MixinDirectStateAccess_Emulated_Fabric"
+    "client.MixinDirectStateAccess_Emulated_Fabric",
+    "client.MixinFabricLevelRenderContext",
+    "client.MixinLevelRenderer_FabricContext"
   ],
   "injectors": {
     "defaultRequire": 1
