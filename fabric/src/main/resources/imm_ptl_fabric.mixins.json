@@ -9,7 +9,9 @@
   "client": [
     "client.MixinFabricClientPlayNetworkAddon",
     "client.MixinFabricLevelExtractor",
-    "client.MixinLevelRenderer_ForceMainThreadRebuild_Fabric"
+    "client.MixinLevelRenderer_ForceMainThreadRebuild_Fabric",
+    "client.MixinFabricLevelRenderContext",
+    "client.MixinLevelRenderer_FabricContext"
   ],
   "injectors": {
     "defaultRequire": 1
