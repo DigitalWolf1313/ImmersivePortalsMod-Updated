@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import qouteall.imm_ptl.core.compat.IPEntityCullingCompat;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -618,9 +619,15 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         PoseStack matrixStack,
         MultiBufferSource vertexConsumerProvider
     ) {
-        renderEntity(
-            entity, cameraX, cameraY, cameraZ, partialTick, matrixStack, vertexConsumerProvider
-        );
+        IPEntityCullingCompat.beginForcedVisible();
+        try {
+            renderEntity(
+                entity, cameraX, cameraY, cameraZ, partialTick, matrixStack, vertexConsumerProvider
+            );
+        }
+        finally {
+            IPEntityCullingCompat.endForcedVisible();
+        }
     }
     
     @Override

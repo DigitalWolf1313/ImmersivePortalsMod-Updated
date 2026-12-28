@@ -77,6 +77,10 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return platform.isModLoaded("punchy_moves");
         }
         
+        if (mixinClassName.contains("EntityCulling")) {
+            return platform.isModLoaded("entityculling");
+        }
+        
         if (mixinClassName.contains("Punchy")) {
             return platform.isModLoaded("punchy");
         }
