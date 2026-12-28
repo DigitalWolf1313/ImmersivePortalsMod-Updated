@@ -1,6 +1,8 @@
 package qouteall.imm_ptl.core.compat.mixin.sodium;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
+import net.caffeinemc.mods.sodium.client.render.chunk.translucent_sorting.trigger.CameraMovement;
 import net.caffeinemc.mods.sodium.client.render.chunk.async.CullTask;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.DeferredTaskList;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.SortedRenderLists;
@@ -10,9 +12,13 @@ import net.caffeinemc.mods.sodium.client.render.chunk.occlusion.SectionTree;
 import net.caffeinemc.mods.sodium.client.render.chunk.storage.SectionStorage;
 import net.caffeinemc.mods.sodium.client.render.viewport.Viewport;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -28,6 +34,7 @@ import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumRenderingContext;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
+import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,6 +62,10 @@ public class MixinSodiumRenderSectionManager implements IESodiumRenderSectionMan
     // While set, no new cull task is started, so the running ones can finish and the read phase can end.
     @Unique
     private boolean ip_drainingTasks = false;
+    
+    @Shadow
+    @Final
+    private ClientLevel level;
     
     @Shadow
     @Final
@@ -227,6 +238,38 @@ public class MixinSodiumRenderSectionManager implements IESodiumRenderSectionMan
         }
         
         cir.setReturnValue(null);
+    }
+    
+    // The sorted translucent indices of a section are shared by every view of this manager.
+    // In the player's dimension they must follow the main camera, also while a portal view or mirror
+    // of that dimension submits the sort and mesh tasks or integrates their results.
+    @Unique
+    private boolean ip_isSortingOwnedByMainView() {
+        return WorldRenderInfo.isRendering() && level.dimension() == RenderStates.originalPlayerDimension;
+    }
+    
+    @ModifyExpressionValue(
+        method = {"createSortTask", "createRebuildTask", "processChunkBuildResults"},
+        at = @At(
+            value = "FIELD",
+            target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/RenderSectionManager;cameraPosition:Lorg/joml/Vector3dc;"
+        )
+    )
+    private Vector3dc ip_useMainCameraForSorting(Vector3dc original) {
+        if (!ip_isSortingOwnedByMainView()) {
+            return original;
+        }
+        
+        Vec3 pos = RenderStates.originalCamera.position();
+        return new Vector3d(pos.x, pos.y, pos.z);
+    }
+    
+    // The movement of a portal camera would re-sort the sections around it, not around the main camera.
+    @Inject(method = "processGFNIMovement", at = @At("HEAD"), cancellable = true)
+    private void ip_ignorePortalCameraMovement(CameraMovement movement, CallbackInfo ci) {
+        if (ip_isSortingOwnedByMainView()) {
+            ci.cancel();
+        }
     }
     
     // A graph change affects every view, including the ones that are switched out.
