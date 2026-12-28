@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.framegraph.FramePass;
+import qouteall.imm_ptl.core.compat.IPEntityCullingCompat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.resource.ResourceHandle;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -781,7 +782,14 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         // The nodes that the enclosing view has submitted are drawn later, so they must stay untouched.
         IPSubmitNodePool.push(submitNodeStorage);
         try {
-            EntityRenderState state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            EntityRenderState state;
+            IPEntityCullingCompat.beginForcedVisible();
+            try {
+                state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            }
+            finally {
+                IPEntityCullingCompat.endForcedVisible();
+            }
             entityRenderDispatcher.submit(
                 state, levelRenderState.cameraRenderState,
                 state.x - cameraX, state.y - cameraY, state.z - cameraZ,
@@ -817,7 +825,14 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         IPSubmitNodePool.push(submitNodeStorage);
         EntityRenderBoundsRecorder.begin();
         try {
-            EntityRenderState state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            EntityRenderState state;
+            IPEntityCullingCompat.beginForcedVisible();
+            try {
+                state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            }
+            finally {
+                IPEntityCullingCompat.endForcedVisible();
+            }
             entityRenderDispatcher.submit(
                 state, levelRenderState.cameraRenderState,
                 0, 0, 0,

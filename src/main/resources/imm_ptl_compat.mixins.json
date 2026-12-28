@@ -54,6 +54,8 @@
     "punchymods.MixinPunchyMovement",
     "punchymods.MixinPunchyPendulum",
     "emf.MixinEntityModelFeaturesLODHandler",
+    "entityculling.MixinEntityCullingCullable",
+    "entityculling.MixinEntityCullingLevelRead",
     "distanthorizons.MixinDistantHorizonsActualLevel",
     "distanthorizons.MixinDistantHorizonsRenderLevel",
     "distanthorizons.MixinDistantHorizonsLightmapLevel",
