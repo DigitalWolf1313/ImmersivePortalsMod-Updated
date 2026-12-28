@@ -180,7 +180,14 @@ public class ClientWorldLoader {
         withSwitchedWorld(newWorld, () -> {
             try {
                 newWorld.tickEntities();
-                newWorld.tick(() -> true);
+                // Rain particles and sounds are placed around the camera.
+                Runnable levelTick = () -> newWorld.tick(() -> true);
+                nearbyPortals.stream().filter(
+                    portal -> portal.getDestDim() == newWorld.dimension()
+                ).findFirst().ifPresentOrElse(
+                    portal -> withCameraThroughPortal(portal, levelTick),
+                    levelTick
+                );
                 
                 if (!CLIENT.isPaused()) {
                     tickRemoteWorldRandomTicksClient(newWorld, nearbyPortals);
@@ -196,6 +203,21 @@ public class ClientWorldLoader {
         });
     }
     
+    // Runs the action with the camera at the player's position transformed by the portal.
+    private static void withCameraThroughPortal(Portal portal, Runnable action) {
+        assert CLIENT.player != null;
+        Camera camera = CLIENT.gameRenderer.mainCamera();
+        Vec3 oldCameraPos = camera.position();
+        
+        ((IECamera) camera).portal_setPos(portal.transformPoint(CLIENT.player.position()));
+        try {
+            action.run();
+        }
+        finally {
+            ((IECamera) camera).portal_setPos(oldCameraPos);
+        }
+    }
+    
     // show nether particles through portal
     // TODO optimize it in future version?
     private static void tickRemoteWorldRandomTicksClient(
@@ -203,15 +225,8 @@ public class ClientWorldLoader {
     ) {
         nearbyPortals.stream().filter(
             portal -> portal.getDestDim() == newWorld.dimension()
-        ).findFirst().ifPresent(portal -> {
-            assert CLIENT.player != null;
-            Vec3 playerPos = CLIENT.player.position();
-            Vec3 center = portal.transformPoint(playerPos);
-            
-            Camera camera = CLIENT.gameRenderer.mainCamera();
-            Vec3 oldCameraPos = camera.position();
-            
-            ((IECamera) camera).portal_setPos(center);
+        ).findFirst().ifPresent(portal -> withCameraThroughPortal(portal, () -> {
+            Vec3 center = CLIENT.gameRenderer.mainCamera().position();
             
             if (newWorld.getGameTime() % 2 == 0) {
                 // it costs some CPU time
@@ -221,9 +236,7 @@ public class ClientWorldLoader {
             }
             
             CLIENT.particleEngine.tick();
-            
-            ((IECamera) camera).portal_setPos(oldCameraPos);
-        });
+        }));
         
         
     }
