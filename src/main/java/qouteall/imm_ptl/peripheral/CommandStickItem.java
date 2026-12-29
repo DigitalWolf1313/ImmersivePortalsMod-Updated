@@ -223,6 +223,7 @@ public class CommandStickItem extends Item {
         }
     }
     
+    // The icons are chosen by the translation key, so see ICONS in IPOuterClientMisc when renaming one.
     public static void registerCommandStickTypes() {
         registerPortalSubCommandStick("delete_portal");
         registerPortalSubCommandStick("remove_connected_portals");

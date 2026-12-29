@@ -17,6 +17,7 @@
   ],
   "client": [
     "client.MixinBossHealthOverlay_CVB",
+    "client.MixinItemRenderer_CommandStick",
     "client.MixinSplashManager_CVB",
     "client.alternate_dimension.MixinClientLevelData_CVB",
     "client.alternate_dimension.MixinFogRenderer_A_CVB",

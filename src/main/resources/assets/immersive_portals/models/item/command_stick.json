@@ -2,5 +2,187 @@
   "parent": "minecraft:item/handheld",
   "textures": {
     "layer0": "immersive_portals:item/command_stick"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.015625
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_off"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.03125
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_1"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.046875
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_2"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.0625
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_3"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.078125
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_4"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.09375
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_5"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.109375
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_6"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.125
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_7"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.140625
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_8"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.15625
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_9"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.171875
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_10"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.1875
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_11"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.203125
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_12"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.21875
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_13"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.234375
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_14"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.25
+      },
+      "model": "immersive_portals:item/command_stick/portal_light_15"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.265625
+      },
+      "model": "immersive_portals:item/command_stick/copy_light_to_destination"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.28125
+      },
+      "model": "immersive_portals:item/command_stick/fade_when_close"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.296875
+      },
+      "model": "immersive_portals:item/command_stick/fade_partly_when_close"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.3125
+      },
+      "model": "immersive_portals:item/command_stick/disable_close_fade"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.328125
+      },
+      "model": "immersive_portals:item/command_stick/appear_when_close"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.34375
+      },
+      "model": "immersive_portals:item/command_stick/appear_partly_when_close"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.359375
+      },
+      "model": "immersive_portals:item/command_stick/increase_view_fade_distance"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.375
+      },
+      "model": "immersive_portals:item/command_stick/decrease_view_fade_distance"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.390625
+      },
+      "model": "immersive_portals:item/command_stick/make_invisible"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.40625
+      },
+      "model": "immersive_portals:item/command_stick/make_visible"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.421875
+      },
+      "model": "immersive_portals:item/command_stick/delete_portal"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.4375
+      },
+      "model": "immersive_portals:item/command_stick/remove_connected_portals"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.453125
+      },
+      "model": "immersive_portals:item/command_stick/complete_bi_way_portal"
+    },
+    {
+      "predicate": {
+        "immersive_portals:command_icon": 0.46875
+      },
+      "model": "immersive_portals:item/command_stick/complete_bi_way_bi_faced_portal"
+    }
+  ]
 }
