@@ -65,6 +65,7 @@
     "common.mob_ai.MixinHurtServer_PortalAI",
     "common.mob_ai.MixinLivingEntity_PortalSight",
     "common.mob_ai.MixinLookAtPlayerGoal_PortalAI",
+    "common.mob_ai.MixinMeleeAttackGoal_PortalAI",
     "common.mob_ai.MixinMob_PortalAI",
     "common.mob_ai.MixinMoveControl_PortalAI",
     "common.mob_ai.MixinNearestAttackableTargetGoal_PortalAI",
