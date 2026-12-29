@@ -171,15 +171,7 @@ public class ImmPtlChunkTracking {
         playerInfo.lastUpdateChunkPos = player.chunkPosition().pack();
         playerInfo.lastUpdateDimension = player.level().dimension();
         
-        ChunkLoader direct = ChunkVisibility.playerDirectLoader(player);
-        
-        // Like vanilla, send one ring past the view distance,
-        // because the client only builds a section when its neighbor chunks are present.
-        watchChunks(
-            player, playerInfo,
-            new ChunkLoader(direct.dimension(), direct.x(), direct.z(), direct.radius() + 1),
-            true
-        );
+        watchChunks(player, playerInfo, ChunkVisibility.playerDirectLoader(player), true);
         
         ObjectOpenHashSet<ChunkLoader> chunkLoaders = new ObjectOpenHashSet<>();
         ChunkVisibility.foreachPortalChunkLoaders(player, chunkLoaders::add);
@@ -208,14 +200,25 @@ public class ImmPtlChunkTracking {
         
         ImmPtlChunkTickets ticketInfo = ImmPtlChunkTickets.get(world);
         
-        // The direct loader's outer ring gets no ticket, its neighbors' tickets already load it.
-        int ticketRadius = isDirectLoader ? chunkLoader.radius() - 1 : chunkLoader.radius();
+        // Like vanilla, watch one ring past the loader's radius,
+        // because the client only builds a section when its neighbor chunks are present.
+        int ticketRadius = chunkLoader.radius();
+        ChunkLoader watchArea = new ChunkLoader(
+            dimension, chunkLoader.x(), chunkLoader.z(), ticketRadius + 1
+        );
         
-        chunkLoader.foreachChunkPos((dim, x, z, distanceToSource) -> {
-            boolean needsTicket = distanceToSource <= ticketRadius;
+        // The ring needs no ticket if the neighbors' tickets already make it ticking.
+        // Portal tickets only reach that far with active loading.
+        boolean ticketRing = !isDirectLoader && !IPGlobal.activeLoading;
+        
+        int simulationDistance = player.level().getServer().getPlayerList().getSimulationDistance();
+        
+        watchArea.foreachChunkPos((dim, x, z, distanceToSource) -> {
+            boolean needsTicket = distanceToSource <= ticketRadius || ticketRing;
             
             // This skips the corners of the outer ring, as vanilla does.
-            if (!needsTicket && !ChunkTrackingView.isWithinDistance(
+            // Portal views can cover a whole square, so they keep the corners.
+            if (isDirectLoader && !needsTicket && !ChunkTrackingView.isWithinDistance(
                 chunkLoader.x(), chunkLoader.z(), ticketRadius, x, z, true
             )) {
                 return;
@@ -226,7 +229,9 @@ public class ImmPtlChunkTracking {
                 chunkRecordMap.computeIfAbsent(chunkPos, k -> new Object2ObjectOpenHashMap<>());
             
             if (needsTicket) {
-                ticketInfo.markForLoading(chunkPos, distanceToSource, generationCounter, !isDirectLoader);
+                // Vanilla's player tickets already simulate the direct loader's area.
+                boolean simulate = !isDirectLoader && distanceToSource <= simulationDistance;
+                ticketInfo.markForLoading(chunkPos, distanceToSource, generationCounter, simulate);
             }
             
             records.compute(player, (k, record) -> {
