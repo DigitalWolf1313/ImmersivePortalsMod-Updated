@@ -229,6 +229,8 @@ public class CommandStickItem extends Item {
         }
     }
     
+    // The icons in items/command_stick.json only match a stick whose whole data is identical,
+    // so a change to a command or a translation key here must also be made in that file.
     public static void registerCommandStickTypes() {
         registerPortalSubCommandStick("delete_portal");
         registerPortalSubCommandStick("remove_connected_portals");

@@ -1,6 +1,421 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "immersive_portals:item/command_stick"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui",
+          "ground",
+          "fixed",
+          "on_shelf"
+        ],
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:component",
+          "component": "iportal:command_stick_data",
+          "cases": [
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:0}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_off",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_off"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_off"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:1}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_1",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_1"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_1"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:2}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_2",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_2"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_2"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:3}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_3",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_3"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_3"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:4}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_4",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_4"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_4"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:5}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_5",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_5"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_5"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:6}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_6",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_6"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_6"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:7}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_7",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_7"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_7"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:8}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_8",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_8"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_8"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:9}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_9",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_9"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_9"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:10}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_10",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_10"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_10"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:11}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_11",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_11"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_11"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:12}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_12",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_12"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_12"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:13}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_13",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_13"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_13"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:14}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_14",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_14"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_14"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {lightLevel:15}",
+                "nameTranslationKey": "imm_ptl.command.portal_light_15",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.portal_light_15"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/portal_light_15"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal copy_light_to_destination",
+                "nameTranslationKey": "imm_ptl.command.copy_light_to_destination",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.copy_light_to_destination"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/copy_light_to_destination"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {minViewOpacity:0,revealWhenClose:false}",
+                "nameTranslationKey": "imm_ptl.command.fade_when_close",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.fade_when_close"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/fade_when_close"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {minViewOpacity:0.5,revealWhenClose:false}",
+                "nameTranslationKey": "imm_ptl.command.fade_partly_when_close",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.fade_partly_when_close"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/fade_partly_when_close"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {minViewOpacity:1}",
+                "nameTranslationKey": "imm_ptl.command.disable_close_fade",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.disable_close_fade"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/disable_close_fade"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {minViewOpacity:0,revealWhenClose:true,viewFadeDistance:4}",
+                "nameTranslationKey": "imm_ptl.command.appear_when_close",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.appear_when_close"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/appear_when_close"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {minViewOpacity:0.5,revealWhenClose:true,viewFadeDistance:4}",
+                "nameTranslationKey": "imm_ptl.command.appear_partly_when_close",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.appear_partly_when_close"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/appear_partly_when_close"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal change_view_fade_distance 0.25",
+                "nameTranslationKey": "imm_ptl.command.increase_view_fade_distance",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.increase_view_fade_distance"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/increase_view_fade_distance"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal change_view_fade_distance -0.25",
+                "nameTranslationKey": "imm_ptl.command.decrease_view_fade_distance",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.decrease_view_fade_distance"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/decrease_view_fade_distance"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {isVisible:false}",
+                "nameTranslationKey": "imm_ptl.command.make_invisible",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.make_invisible"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/make_invisible"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal nbt {isVisible:true}",
+                "nameTranslationKey": "imm_ptl.command.make_visible",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.make_visible"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/make_visible"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal delete_portal",
+                "nameTranslationKey": "imm_ptl.command.delete_portal",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.delete_portal"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/delete_portal"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal remove_connected_portals",
+                "nameTranslationKey": "imm_ptl.command.remove_connected_portals",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.remove_connected_portals"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/remove_connected_portals"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal complete_bi_way_portal",
+                "nameTranslationKey": "imm_ptl.command.complete_bi_way_portal",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.complete_bi_way_portal"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/complete_bi_way_portal"
+              }
+            },
+            {
+              "when": {
+                "command": "/portal complete_bi_way_bi_faced_portal",
+                "nameTranslationKey": "imm_ptl.command.complete_bi_way_bi_faced_portal",
+                "descriptionTranslationKeys": [
+                  "imm_ptl.command_desc.complete_bi_way_bi_faced_portal"
+                ]
+              },
+              "model": {
+                "type": "minecraft:model",
+                "model": "immersive_portals:item/command_stick/complete_bi_way_bi_faced_portal"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "immersive_portals:item/command_stick"
+          }
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "immersive_portals:item/command_stick"
+    }
   }
 }
