@@ -364,8 +364,9 @@ public class ClientTeleportationManager {
             ClientLevel toWorld = ClientWorldLoader.getWorld(toDimension);
             
             changePlayerDimension(player, fromWorld, toWorld, newThisTickEyePos);
-            SodiumInterface.invoker.onTeleportedThroughPortal(portal);
         }
+        
+        SodiumInterface.invoker.onTeleportedThroughPortal(portal);
         
         McHelper.setEyePos(player, newThisTickEyePos, newLastTickEyePos);
         McHelper.updateBoundingBox(player);
