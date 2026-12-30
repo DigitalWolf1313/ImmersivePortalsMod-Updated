@@ -466,11 +466,28 @@ public class CrossPortalEntityRenderer {
         
         List<Portal> result = new ArrayList<>(geometryPortals);
         for (PortalCollisionEntry e : collisionHandler.portalCollisions) {
-            if (!result.contains(e.portal) && !isProjectionFullyClipped(e.portal, bounds)) {
+            if (!result.contains(e.portal) && !isProjectionFullyClipped(e.portal, bounds)
+                && !isStaleCollision(entity, e.portal)
+            ) {
                 result.add(e.portal);
             }
         }
         return result;
+    }
+    
+    /**
+     * Returns whether the collision entry is for a portal that the entity is behind.
+     * A teleported entity keeps such an entry for the flipped portal of its exit for a few ticks.
+     * Players are excluded, because their camera teleports them, so their eye can be behind a portal that they use.
+     * An entity that waits for its handoff is behind the portal that it is passing through.
+     */
+    private static boolean isStaleCollision(Entity entity, Portal portal) {
+        if (entity instanceof Player || portal == ClientEntityPortalHandoff.getPendingHandoffPortal(entity)) {
+            return false;
+        }
+        
+        Plane plane = portal.getPortalShape().getOuterClipping(portal.getThisSideState());
+        return plane != null && !plane.isPointOnPositiveSide(entity.getEyePosition());
     }
     
     /**
@@ -516,7 +533,10 @@ public class CrossPortalEntityRenderer {
             measurement.portals = List.of();
         }
         else {
-            Vec3 eyePos = entity.getEyePosition(partialTick);
+            // The side of a portal that the entity is on is decided by its tick position, as teleportation is.
+            // The interpolated position trails behind an exit portal right after a teleport,
+            // which would pick the flipped portal, whose clipping hides the whole entity in the portal view.
+            Vec3 eyePos = entity.getEyePosition();
             List<Portal> portals = new ArrayList<>(2);
             for (Portal portal : nearbyPortals) {
                 if (bounds.intersects(portal.getBoundingBox()) &&

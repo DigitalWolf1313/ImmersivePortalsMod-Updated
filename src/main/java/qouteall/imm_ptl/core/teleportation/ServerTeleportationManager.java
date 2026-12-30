@@ -219,7 +219,7 @@ public class ServerTeleportationManager {
                 Vec3 sourceTarget = portal.inverseTransformPoint(newEyePos).subtract(McHelper.getEyeOffset(player));
                 McHelper.sendToTrackers(player, McRemoteProcedureCall.createPacketToSendToClient(
                     "qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff.RemoteCallables.prepareCrossDimensionEntityTeleport",
-                    player.level().dimension(), dimensionTo, player.getId(), portal.getId(), portal.getUUID(), sourceTarget
+                    player.level().dimension(), dimensionTo, player.getId(), portal.getId(), portal.getUUID(), sourceTarget, speedBeforeTeleport
                 ));
             }
             boolean teleportsWithinSameDimension = dimensionTo == player.level().dimension();
@@ -636,7 +636,7 @@ public class ServerTeleportationManager {
             Vec3 sourceTarget = portal.inverseTransformPoint(newEyePos).subtract(McHelper.getEyeOffset(entity));
             McHelper.sendToTrackers(entity, McRemoteProcedureCall.createPacketToSendToClient(
                 "qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff.RemoteCallables.prepareCrossDimensionEntityTeleport",
-                entity.level().dimension(), portal.getDestDim(), entity.getId(), portal.getId(), portal.getUUID(), sourceTarget
+                entity.level().dimension(), portal.getDestDim(), entity.getId(), portal.getId(), portal.getUUID(), sourceTarget, speedBeforeTeleport
             ));
         }
         
