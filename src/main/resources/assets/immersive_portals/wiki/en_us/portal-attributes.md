@@ -4,7 +4,7 @@ category: "Portals"
 order: 6
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Portal-Attributes.html"
-updated: 2026-11-22
+updated: 2026-12-29
 ---
 
 These are the attributes that a portal has.
@@ -204,6 +204,21 @@ NBT tag: `renderIrisShadow`
 Example: Make the portal not cast shadows `/portal set_portal_nbt {renderIrisShadow:false}`
 
 The command stick has the entries `Enable Portal Shadows` and `Disable Portal Shadows`.
+
+#### Opacity and Distance Fading
+
+A portal's view can be partly see-through, and it can change as the camera gets close. The opacity is shown by dithering, so only some of the view's pixels are drawn.
+
+| NBT tag | Default | Meaning |
+| --- | --- | --- |
+| `viewOpacity` | 16 | The opacity of the view in steps, from 0 to 16. |
+| `viewFadeDistance` | 0.5 | The fade starts when the camera is closer than this, in blocks. 0 disables the fade. |
+| `minViewOpacity` | 1 | The least opacity that the fade leaves, from 0 to 1. 1 means no fading. |
+| `revealWhenClose` | false | Reverses the fade, so the view appears as you approach. It is complete at half the distance. |
+
+Example: Make the view fade out as you approach `/portal nbt {minViewOpacity:0,viewFadeDistance:4}`
+
+The command stick has these entries: `Increase Portal Opacity`, `Decrease Portal Opacity`, `Fade Fully When Close`, `Fade Partly When Close`, `Disable Distance Fading`, `Appear When Close`, `Appear Partly When Close`, `Start Fading Farther` and `Start Fading Closer`.
 
 ### Light Attributes
 
