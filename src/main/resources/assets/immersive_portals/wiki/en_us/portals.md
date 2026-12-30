@@ -4,7 +4,7 @@ category: "Portals"
 order: 2
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Portals.html"
-updated: 2026-11-22
+updated: 2026-12-29
 ---
 
 ## Nether Portals
@@ -17,9 +17,9 @@ A nether portal can have a non-rectangular shape and can be horizontal.
 
 When you use flint and steel to light an obsidian frame, it will search for an existing obsidian frame that it can link to. If no linkable obsidian frame is found, a new obsidian frame will be generated.
 
-It will not link to a vanilla nether portal. The maximum nether portal side length is 20.
+It will not link to a vanilla nether portal. The maximum nether portal side length is 64 by default, and it can be lowered with the [Regular Portal Length Limit](wiki:config-options#regular-portal-length-limit) option.
 
-This mod has 3 nether portal modes: `normal`, `adaptive` and `vanilla`. ([How to change nether portal mode](wiki:config-options#how-to-access-the-config))
+This mod has 4 nether portal modes: `normal`, `adaptive`, `vanilla` and `disabled`. ([How to change nether portal mode](wiki:config-options#how-to-access-the-config))
 
 ### Mode : `normal`
 
@@ -133,7 +133,7 @@ Use `/portal global connection_floor_remove <dimension>` `/portal global connect
 
 ##### Using Vertical Connection to Break the Height Limit
 
-By connecting a dimension above the overworld, you increase the overworld's height limit from 256 to 512. It does not really increase the height limit. It just uses portals to "connect" the dimensions. It won't be as perfect as Cubic Chunks. (Redstone, fluid, lighting, and entity AI does not work through portals)
+By connecting a dimension above the overworld, you add that dimension's height to the overworld's. It does not really increase the height limit. It just uses portals to "connect" the dimensions. It won't be as perfect as Cubic Chunks. (Redstone, fluid and lighting do not pass through portals)
 
 ##### Vertical World Wrapping
 

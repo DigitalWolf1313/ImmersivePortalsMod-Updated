@@ -4,12 +4,13 @@ category: "Reference"
 order: 12
 description: "Every option of the config screen and the config file."
 source: "https://qouteall.fun/immptl/wiki/Config-Options.html"
-updated: 2026-11-22
+updated: 2026-12-29
 ---
 
 ## How to Access the Config
 
-In Fabric version, you can access the config GUI via the mod menu (mod menu is provided by a mod, you need to manually install it).
+On Fabric, you can open the config screen from Mod Menu, which is a separate mod that you need to install.
+On NeoForge, use the config button in the mod list.
 
 You can also access the config GUI by using command `/imm_ptl_client_debug config` in game (this does not require the mod menu).
 
@@ -48,7 +49,7 @@ When FPS drops because of rendering too many portals (for example, a mirror room
 
 ### Portal Render Limit
 
-The maximum amount of portals that can be rendered in one frame.
+The maximum amount of portals that can be rendered in one frame. It is only in the config file.
 
 ### Enable Client Performance Adjustment
 
@@ -90,6 +91,10 @@ if you see portals through walls with (Iris) shaders enabled then you should ena
 ### Portal Recursion Rendering in Compatibility Mode
 
 Allows portal-in-portal rendering while Compatibility Render Mode is enabled. It is disabled by default.
+
+### Portal Memory
+
+Shows a remembered view through nether portals on servers without Immersive Portals. The memory is saved for each server address in the `immersive_portals_memory` folder of the game directory. It is enabled by default.
 
 ### Include Portals in Iris Shadows
 
@@ -141,9 +146,9 @@ If enabled, when you are crouching, flint and steel lights vanilla nether portal
 
 [See also](wiki:portals#end-portals)
 
-### Enable Alternate Dimensions
+### Cross-Portal Mob AI
 
-If disabled, the alternate dimensions won't be loaded, and all portals pointing to alternate dimensions will vanish.
+Lets mobs see, chase and attack targets through portals. It is enabled by default.
 
 ### Enable Nether Portal Overlay
 
@@ -159,7 +164,7 @@ If this config value is `x`, the actual scale limit is `1/2x` to `x` .
 
 ### Portal Searching Range
 
-The range that the existing portal frame is being searched in when lighting a nether portal (or datapack custom portal).
+The range that the existing portal frame is being searched in when lighting a nether portal (or datapack custom portal). It is only in the config file.
 
 ### Ease Creative Permission
 

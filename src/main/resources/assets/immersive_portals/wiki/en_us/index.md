@@ -4,19 +4,23 @@ category: "Getting Started"
 order: 1
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/index.html"
-updated: 2026-12-14
+updated: 2026-12-29
 ---
 
-This wiki describes the latest version of Immersive Portals: Updated (abbreviated iPortal+, iPortalU or ImmPtl-U).
+This wiki describes the latest version of Immersive Portals: Updated (abbreviated iPortal+, iPortalU, ImmPtl-U or just IPU).
 
 This build is a fork that adds more features and compatibility. [The changes of the latest updates are listed here.](wiki:fork-changelog)
 
 The main additions of this fork are:
 
 - 26.1, 26.3, and 26.4 support
+- NeoForge support
 - An [Animate Portal wand](wiki:animate-wand) for the portal wand that records keyframe animations.
 - Portals that [emit light](wiki:portal-attributes#light-attributes).
+- [Cross-portal mob AI](wiki:config-options#cross-portal-mob-ai), so mobs can react to things through portals.
 - [Shader pack improvements](wiki:miscellaneous#iris-shader-compatibility): TAA and motion blur work with portals.
+- [Portal Memory](wiki:config-options#portal-memory), which shows nether portal views on servers without this mod.
+- [Opacity and distance fading](wiki:portal-attributes#opacity-and-distance-fading) for portal views.
 - An in-game wiki that includes this fork's changes
 - Optimization improvements
 - [Support for more mods](#mods-this-fork-adds-support-for).
@@ -25,15 +29,25 @@ The main additions of this fork are:
 
 ### Can I use it in multiplayer?
 
-Yes. The server and client must both install this mod. (This mod is not a plugin and cannot be used on Bukkit, Spigot or Paper.)
+Yes. To get all features, the server and the client must both install this mod. (This mod is not a plugin and cannot be used on Bukkit, Spigot or Paper.)
 
-### Sodium Compatibility?
+You can also join a server that does not have this mod. With **Portal Memory**, nether portals there show a remembered view of the other side. The view is only as new as your last visit, and crossing takes the usual nether portal delay. It can be turned off with the [Portal Memory](wiki:config-options#portal-memory) option.
 
-Start from MC 1.19.x+, this mod is **compatible with only one version of Sodium**. Fabric will show the error when you are using an incompatible version of Sodium. The same applies to Iris.
+### Sodium and Iris Compatibility?
 
-> You can [use dependency override](wiki:miscellaneous#remove-the-sodium-iris-version-lock) to make the game launch with other versions of Sodium/Iris. trying to launch sodium 0.6.13 with this wont work.
+This mod uses the internals of Sodium and Iris, so each Minecraft version works with only some of their versions.
 
-This fork is built for MC 1.21.1 and MC 1.20.1 and is compatible with Sodium 0.8.12 and iris 1.8.14
+| Minecraft | Loaders | Sodium | Iris |
+| --- | --- | --- | --- |
+| 1.20.1 | Fabric | 0.5.13 | 1.7.6 |
+| 1.21 and 1.21.1 | Fabric, NeoForge | 0.8.12 to 0.8.15 | 1.8.14-beta.1 |
+| 26.1.2 | Fabric, NeoForge | 0.9.1 to 0.9.4 | 1.11.4 |
+| 26.3 | Fabric, NeoForge | 0.9.1 to 0.9.4 | 1.12.3 |
+| 26.4 and 26.4.1 | Fabric, NeoForge | 0.9.1 to 0.9.4 | 1.12.4 to 1.12.5 |
+
+- NeoForge refuses a Sodium version that is too old. On 1.21.1 it also refuses one that is too new. It does not check the Iris version.
+
+> You can [use a dependency override](wiki:miscellaneous#remove-the-sodium-iris-version-lock) to make Fabric launch with other versions of Sodium or Iris. An override cannot make Sodium 0.6.13 or Iris 1.11.7 work (it will crash)
 
 ### Mod Compatibility?
 
@@ -50,7 +64,8 @@ This fork is built for MC 1.21.1 and MC 1.20.1 and is compatible with Sodium 0.8
 This fork adds or improves compatibility with these mods:
 
 Sodium, Iris, Voxy, Distant Horizons, Veil, Vista, EMF, Punchy, Pehkui, C2ME
-Xaero's World Map, Gravity changer, Vanilla Backport, Axiom and Very Many Players.
+Xaero's World Map, Gravity changer, Vanilla Backport, Axiom, Very Many Players,
+Entity Culling, Flywheel and Tech Reborn.
 
 Compatibility efforts made to make these mods compatible may make other mods compatible too.
 
@@ -62,7 +77,7 @@ If you are a mod developer, [the possible cases of incompatibility may come from
 
 ### Will the portal impact performance?
 
-Loading more chunks and rendering more things will affects performance. I already put a lot of efforts into optimizing this mod's performance and make portal rendering compatible with [Sodium](https://modrinth.com/mod/sodium) (not all Sodium versions are compatible with iPortal+, see the above).
+Loading more chunks and rendering more things will affects performance. I already put a lot of efforts into optimizing this mod's performance and make portal rendering compatible with [Sodium](https://modrinth.com/mod/sodium) (see [the compatible versions](#sodium-and-iris-compatibility)).
 
 It's recommended to allocate more memory to Minecraft. Not having enough memory will make the game laggy. Sometimes the official launcher will by default only allocate 2GB to Minecraft even if the computer have many memory. [How to allocate more RAM to Minecraft](https://filmora.wondershare.com/game-recording/how-to-allocate-more-ram-to-minecraft.html)
 
@@ -70,9 +85,9 @@ Also, [ImmediatelyFast](https://modrinth.com/mod/immediatelyfast) is an optimiza
 
 ### Where to report bugs or compatibility issues?
 
-[Report Issues (Fabric version)](https://github.com/DigitalWolf1313/ImmersivePortalsMod-Updated/issues)
+[Report Issues](https://github.com/DigitalWolf1313/ImmersivePortalsMod-Updated/issues)
 
-This fork does not have a forge version yet
+This fork supports Fabric and NeoForge. It has no Forge version.
 
 **This mod is very complex and the core part of the mod is only mainly developed by only one person at spare time for free. Expect it to be imperfect.**
 
