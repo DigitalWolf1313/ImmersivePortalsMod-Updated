@@ -586,7 +586,7 @@ public class ClientEntityPortalHandoff {
     public static class RemoteCallables {
         public static void prepareCrossDimensionEntityTeleport(
             ResourceKey<Level> sourceDimension, ResourceKey<Level> destinationDimension,
-            int entityId, int portalId, UUID portalUuid, Vec3 sourceTarget
+            int entityId, int portalId, UUID portalUuid, Vec3 sourceTarget, double serverSpeed
         ) {
             ClientLevel world = ClientWorldLoader.getWorld(sourceDimension);
             Entity entity = world.getEntity(entityId);
@@ -601,7 +601,10 @@ public class ClientEntityPortalHandoff {
             PendingCrossDimensionEntityTeleport previous = pendingCrossDimensionEntityTeleports.get(entityId);
             if (previous != null) previous.finish();
             if (!alreadyCrossed && !(entity instanceof ItemEntity)) {
-                setInterpolationTarget(entity, sourceTarget, entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS);
+                setInterpolationTarget(
+                    entity, getApproachTarget(entity, sourceTarget, serverSpeed),
+                    entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS
+                );
             }
             PendingCrossDimensionEntityTeleport pendingTeleport =
                 new PendingCrossDimensionEntityTeleport(entity, portal, destinationDimension);
