@@ -2,6 +2,7 @@ package qouteall.imm_ptl.core.mixin.client.render;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -9,6 +10,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -36,6 +38,23 @@ public class MixinEntityRenderDispatcher {
             cir.setReturnValue(false);
             cir.cancel();
         }
+    }
+    
+    @WrapOperation(
+        method = "render",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderFlame(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/Entity;Lorg/joml/Quaternionf;)V"
+        )
+    )
+    private void ip_renderFlameFacingPortalCamera(
+        EntityRenderDispatcher instance, PoseStack poseStack, MultiBufferSource buffer, Entity entity,
+        Quaternionf rotation, Operation<Void> original
+    ) {
+        original.call(
+            instance, poseStack, buffer, entity,
+            CrossPortalEntityRenderer.getFlameRotation(rotation, RenderSystem.getModelViewMatrix(), poseStack)
+        );
     }
     
     // The shadow strength fades with distance, so a projection must measure it from its destination position.
