@@ -753,14 +753,19 @@ public class PortalDebugCommands {
         ImmPtlChunkTickets dimTicketManager = ImmPtlChunkTickets.get(world);
         LevelEntityGetter<Entity> entityLookup = ((IEWorld) world).portal_getEntityLookup();
         
+        String entityStats = entityLookup instanceof IELevelEntityGetterAdapter adapter ?
+            "Entities:%s Entity Sections:%s".formatted(
+                adapter.getIndex().count(), adapter.getCache().count()
+            ) :
+            "Entity Getter: " + entityLookup.getClass().getName();
+        
         subStr.append(String.format(
-            "%s:\nImmPtl Tracked Chunks: %s\nImmPtl Loading Ticket:%s\nChunks: %s\nEntities:%s Entity Sections:%s\n",
+            "%s:\nImmPtl Tracked Chunks: %s\nImmPtl Loading Ticket:%s\nChunks: %s\n%s\n",
             world.dimension().identifier(),
             ImmPtlChunkTracking.getLoadedChunkNum(world.dimension()),
             dimTicketManager.getLoadedChunkNum(),
             world.getChunkSource().chunkMap.size(),
-            ((IELevelEntityGetterAdapter) entityLookup).getIndex().count(),
-            ((IELevelEntityGetterAdapter) entityLookup).getCache().count()
+            entityStats
         ));
         
         PersistentEntitySectionManager<Entity> entityManager = ((IEServerWorld) world).ip_getEntityManager();
