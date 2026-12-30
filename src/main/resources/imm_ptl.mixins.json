@@ -68,6 +68,7 @@
     "common.mob_ai.MixinMob_PortalAI",
     "common.mob_ai.MixinMoveControl_PortalAI",
     "common.mob_ai.MixinNearestAttackableTargetGoal_PortalAI",
+    "common.mob_ai.MixinPathFinder_PortalAI",
     "common.mob_ai.MixinPathNavigation_PortalAI",
     "common.mob_ai.MixinRangedBowAttackGoal_PortalAI",
     "common.mob_ai.MixinSensing_PortalAI",
