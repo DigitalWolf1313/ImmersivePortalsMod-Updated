@@ -71,6 +71,14 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return platform.isModLoaded("xaeroworldmap");
         }
         
+        if (mixinClassName.contains("CreateFly")) {
+            return platform.isModLoaded("create") && CompatMixinCheck.matchesCreateFly();
+        }
+        
+        if (mixinClassName.contains("SampPhysics")) {
+            return platform.isModLoaded("sampphysics") && CompatMixinCheck.matchesSampPhysics();
+        }
+        
         return false;
     }
     

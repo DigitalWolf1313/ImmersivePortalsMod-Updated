@@ -18,6 +18,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.SubmitNodeCollection;
+import qouteall.imm_ptl.core.compat.CreateFlyPortalCompat;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IESubmitNodeStorage;
 import java.util.ArrayDeque;
@@ -366,7 +367,9 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     private void ip_renderPortalsBeforeOit(
         CallbackInfo ci, @Local(argsOnly = true) GpuBufferSlice terrainFog
     ) {
+        CreateFlyPortalCompat.View createFlyView = CreateFlyPortalCompat.getLastView();
         ip_renderPortalsBeforeTranslucent(terrainFog);
+        CreateFlyPortalCompat.restoreAfterPortals(createFlyView);
     }
     
     @Unique

@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core;
 
+import qouteall.imm_ptl.core.compat.SampPhysicsInterface;
 import qouteall.imm_ptl.core.ducks.IEGameRenderer;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.fabricmc.api.EnvType;
@@ -187,6 +188,7 @@ public class ClientWorldLoader {
                 }
                 
                 newWorld.pollLightUpdates();
+                SampPhysicsInterface.invoker.onRemoteWorldTicked(newWorld);
             }
             catch (Throwable e) {
                 if (LOG_LIMIT.tryDecrement()) {
