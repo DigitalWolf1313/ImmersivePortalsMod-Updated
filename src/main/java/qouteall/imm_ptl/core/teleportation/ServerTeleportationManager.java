@@ -238,6 +238,9 @@ public class ServerTeleportationManager {
             
             ScaleUtils.onServerEntityTeleported(player, portal);
             
+            // The portal views must be current before mobs check despawning.
+            ImmPtlChunkTracking.immediatelyUpdateForPlayer(player);
+            
             if (portal.getTeleportChangesGravity()) {
                 Direction oldGravityDir = GravityChangerInterface.invoker.getGravityDirection(player);
                 GravityChangerInterface.invoker.setBaseGravityDirectionServer(

@@ -50,6 +50,8 @@ public class PlayerChunkLoading {
     
     public int loadedChunks = 0;
     
+    public final Set<PortalMobViews.View> mobViews = new ObjectOpenHashSet<>();
+    
     // These describe the last chunk tracking update.
     public int lastUpdateGeneration = -1;
     public long lastUpdateChunkPos = 0;
