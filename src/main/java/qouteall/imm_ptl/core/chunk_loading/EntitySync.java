@@ -6,7 +6,9 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.DistanceManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.level.ChunkPos;
 import qouteall.dimlib.api.DimensionAPI;
+import qouteall.imm_ptl.core.compat.SampPhysicsInterface;
 import qouteall.imm_ptl.core.ducks.IEChunkMap;
 import qouteall.imm_ptl.core.ducks.IETrackedEntity;
 import qouteall.imm_ptl.core.network.PacketRedirection;
@@ -59,8 +61,10 @@ public class EntitySync {
                     for (ChunkMap.TrackedEntity trackedEntity : entityTrackerMap.values()) {
                         IETrackedEntity ieTrackedEntity = (IETrackedEntity) trackedEntity;
                         
-                        long chunkPos = ieTrackedEntity.ip_getEntity().chunkPosition().pack();
-                        if (distanceManager.inEntityTickingRange(chunkPos)) {
+                        ChunkPos chunkPos = ieTrackedEntity.ip_getEntity().chunkPosition();
+                        if (distanceManager.inEntityTickingRange(chunkPos.pack())
+                            || SampPhysicsInterface.invoker.isPodChunk(world, chunkPos.x(), chunkPos.z())
+                        ) {
                             ieTrackedEntity.ip_sendChanges();
                         }
                     }

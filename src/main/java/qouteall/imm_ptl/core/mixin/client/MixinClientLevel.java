@@ -14,6 +14,8 @@ import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.entity.EntityTickList;
+import net.minecraft.world.level.entity.LevelEntityGetter;
+import net.minecraft.world.level.entity.TransientEntitySectionManager;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,6 +32,7 @@ import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlClientChunkMap;
 import qouteall.imm_ptl.core.ducks.IEClientWorld;
 import qouteall.imm_ptl.core.ducks.IEEntity;
+import qouteall.imm_ptl.core.ducks.IEWorld;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff;
 import qouteall.q_misc_util.my_util.LimitedLogger;
@@ -38,7 +41,7 @@ import java.util.List;
 import java.util.Map;
 
 @Mixin(ClientLevel.class)
-public abstract class MixinClientLevel implements IEClientWorld {
+public abstract class MixinClientLevel implements IEClientWorld, IEWorld {
     
     private List<Portal> portal_globalPortals;
     
@@ -71,6 +74,10 @@ public abstract class MixinClientLevel implements IEClientWorld {
     private EntityTickList tickingEntities;
     
     @Shadow
+    @Final
+    private TransientEntitySectionManager<Entity> entityStorage;
+    
+    @Shadow
     protected abstract Map<String, MapItemSavedData> getAllMapData();
     
     @Shadow
@@ -84,6 +91,11 @@ public abstract class MixinClientLevel implements IEClientWorld {
     @Final
     @Mutable
     private TickRateManager tickRateManager;
+    
+    @Override
+    public LevelEntityGetter<Entity> portal_getEntityLookup() {
+        return entityStorage.getEntityGetter();
+    }
     
     @Override
     public List<Portal> ip_getGlobalPortals() {

@@ -43,6 +43,13 @@ repositories {
             includeGroup "maven.modrinth"
         }
     }
+    maven {
+        name = "CurseMaven"
+        url = "https://cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
 
     // for parchment
     maven {
@@ -97,6 +104,8 @@ dependencies {
     localRuntime "maven.modrinth:modmenu:${modmenu_version}"
 
     compileOnly "${project.sodium_path}"
+
+    compileOnly "${project.samp_physics_path}"
 
     compileOnly "${project.pehkui_path}"
 

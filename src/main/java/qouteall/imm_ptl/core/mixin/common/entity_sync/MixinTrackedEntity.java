@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
+import qouteall.imm_ptl.core.compat.SampPhysicsInterface;
 import qouteall.imm_ptl.core.ducks.IEChunkMap;
 import qouteall.imm_ptl.core.ducks.IEEntityTrackerEntry;
 import qouteall.imm_ptl.core.ducks.IETrackedEntity;
@@ -157,9 +158,14 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
         // no need to clamp it with render distance, as we check chunk watch records now
         int effectiveRange = getEffectiveRange();
         
+        List<ServerPlayer> podWatchers = SampPhysicsInterface.invoker.isPodChunk(
+            entity.level(), entity.chunkPosition().x(), entity.chunkPosition().z()
+        ) ? ((ServerLevel) entity.level()).getChunkSource().chunkMap.getPlayers(entity.chunkPosition(), false) : List.of();
+        
         seenBy.removeIf(connection -> {
             ServerPlayer player = connection.getPlayer();
-            boolean shouldRemove = !watches(entity, watchRecMap, effectiveRange, player);
+            boolean shouldRemove = !watches(entity, watchRecMap, effectiveRange, player)
+                && !podWatchers.contains(player);
             if (shouldRemove) {
                 PacketRedirection.withForceRedirect(
                     ((ServerLevel) entity.level()),
@@ -186,6 +192,20 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
                         );
                     }
                 }
+            }
+        }
+        
+        for (ServerPlayer player : podWatchers) {
+            boolean surroundingsLoaded = ImmPtlChunkTracking.isPlayerWatchingChunk(
+                player, player.level().dimension(), player.chunkPosition().x(), player.chunkPosition().z()
+            );
+            if (entity != player && surroundingsLoaded && seenBy.add(player.connection)) {
+                PacketRedirection.withForceRedirect(
+                    ((ServerLevel) entity.level()),
+                    () -> {
+                        this.serverEntity.addPairing(player);
+                    }
+                );
             }
         }
     }

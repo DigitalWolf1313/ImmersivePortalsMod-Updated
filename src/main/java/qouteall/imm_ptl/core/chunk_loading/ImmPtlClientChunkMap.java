@@ -26,6 +26,7 @@ import org.apache.logging.log4j.Logger;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.McHelper;
+import qouteall.imm_ptl.core.compat.SampPhysicsInterface;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
 import qouteall.imm_ptl.core.ducks.IEMinecraftClient;
 import qouteall.imm_ptl.core.ducks.IELevelExtractor;
@@ -151,7 +152,7 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
                 return chunk;
             }
             
-            return create ? this.emptyChunk : null;
+            return getMissingChunk(x, z, chunkStatus, create);
         }
         
         synchronized (chunkMapForOtherThreads) {
@@ -159,6 +160,14 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
             if (chunk != null) {
                 return chunk;
             }
+        }
+        
+        return getMissingChunk(x, z, chunkStatus, create);
+    }
+    
+    private LevelChunk getMissingChunk(int x, int z, ChunkStatus chunkStatus, boolean create) {
+        if (SampPhysicsInterface.invoker.isPodChunk(level, x, z)) {
+            return super.getChunk(x, z, chunkStatus, create);
         }
         
         return create ? this.emptyChunk : null;
@@ -173,6 +182,11 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
     @Override
     public void replaceBiomes(int x, int z, FriendlyByteBuf friendlyByteBuf) {
         Validate.isTrue(Thread.currentThread() == mainThread);
+        
+        if (SampPhysicsInterface.invoker.isPodChunk(level, x, z)) {
+            super.replaceBiomes(x, z, friendlyByteBuf);
+            return;
+        }
         
         long chunkPosLong = ChunkPos.pack(x, z);
         
@@ -192,6 +206,10 @@ public class ImmPtlClientChunkMap extends ClientChunkCache {
         ClientboundLevelChunkPacketData chunkData
     ) {
         Validate.isTrue(Thread.currentThread() == mainThread);
+        
+        if (SampPhysicsInterface.invoker.isPodChunk(level, x, z)) {
+            return super.replaceWithPacketData(x, z, chunkData);
+        }
         
         long chunkPosLong = ChunkPos.pack(x, z);
         LevelChunk worldChunk = chunkMapForMainThread.get(chunkPosLong);
