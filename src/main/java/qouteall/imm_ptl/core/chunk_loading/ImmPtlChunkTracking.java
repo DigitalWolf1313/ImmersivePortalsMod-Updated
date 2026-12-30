@@ -174,7 +174,13 @@ public class ImmPtlChunkTracking {
         watchChunks(player, playerInfo, ChunkVisibility.playerDirectLoader(player), true);
         
         ObjectOpenHashSet<ChunkLoader> chunkLoaders = new ObjectOpenHashSet<>();
-        ChunkVisibility.foreachPortalChunkLoaders(player, chunkLoaders::add);
+        playerInfo.mobViews.clear();
+        ChunkVisibility.foreachPortalChunkLoaders(player, (loader, center) -> {
+            chunkLoaders.add(loader);
+            playerInfo.mobViews.add(
+                new PortalMobViews.View(loader.dimension(), center, loader.radius())
+            );
+        });
         chunkLoaders.addAll(playerInfo.additionalChunkLoaders);
         
         for (ChunkLoader chunkLoader : chunkLoaders) {
