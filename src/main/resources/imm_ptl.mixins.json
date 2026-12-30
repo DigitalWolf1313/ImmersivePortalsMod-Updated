@@ -152,6 +152,7 @@
     "client.render.MixinLevelRenderer_VanillaUpload",
     "client.render.MixinMinecraft_Render",
     "client.render.MixinMultiBufferSourceBufferSource",
+    "client.render.MixinNameTagFeatureRenderer",
     "client.render.MixinRenderSection",
     "client.render.MixinGlCommandEncoder_Clipping",
     "client.render.MixinCloudRenderer_Buffers",
