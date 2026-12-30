@@ -4,7 +4,7 @@ category: "Reference"
 order: 13
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Commands-Reference.html"
-updated: 2026-11-22
+updated: 2026-12-29
 ---
 
 ## Portal Targeted Commands
@@ -70,6 +70,14 @@ Move the portal by a vector in the portal orientation coordinate. For example, `
 ### `/portal copy_light_to_destination`
 
 Copy the block light around the targeted portal onto the matching cells around the portal on the destination side, so the light continues through the portal. The destination portal then emits that light with invisible light blocks. The destination portal must be loaded. See [Light Attributes](wiki:portal-attributes#light-attributes).
+
+### `/portal change_view_opacity <steps>`
+
+Adds steps to the [opacity](wiki:portal-attributes#opacity-and-distance-fading) of the portal's view, which has 16 steps. A negative number removes steps.
+
+### `/portal change_view_fade_distance <blocks>`
+
+Changes the distance at which the view starts fading, which stays from 0.25 to 64 blocks.
 
 ## Portal Cluster Management
 
@@ -384,6 +392,10 @@ View the wrapping zones in the current dimension and know their ids.
 ### `/portal global remove_wrapping_zone <id>`
 
 Remove a global portal wrapping zone by its id.
+
+### `/portal global clear_wrapping_border [id]`
+
+Clears all blocks in the outer layer of a world wrapping border. Without an id, it uses the wrapping zone that you are in. It cannot be undone, so back up the world first. The first use only shows a warning, and using it again proceeds.
 
 ### `/portal global connect_floor <dimensionA> <dimensionB>`
 

@@ -4,7 +4,7 @@ category: "Portals"
 order: 5
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Portal-Customization.html"
-updated: 2026-11-22
+updated: 2026-12-29
 ---
 
 ## Portal Wand
@@ -16,6 +16,8 @@ The portal wand has 4 modes: Create Portal, Drag Portal, Copy Portal and Animate
 > Portal wand does not exist in old versions of this mod. Some portal wand functionality are missing in old versions. It's recommended to use portal wand in the latest version.
 
 ### Create Portal mode
+
+The wand also works through portals, so you can create a portal while looking through another one.
 
 ![](images/wand_create.png)
 

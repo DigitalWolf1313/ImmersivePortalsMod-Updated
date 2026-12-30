@@ -4,7 +4,7 @@ category: "Dimensions"
 order: 8
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Dimension-Management.html"
-updated: 2024-01-13
+updated: 2026-12-29
 ---
 
 ### Dynamically Adding and Removing Dimensions
@@ -62,5 +62,4 @@ In older versions of this mod, the mod adds 5 alternate dimensions for dimension
 | Chaos2 | immersive_portals:alternate4 | Same as alternate3 |
 | Void | immersive_portals:alternate5 | Void |
 
-Alternate dimensions can be disabled via config.
 :::
