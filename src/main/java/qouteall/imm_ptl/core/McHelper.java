@@ -1,5 +1,6 @@
 package qouteall.imm_ptl.core;
 
+import org.apache.commons.lang3.mutable.MutableObject;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
@@ -547,8 +548,23 @@ public class McHelper {
         
         EntityTypeTest<Entity, T> typeFilter = EntityTypeTest.forClass(entityClass);
         
-        EntitySectionStorage<Entity> cache =
-            (EntitySectionStorage<Entity>) ((IELevelEntityGetterAdapter) entityLookup).getCache();
+        // Other mods can wrap or replace the getter, so only its public methods are safe to use then.
+        if (!(entityLookup instanceof IELevelEntityGetterAdapter adapter)) {
+            AABB sectionsBox = new AABB(
+                chunkXStart * 16.0, chunkYStart * 16.0, chunkZStart * 16.0,
+                (chunkXEnd + 1) * 16.0, (chunkYEnd + 1) * 16.0, (chunkZEnd + 1) * 16.0
+            );
+            MutableObject<R> result = new MutableObject<>();
+            entityLookup.get(typeFilter, sectionsBox, entity -> {
+                result.setValue(function.apply(entity));
+                return result.getValue() == null ?
+                    AbortableIterationConsumer.Continuation.CONTINUE :
+                    AbortableIterationConsumer.Continuation.ABORT;
+            });
+            return result.getValue();
+        }
+        
+        EntitySectionStorage<Entity> cache = (EntitySectionStorage<Entity>) adapter.getCache();
         
         return ((IESectionedEntityCache<Entity>) cache).ip_traverseSectionInBox(
             chunkXStart, chunkXEnd,
