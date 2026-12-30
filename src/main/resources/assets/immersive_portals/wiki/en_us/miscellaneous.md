@@ -4,7 +4,7 @@ category: "Reference"
 order: 14
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/Miscellaneous.html"
-updated: 2026-11-27
+updated: 2026-12-29
 ---
 
 ### Text Translation
@@ -48,9 +48,9 @@ No. Because
 
 ### Could a Client with This Mod Work with Vanilla Server?
 
-A client with this mod should be able to join a vanilla server (if not, report the issue).
+A client with this mod should be able to join a vanilla server (if not, [report the issue](https://github.com/DigitalWolf1313/ImmersivePortalsMod-Updated/issues/new?template=bug_report.yml)).
 
-However, if the server does not have this mod, then the server does not send chunk data in remote dimension to client, so client cannot render the see-through portal.
+However, a server without this mod does not send chunk data of other dimensions, so there are no live see-through portals. Nether portals can still show a remembered view. See [multiplayer](wiki:index#can-i-use-it-in-multiplayer).
 
 ### Could a Portal Link to Another Server?
 
@@ -59,6 +59,12 @@ No. Inter-server portals require sending packets across servers, cross-server vi
 ### Do Sounds and Particles Work Across a Portal?
 
 yes. Particles go through portals in this fork, and sounds play from across the portal, The cross-portal sound can be turned off with the [Enable Cross Portal Sound](wiki:config-options#enable-cross-portal-sound) option.
+
+### Can Mobs Attack Through Portals?
+
+Yes. Mobs can see, chase and attack targets on the other side of portals. its not perfect/some mobs may not work with it but it works with most.
+
+It can be turned off with the [Cross-Portal Mob AI](wiki:config-options#cross-portal-mob-ai) option.
 
 ### OptiFine Compatibility
 
@@ -90,7 +96,7 @@ For example if you have a world in MC 1.15.2 that contains immersive portals, an
 
 ### Remove the Sodium/Iris version lock
 
-This mod uses the internals of Sodium and Iris for compatibility. These internals may change in future versions of Sodium/Iris. So this mod locks the compatible Sodium/Iris version. If you want to launch the game with this mod and newer versions of Sodium/Iris, you can use [Dependency Override](https://fabricmc.net/wiki/tutorial:dependency_overrides).
+This mod uses the internals of Sodium and Iris for compatibility. These internals may change in future versions of Sodium/Iris. So this mod locks the [compatible Sodium/Iris versions](wiki:index#sodium-and-iris-compatibility). If you want to launch the game with this mod and newer versions of Sodium/Iris, you can use [Dependency Override](https://fabricmc.net/wiki/tutorial:dependency_overrides).
 
 Add `fabric_loader_dependencies.json` into `config` folder with these content:
 
@@ -98,7 +104,7 @@ Add `fabric_loader_dependencies.json` into `config` folder with these content:
 {
     "version": 1,
     "overrides": {
-        "immersive_portals": {
+        "immersive_portals_updated": {
             "-breaks": {
                 "iris": "IGNORED",
                 "sodium": "IGNORED"
@@ -110,8 +116,10 @@ Add `fabric_loader_dependencies.json` into `config` folder with these content:
 
 **Note: the game may crash when using the non-locked versions of Sodium/Iris with Immersive Portals.**
 
+This file only works on Fabric.
+
 ### The website source
 
-[This wiki on GitHub](https://github.com/qouteall/immptl)
+[This wiki on GitHub](https://github.com/DigitalWolf1313/ImmersivePortalsMod-Updated/tree/26.1/src/main/resources/assets/immersive_portals/wiki)
 
-Fell free to create a PR if you want to suggest changes.
+Feel free to create a PR if you want to suggest changes.
