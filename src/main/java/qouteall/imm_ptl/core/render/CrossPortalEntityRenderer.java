@@ -19,7 +19,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
@@ -855,6 +858,61 @@ public class CrossPortalEntityRenderer {
             projectionLightEntity = null;
             projectionShadowPos = null;
         }
+    }
+    
+    /**
+     * Returns the flame yaw that faces the camera after portal transformations.
+     * Vanilla only uses the camera rotation, which misses portal rotations and mirrors.
+     */
+    public static Quaternionf getFlameRotation(
+        Quaternionf vanillaRotation, Matrix4f viewRotation, PoseStack poseStack
+    ) {
+        if (!hasBillboardTransformation()) {
+            return vanillaRotation;
+        }
+        
+        Matrix3f viewToEntity = getEntityToView(viewRotation, poseStack).invert();
+        Vector3f back = viewToEntity.transform(new Vector3f(0, 0, 1)).normalize();
+        Vector3f up = viewToEntity.transform(new Vector3f(0, 1, 0)).normalize();
+        
+        // The up vector keeps the yaw defined when the camera looks straight up or down.
+        float x = back.x - up.x * back.y;
+        float z = back.z - up.z * back.y;
+        return new Quaternionf().rotationY((float) Math.atan2(x, z));
+    }
+    
+    /**
+     * Returns the transformation that turns a billboard upright and readable towards the camera, keeping its size.
+     * Returns null when the vanilla camera orientation is already correct.
+     * In mirrors it contains a reflection, which relies on face culling being disabled there.
+     */
+    @Nullable
+    public static Matrix4f getBillboardTransformation(Matrix4f viewRotation, PoseStack poseStack) {
+        if (!hasBillboardTransformation()) {
+            return null;
+        }
+        
+        Matrix3f entityToView = getEntityToView(viewRotation, poseStack);
+        float scale = (float) Math.cbrt(Math.abs(entityToView.determinant()));
+        return new Matrix4f(entityToView.invert().scale(scale));
+    }
+    
+    // Other renders, such as entities in screens, keep the vanilla orientation.
+    private static boolean hasBillboardTransformation() {
+        return isRenderingEntityProjection
+            || WorldRenderInfo.isRendering()
+            || TransformationManager.isAnimationRunning();
+    }
+    
+    private static Matrix3f getEntityToView(Matrix4f viewRotation, PoseStack poseStack) {
+        Matrix3f entityToView = viewRotation.get3x3(new Matrix3f());
+        if (isRenderingEntityProjection) {
+            // The projection's pose contains the portal transformation on top of the base pose.
+            entityToView
+                .mul(projectionBaseModelView.get3x3(new Matrix3f()).invert())
+                .mul(poseStack.last().pose().get3x3(new Matrix3f()));
+        }
+        return entityToView;
     }
     
     private static void setupEntityProjectionRenderingTransformation(
