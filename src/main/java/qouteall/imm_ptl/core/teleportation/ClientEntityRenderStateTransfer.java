@@ -38,6 +38,15 @@ final class ClientEntityRenderStateTransfer {
             return;
         }
         
+        // The server sends positions only every few ticks, so the destination target can be barely ahead.
+        // The entity keeps its current step until the next position arrives.
+        Vec3 step = mappedPos.subtract(portal.transformPoint(new Vec3(source.xo, source.yo, source.zo)));
+        Vec3 carried = step.scale(ClientEntityPortalHandoff.INTERPOLATION_STEPS);
+        if (target.subtract(mappedPos).dot(step) < carried.dot(step)) {
+            target = mappedPos.add(carried);
+            remainingSteps = ClientEntityPortalHandoff.INTERPOLATION_STEPS;
+        }
+        
         // An existing server correction is continued.
         // A freely moving entity must not start interpolating toward an out-of-date pre-handoff position.
         if (remainingSteps > 0 && !(destination instanceof ItemEntity)) {

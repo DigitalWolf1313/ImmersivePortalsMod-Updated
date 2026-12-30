@@ -47,7 +47,7 @@ public class ClientEntityPortalHandoff {
     private static final Logger LOGGER = LogUtils.getLogger();
     
     private static final int MAX_HANDOFF_TICKS = 6;
-    private static final int INTERPOLATION_STEPS = 3;
+    static final int INTERPOLATION_STEPS = 3;
     
     // The velocity limit is in blocks per tick.
     private static final double MAX_HANDOFF_SPEED = 15;
@@ -492,7 +492,7 @@ public class ClientEntityPortalHandoff {
     public static class RemoteCallables {
         public static void prepareCrossDimensionEntityTeleport(
             ResourceKey<Level> sourceDimension, ResourceKey<Level> destinationDimension,
-            int entityId, int portalId, UUID portalUuid, Vec3 sourceTarget
+            int entityId, int portalId, UUID portalUuid, Vec3 sourceTarget, double serverSpeed
         ) {
             ClientLevel world = ClientWorldLoader.getWorld(sourceDimension);
             Entity entity = world.getEntity(entityId);
@@ -507,7 +507,10 @@ public class ClientEntityPortalHandoff {
             PendingCrossDimensionEntityTeleport previous = pendingCrossDimensionEntityTeleports.get(entityId);
             if (previous != null) previous.finish();
             if (!alreadyCrossed && !(entity instanceof ItemEntity)) {
-                setInterpolationTarget(entity, sourceTarget, entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS);
+                setInterpolationTarget(
+                    entity, getApproachTarget(entity, sourceTarget, serverSpeed),
+                    entity.getYRot(), entity.getXRot(), INTERPOLATION_STEPS
+                );
             }
             pendingCrossDimensionEntityTeleports.put(
                 entityId, new PendingCrossDimensionEntityTeleport(entity, portal, destinationDimension)
