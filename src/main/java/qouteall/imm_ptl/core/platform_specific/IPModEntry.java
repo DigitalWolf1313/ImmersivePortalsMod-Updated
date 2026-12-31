@@ -5,6 +5,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import qouteall.imm_ptl.core.IPModMain;
 import qouteall.imm_ptl.core.compat.GravityChangerInterface;
+import qouteall.imm_ptl.core.compat.IPCompatMixinPlugin;
+import qouteall.imm_ptl.core.compat.SampPhysicsInterface;
 import qouteall.q_misc_util.Helper;
 
 public class IPModEntry {
@@ -33,6 +35,11 @@ public class IPModEntry {
         }
         else {
             Helper.log("Gravity Changer is not present");
+        }
+        
+        if (IPCompatMixinPlugin.isSampPhysicsSupported()) {
+            Helper.log("SampPhysics is present");
+            SampPhysicsInterface.invoker = new SampPhysicsInterface.OnSampPhysicsPresent();
         }
     }
     
