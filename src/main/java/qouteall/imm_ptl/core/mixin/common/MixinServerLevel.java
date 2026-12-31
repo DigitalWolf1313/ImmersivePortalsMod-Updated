@@ -3,7 +3,6 @@ package qouteall.imm_ptl.core.mixin.common;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.entity.LevelEntityGetter;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.level.storage.ServerLevelData;
@@ -18,12 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
 import qouteall.imm_ptl.core.ducks.IEEntity;
 import qouteall.imm_ptl.core.ducks.IEServerWorld;
-import qouteall.imm_ptl.core.ducks.IEWorld;
 
 import java.util.List;
 
 @Mixin(ServerLevel.class)
-public abstract class MixinServerLevel implements IEServerWorld, IEWorld {
+public abstract class MixinServerLevel implements IEServerWorld {
     
     @Shadow
     public abstract SavedDataStorage getDataStorage();
@@ -75,10 +73,5 @@ public abstract class MixinServerLevel implements IEServerWorld, IEWorld {
     @Override
     public PersistentEntitySectionManager<Entity> ip_getEntityManager() {
         return entityManager;
-    }
-    
-    @Override
-    public LevelEntityGetter<Entity> portal_getEntityLookup() {
-        return entityManager.getEntityGetter();
     }
 }

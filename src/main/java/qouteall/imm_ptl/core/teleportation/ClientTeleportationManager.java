@@ -34,6 +34,7 @@ import qouteall.imm_ptl.core.collision.PortalCollisionHandler;
 import qouteall.imm_ptl.core.compat.GravityChangerInterface;
 import qouteall.imm_ptl.core.compat.IPVoxyCompat;
 import qouteall.imm_ptl.core.compat.PunchyTeleportCompat;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IEAbstractClientPlayer;
 import qouteall.imm_ptl.core.ducks.IEClientPlayNetworkHandler;
 import qouteall.imm_ptl.core.ducks.IEEntity;
@@ -45,6 +46,7 @@ import qouteall.imm_ptl.core.network.PacketRedirectionClient;
 import qouteall.imm_ptl.core.platform_specific.O_O;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal_memory.ClientPortalMemory;
 import qouteall.imm_ptl.core.portal.PortalExtension;
 import qouteall.imm_ptl.core.portal.animation.ClientPortalAnimationManagement;
 import qouteall.imm_ptl.core.portal.animation.StableClientTimer;
@@ -362,8 +364,9 @@ public class ClientTeleportationManager {
             ClientLevel toWorld = ClientWorldLoader.getWorld(toDimension);
             
             changePlayerDimension(player, fromWorld, toWorld, newThisTickEyePos);
-            SodiumInterface.invoker.onTeleportedThroughPortal(portal);
         }
+        
+        SodiumInterface.invoker.onTeleportedThroughPortal(portal);
         
         McHelper.setEyePos(player, newThisTickEyePos, newLastTickEyePos);
         McHelper.updateBoundingBox(player);
@@ -383,13 +386,15 @@ public class ClientTeleportationManager {
         
         ClientScaleUtils.onClientPlayerTeleported(portal);
         
-        player.connection.send(ClientPlayNetworking.createServerboundPacket(
-            new ImmPtlNetworking.TeleportPacket(
-                PortalAPI.clientDimKeyToInt(fromDimension),
-                thisTickEyePos,
-                portal.getUUID()
-            )
-        ));
+        if (!ClientPortalMemory.sendCompanionTeleport(portal, newThisTickEyePos)) {
+            player.connection.send(ClientPlayNetworking.createServerboundPacket(
+                new ImmPtlNetworking.TeleportPacket(
+                    PortalAPI.clientDimKeyToInt(fromDimension),
+                    thisTickEyePos,
+                    portal.getUUID()
+                )
+            ));
+        }
         
         PortalCollisionHandler.updateCollidingPortalAfterTeleportation(
             player, newThisTickEyePos, newLastTickEyePos
@@ -439,6 +444,8 @@ public class ClientTeleportationManager {
         
         isTeleportingTick = true;
         isTeleportingFrame = true;
+        
+        IrisInterface.invoker.onTeleportedThroughPortal(portal);
         
         if (IPVoxyCompat.isVoxyPresent && fromDimension.equals(toDimension)) {
             // The outer camera is about to take over the space the portal was rendering and the

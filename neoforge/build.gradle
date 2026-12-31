@@ -92,8 +92,14 @@ dependencies {
         runtimeOnly "${project.sodium_neoforge_path}"
     }
 
-    // Iris has no NeoForge release for this version yet. Its common classes are the same, so the Fabric jar is enough to compile.
-    compileOnly "${project.iris_path}"
+    compileOnly "${project.iris_neoforge_path}"
+
+    if (project.enable_iris == "true") {
+        runtimeOnly "${project.iris_neoforge_path}"
+        implementation "org.anarres:jcpp:1.4.14"
+        implementation "io.github.douira:glsl-transformer:3.0.0-pre3"
+        implementation "org.antlr:antlr4-runtime:4.13.1"
+    }
 
     compileOnly "${project.pehkui_neoforge_path}"
 

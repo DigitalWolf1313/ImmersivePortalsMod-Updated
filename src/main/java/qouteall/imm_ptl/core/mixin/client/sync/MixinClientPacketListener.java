@@ -1,10 +1,16 @@
 package qouteall.imm_ptl.core.mixin.client.sync;
 
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.clock.ClockNetworkState;
+import net.minecraft.core.Holder;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.ints.IntConsumer;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.CommonListenerCookie;
@@ -19,12 +25,15 @@ import net.minecraft.network.protocol.game.ClientboundMoveMinecartPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -42,10 +51,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IEClientPlayNetworkHandler;
 import net.minecraft.world.entity.PositionMoveRotation;
 import qouteall.imm_ptl.core.ducks.IEPlayerPositionLookS2CPacket;
 import qouteall.imm_ptl.core.network.ImmPtlNetworkConfig;
+import qouteall.imm_ptl.core.portal_memory.ClientPortalMemory;
 import qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff;
 import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
 import qouteall.q_misc_util.Helper;
@@ -63,6 +74,12 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     
     @Shadow
     private ClientLevel level;
+    
+    @Shadow
+    private ClientLevel.ClientLevelData levelData;
+    
+    @Shadow
+    private int serverSimulationDistance;
     
     @Mutable
     @Shadow
@@ -90,6 +107,18 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     @Override
     public void ip_setWorld(ClientLevel world) {
         this.level = world;
+    }
+    
+    // The debug renderers also run for portal views, which show the entities of another level.
+    @ModifyArg(
+        method = "createDebugValueAccess",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientDebugSubscriber;createDebugValueAccess(Lnet/minecraft/world/level/Level;)Lnet/minecraft/util/debug/DebugValueAccess;"
+        )
+    )
+    private Level ip_useRenderedLevelForDebugValues(Level packetListenerLevel) {
+        return Minecraft.getInstance().level;
     }
     
     // Vanilla's removal lambda still runs for every entity that is not being handed through a portal.
@@ -200,6 +229,127 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         );
     }
     
+    // Some proxies change the player's dimension with a new login packet instead of a respawn packet.
+    @Inject(method = "handleLogin", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER))
+    private void ip_rememberPortalViewOnLogin(ClientboundLoginPacket packet, CallbackInfo ci) {
+        ClientPortalMemory.onLeavingDimension(
+            packet.commonPlayerSpawnInfo().dimensionType(), packet.commonPlayerSpawnInfo().dimension()
+        );
+    }
+    
+    @Inject(method = "handleConfigurationStart", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER))
+    private void ip_rememberPortalViewOnReconfiguration(
+        ClientboundStartConfigurationPacket packet, CallbackInfo ci
+    ) {
+        ClientPortalMemory.onReconfiguration(((ClientPacketListener) (Object) this).getConnection());
+    }
+    
+    // NeoForge calls its own overload, which also takes the two dimensions.
+    @Inject(
+        method = "handleLogin",
+        at = {
+            @At(
+                value = "INVOKE",
+                target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;)V"
+            ),
+            @At(
+                value = "INVOKE",
+                target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V"
+            )
+        }
+    )
+    private void ip_useMemoryAfterReconfiguration(ClientboundLoginPacket packet, CallbackInfo ci) {
+        ClientPortalMemory.onLoginAfterReconfiguration(
+            ((ClientPacketListener) (Object) this).getConnection(),
+            packet.commonPlayerSpawnInfo().dimensionType(), packet.commonPlayerSpawnInfo().dimension()
+        );
+    }
+    
+    @Inject(method = "handleLogin", at = @At("TAIL"))
+    private void ip_prefillFromMemoryOnLogin(ClientboundLoginPacket packet, CallbackInfo ci) {
+        ClientPortalMemory.onEnteredDimension();
+    }
+    
+    @Inject(method = "handleRespawn", at = @At(value = "INVOKE", target = AFTER_THREAD_CHECK_TARGET, shift = At.Shift.AFTER))
+    private void ip_rememberPortalView(
+        ClientboundRespawnPacket packet, CallbackInfo ci
+    ) {
+        ClientPortalMemory.onLeavingDimension(
+            packet.commonPlayerSpawnInfo().dimensionType(), packet.commonPlayerSpawnInfo().dimension()
+        );
+    }
+    
+    // Vanilla creates the player in the level field, so the field is replaced too.
+    @WrapOperation(
+        method = "handleRespawn",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/Minecraft;setLevel(Lnet/minecraft/client/multiplayer/ClientLevel;)V"
+        )
+    )
+    private void ip_useRememberedWorld(Minecraft minecraft, ClientLevel fresh, Operation<Void> original) {
+        ClientLevel world = ClientPortalMemory.adoptRememberedWorld(fresh);
+        if (world != fresh) {
+            level = world;
+            levelData = world.getLevelData();
+            world.setServerSimulationDistance(serverSimulationDistance);
+        }
+        
+        // Iris destroys all pipelines on a dimension change, which would reload the shaders on every portal use.
+        IrisInterface.keepPipelines =
+            IPGlobal.portalMemory && !ImmPtlNetworkConfig.doesServerHaveImmPtl();
+        try {
+            original.call(minecraft, world);
+        }
+        finally {
+            IrisInterface.keepPipelines = false;
+        }
+    }
+    
+    @Inject(method = "handleRespawn", at = @At("TAIL"))
+    private void ip_prefillFromMemory(
+        ClientboundRespawnPacket packet, CallbackInfo ci
+    ) {
+        ClientPortalMemory.onEnteredDimension();
+    }
+    
+    // This is optional because the screen is also closed after the respawn is handled.
+    @WrapOperation(
+        method = "startWaitingForNewLevel*",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/Minecraft;setScreenAndShow(Lnet/minecraft/client/gui/screens/Screen;)V"
+        ),
+        require = 0
+    )
+    private void ip_skipLoadingScreen(
+        Minecraft minecraft, Screen screen, Operation<Void> original
+    ) {
+        if (!ClientPortalMemory.shouldSkipLoadingScreen()) {
+            original.call(minecraft, screen);
+        }
+    }
+    
+    @ModifyArg(
+        method = "handleSetTime",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/ClientClockManager;handleUpdates(JLjava/util/Map;)V"
+        ),
+        index = 1
+    )
+    private Map<Holder<WorldClock>, ClockNetworkState> ip_keepClocksOfOtherDimensions(
+        Map<Holder<WorldClock>, ClockNetworkState> updates,
+        @Local(argsOnly = true) ClientboundSetTimePacket packet
+    ) {
+        return ClientPortalMemory.filterClockUpdates(level, packet.gameTime(), updates);
+    }
+    
+    @Inject(method = "handleMovePlayer", at = @At("TAIL"))
+    private void ip_onServerPosition(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
+        ClientPortalMemory.onServerPosition();
+    }
+    
     private boolean isReProcessingPassengerPacket;
     
     @Inject(
@@ -283,6 +433,12 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         )
     )
     private void redirectHandleBlockChangedAck(ClientLevel instance, int seqNumber) {
+        // An ack can arrive after a level change, before the world loader is initialized again.
+        if (!ClientWorldLoader.getIsInitialized()) {
+            instance.handleBlockChangedAck(seqNumber);
+            return;
+        }
+        
         for (ClientLevel clientWorld : ClientWorldLoader.getClientWorlds()) {
             clientWorld.handleBlockChangedAck(seqNumber);
         }
@@ -298,6 +454,11 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
         cancellable = true
     )
     private void onHandleAddEntity(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+        if (ClientPortalMemory.keepExistingEntity(level, packet)) {
+            ci.cancel();
+            return;
+        }
+        
         int entityId = packet.getId();
         
         Entity existingEntity = level.getEntity(entityId);
@@ -349,9 +510,19 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     private void onHandleLevelChunkWithLight(
         ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci
     ) {
+        ClientPortalMemory.onServerChunk(level, packet.x(), packet.z());
+        
         if (IPGlobal.chunkPacketDebug) {
             LOGGER.info("Chunk Load Packet {} {} {}", level.dimension().identifier(), packet.x(), packet.z());
         }
+    }
+    
+    @Inject(
+        method = {"handleLevelChunkWithLight", "handleBlockUpdate", "handleChunkBlocksUpdate"},
+        at = @At("TAIL")
+    )
+    private void ip_hideLinkedPortalBlocks(CallbackInfo ci) {
+        ClientPortalMemory.onServerBlocksApplied(level);
     }
     
     // for debugging
@@ -366,6 +537,8 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
     private void onHandleForgetLevelChunk(
         ClientboundForgetLevelChunkPacket packet, CallbackInfo ci
     ) {
+        ClientPortalMemory.onServerUnload(level);
+        
         if (IPGlobal.chunkPacketDebug) {
             LOGGER.info(
                 "Chunk Unload Packet {} {} {}",

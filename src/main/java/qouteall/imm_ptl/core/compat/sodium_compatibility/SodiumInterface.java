@@ -2,8 +2,6 @@ package qouteall.imm_ptl.core.compat.sodium_compatibility;
 
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
-import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkStatus;
-import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkTrackerHolder;
 import net.caffeinemc.mods.sodium.client.render.texture.SpriteUtil;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
 import net.caffeinemc.mods.sodium.client.world.LevelRendererExtension;
@@ -90,15 +88,7 @@ public class SodiumInterface {
         public void markSpriteActive(TextureAtlasSprite sprite) {
         
         }
-        
-        public void onClientChunkLoaded(ClientLevel world, int chunkX, int chunkZ) {
-        
-        }
-        
-        public void onClientChunkUnloaded(ClientLevel world, int chunkX, int chunkZ) {
-        
-        }
-    }
+            }
     
     public static Invoker invoker = new Invoker();
     
@@ -182,26 +172,25 @@ public class SodiumInterface {
             ctx.lastFogParameters = tmpFogParameters;
         }
         
-        // The destination dimension was drawn through the portal before the teleportation.
-        // Its sections that were loaded in that time are known only to that portal view.
+        // The destination was drawn through the portal before the teleportation,
+        // and the area that was left is drawn through the reverse portal after it.
         @Override
         public void onTeleportedThroughPortal(Portal portal) {
+            // This has to run before the adoption.
+            // A same dimension portal uses one manager for both, so the main view's results must be stashed first.
+            Portal reversePortal = PortalManipulation.findReversePortal(portal);
+            if (reversePortal != null) {
+                IESodiumRenderSectionManager originManager =
+                    getRenderSectionManager(ClientWorldLoader.getWorldRenderer(portal.level().dimension()));
+                if (originManager != null) {
+                    originManager.ip_stashMainViewAsPortalView(List.of(reversePortal.getUUID()));
+                }
+            }
+            
             IESodiumRenderSectionManager destManager =
                 getRenderSectionManager(ClientWorldLoader.getWorldRenderer(portal.getDestDim()));
             if (destManager != null) {
                 destManager.ip_adoptPortalViewResults(List.of(portal.getUUID()));
-            }
-            
-            // The dimension that was left is drawn through the reverse portal from now on.
-            Portal reversePortal = PortalManipulation.findReversePortal(portal);
-            if (reversePortal == null) {
-                return;
-            }
-            
-            IESodiumRenderSectionManager originManager =
-                getRenderSectionManager(ClientWorldLoader.getWorldRenderer(portal.level().dimension()));
-            if (originManager != null) {
-                originManager.ip_stashMainViewAsPortalView(List.of(reversePortal.getUUID()));
             }
         }
         
@@ -230,18 +219,6 @@ public class SodiumInterface {
         @Override
         public void markSpriteActive(TextureAtlasSprite sprite) {
             SpriteUtil.markSpriteActive(sprite);
-        }
-        
-        @Override
-        public void onClientChunkLoaded(ClientLevel world, int chunkX, int chunkZ) {
-            ChunkTrackerHolder.get(world)
-                .onChunkStatusAdded(chunkX, chunkZ, ChunkStatus.FLAG_HAS_BLOCK_DATA);
-        }
-        
-        @Override
-        public void onClientChunkUnloaded(ClientLevel world, int chunkX, int chunkZ) {
-            ChunkTrackerHolder.get(world)
-                .onChunkStatusRemoved(chunkX, chunkZ, ChunkStatus.FLAG_HAS_BLOCK_DATA);
         }
     }
     

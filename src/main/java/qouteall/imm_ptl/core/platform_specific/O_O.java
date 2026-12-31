@@ -14,7 +14,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.McHelper;
@@ -56,14 +55,6 @@ public class O_O {
     
     public static boolean isObsidian(BlockState blockState) {
         return blockState == obsidianState;
-    }
-    
-    public static void postClientChunkLoadEvent(LevelChunk chunk) {
-        PlatformClient.get().postClientChunkLoad(chunk);
-    }
-    
-    public static void postClientChunkUnloadEvent(LevelChunk chunk) {
-        PlatformClient.get().postClientChunkUnload(chunk);
     }
     
     public static boolean isDedicatedServer() {

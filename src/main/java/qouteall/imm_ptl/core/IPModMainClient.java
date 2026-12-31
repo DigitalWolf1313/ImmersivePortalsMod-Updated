@@ -5,6 +5,9 @@ import qouteall.imm_ptl.core.collision.ClientCollisionHelper;
 import qouteall.q_misc_util.platform.event.ClientCommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import qouteall.imm_ptl.core.commands.ClientDebugCommand;
 import qouteall.imm_ptl.core.compat.IPFlywheelCompat;
@@ -18,6 +21,7 @@ import qouteall.imm_ptl.core.platform_specific.O_O;
 import qouteall.imm_ptl.core.portal.PortalRenderInfo;
 import qouteall.imm_ptl.core.portal.animation.ClientPortalAnimationManagement;
 import qouteall.imm_ptl.core.portal.animation.StableClientTimer;
+import qouteall.imm_ptl.core.portal_memory.ClientPortalMemory;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 import qouteall.imm_ptl.core.render.ForceMainThreadRebuild;
 import qouteall.imm_ptl.core.render.GuiPortalRendering;
@@ -72,6 +76,15 @@ public class IPModMainClient {
         ));
     }
     
+    // Immersive Portals' chunk tracking does not send the view center.
+    private static void updateChunkViewCenter() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            ClientChunkCache chunkSource = ((ClientLevel) player.level()).getChunkSource();
+            chunkSource.updateViewCenter(player.chunkPosition().x(), player.chunkPosition().z());
+        }
+    }
+    
     private static boolean deferredInitDone = false;
     
     /**
@@ -102,6 +115,8 @@ public class IPModMainClient {
         FogRendererContext.init();
         
         ClientTeleportationManager.init();
+        
+        IPGlobal.POST_CLIENT_TICK_EVENT.register(IPModMainClient::updateChunkViewCenter);
         
         // The Minecraft instance does not exist yet when NeoForge calls this during registration.
         // NeoForge runs the deferred part itself from the client setup event.
@@ -160,6 +175,8 @@ public class IPModMainClient {
         });
         
         DimensionIntId.initClient();
+        
+        ClientPortalMemory.init();
     }
     
 }

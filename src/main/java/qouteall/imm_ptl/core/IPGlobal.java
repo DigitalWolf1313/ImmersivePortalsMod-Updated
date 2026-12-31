@@ -57,6 +57,8 @@ public class IPGlobal {
     
     public static boolean lagAttackProof = true;
     
+    public static boolean portalMemory = true;
+    
     public static RenderMode renderMode = RenderMode.normal;
     
     public static boolean PortalRecursionInCompatibilityMode = false;
@@ -138,6 +140,7 @@ public class IPGlobal {
     
     public static boolean enableClientPerformanceAdjustment = true;
     public static boolean enableServerPerformanceAdjustment = true;
+    public static boolean enableCrossPortalMobAI = true;
     
     public static boolean enableCrossPortalSound = true;
     

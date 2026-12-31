@@ -245,6 +245,11 @@ public class FrustumCuller {
             return false;
         }
         
+        // The geometry behind a faded portal shows through it.
+        if (portal.getViewOpacity(cameraPos) < 1) {
+            return false;
+        }
+        
         // The portal content is not rendered when the layer limit is reached.
         if (PortalRendering.getPortalLayer() >= PortalRendering.getMaxPortalLayer()) {
             return false;

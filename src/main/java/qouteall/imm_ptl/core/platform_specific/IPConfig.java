@@ -27,6 +27,9 @@ public class IPConfig implements ConfigData {
     public int maxPortalLayer = 5;
     @ConfigEntry.Category("client")
     @ConfigEntry.Gui.Tooltip
+    public boolean portalMemory = true;
+    @ConfigEntry.Category("client")
+    @ConfigEntry.Gui.Tooltip
     public boolean irisPortalShadow = true;
     @ConfigEntry.Category("client")
     @ConfigEntry.Gui.Tooltip
@@ -111,6 +114,8 @@ public class IPConfig implements ConfigData {
     @ConfigEntry.Gui.Tooltip
     public boolean enableServerPerformanceAdjustment = true;
     public boolean enableDatapackPortalGen = true;
+    @ConfigEntry.Gui.Tooltip
+    public boolean enableCrossPortalMobAI = true;
     @ConfigEntry.Gui.EnumHandler(option = ConfigEntry.Gui.EnumHandler.EnumDisplayOption.BUTTON)
     public IPGlobal.IndirectLoadingRadiusCapMode indirectLoadingRadiusCapMode =
         IPGlobal.IndirectLoadingRadiusCapMode.RenderDistance;
@@ -185,6 +190,7 @@ public class IPConfig implements ConfigData {
         IPGlobal.enableWarning = enableWarning;
         IPGlobal.enableMirrorCreation = enableMirrorCreation;
         IPGlobal.doCheckGlError = doCheckGlError;
+        IPGlobal.portalMemory = portalMemory;
         IPGlobal.maxPortalLayer = maxPortalLayer;
         IPGlobal.irisPortalShadow = irisPortalShadow;
         IPGlobal.lagAttackProof = lagAttackProof;
@@ -208,6 +214,7 @@ public class IPConfig implements ConfigData {
         IPGlobal.easeCommandStickPermission = easeCommandStickPermission;
         IPGlobal.enableSharedBlockMeshBuffers = sharedBlockMeshBufferOptimization;
         IPGlobal.enableDatapackPortalGen = enableDatapackPortalGen;
+        IPGlobal.enableCrossPortalMobAI = enableCrossPortalMobAI;
         IPGlobal.enableCrossPortalView = enableCrossPortalView;
         IPGlobal.enableClippingMechanism = enableClippingMechanism;
         IPGlobal.lightVanillaNetherPortalWhenCrouching = lightVanillaNetherPortalWhenCrouching;

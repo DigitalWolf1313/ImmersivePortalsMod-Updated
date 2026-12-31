@@ -229,6 +229,8 @@ public class CommandStickItem extends Item {
         }
     }
     
+    // The icons in items/command_stick.json only match a stick whose whole data is identical,
+    // so a change to a command or a translation key here must also be made in that file.
     public static void registerCommandStickTypes() {
         registerPortalSubCommandStick("delete_portal");
         registerPortalSubCommandStick("remove_connected_portals");
@@ -291,6 +293,33 @@ public class CommandStickItem extends Item {
         );
         registerPortalSubCommandStick(
             "make_visible", "nbt {isVisible:true}"
+        );
+        registerPortalSubCommandStick(
+            "increase_view_opacity", "change_view_opacity 1"
+        );
+        registerPortalSubCommandStick(
+            "decrease_view_opacity", "change_view_opacity -1"
+        );
+        registerPortalSubCommandStick(
+            "fade_when_close", "nbt {minViewOpacity:0,revealWhenClose:false}"
+        );
+        registerPortalSubCommandStick(
+            "fade_partly_when_close", "nbt {minViewOpacity:0.5,revealWhenClose:false}"
+        );
+        registerPortalSubCommandStick(
+            "disable_close_fade", "nbt {minViewOpacity:1}"
+        );
+        registerPortalSubCommandStick(
+            "appear_when_close", "nbt {minViewOpacity:0,revealWhenClose:true,viewFadeDistance:4}"
+        );
+        registerPortalSubCommandStick(
+            "appear_partly_when_close", "nbt {minViewOpacity:0.5,revealWhenClose:true,viewFadeDistance:4}"
+        );
+        registerPortalSubCommandStick(
+            "increase_view_fade_distance", "change_view_fade_distance 0.25"
+        );
+        registerPortalSubCommandStick(
+            "decrease_view_fade_distance", "change_view_fade_distance -0.25"
         );
         registerPortalSubCommandStick(
             "enable_portal_shadows", "nbt {renderIrisShadow:true}"

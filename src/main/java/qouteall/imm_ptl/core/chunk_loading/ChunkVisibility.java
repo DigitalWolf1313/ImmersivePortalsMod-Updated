@@ -15,6 +15,7 @@ import qouteall.q_misc_util.my_util.LimitedLogger;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -182,14 +183,26 @@ public class ChunkVisibility {
     public static void foreachBaseChunkLoaders(
         ServerPlayer player, Consumer<ChunkLoader> func
     ) {
+        func.accept(playerDirectLoader(player));
+        foreachPortalChunkLoaders(player, func);
+    }
+    
+    public static void foreachPortalChunkLoaders(
+        ServerPlayer player, Consumer<ChunkLoader> func
+    ) {
+        foreachPortalChunkLoaders(player, (loader, center) -> func.accept(loader));
+    }
+    
+    /**
+     * Also passes the position that the loader is centered on.
+     */
+    public static void foreachPortalChunkLoaders(
+        ServerPlayer player, BiConsumer<ChunkLoader, Vec3> func
+    ) {
         PerformanceLevel perfLevel = ImmPtlChunkTracking.getPlayerInfo(player).performanceLevel;
         int visiblePortalRangeChunks = PerformanceLevel.getVisiblePortalRangeChunks(perfLevel);
         int indirectVisiblePortalRangeChunks = PerformanceLevel.getIndirectVisiblePortalRangeChunks(perfLevel);
         
-        ChunkLoader playerDirectLoader = playerDirectLoader(player);
-    
-        func.accept(playerDirectLoader);
-    
         List<Portal> nearbyPortals = getNearbyPortals(
             ((ServerLevel) player.level()),
             player.position(),
@@ -206,7 +219,10 @@ public class ChunkVisibility {
     
             Vec3 transformedPlayerPos = portal.transformPoint(player.position());
             
-            func.accept(getGeneralDirectPortalLoader(player, portal));
+            func.accept(
+                getGeneralDirectPortalLoader(player, portal),
+                portal.getIsGlobal() ? transformedPlayerPos : portal.getDestPos()
+            );
     
             if (!isShrinkLoading()) {
                 List<Portal> indirectNearbyPortals = getNearbyPortals(
@@ -217,9 +233,10 @@ public class ChunkVisibility {
                 );
     
                 for (Portal innerPortal : indirectNearbyPortals) {
-                    func.accept(getGeneralPortalIndirectLoader(
-                        player, transformedPlayerPos, innerPortal
-                    ));
+                    func.accept(
+                        getGeneralPortalIndirectLoader(player, transformedPlayerPos, innerPortal),
+                        innerPortal.getIsGlobal() ? transformedPlayerPos : innerPortal.getDestPos()
+                    );
                 }
             }
         }

@@ -39,6 +39,7 @@ import qouteall.imm_ptl.core.ducks.IEServerPlayNetworkHandler;
 import qouteall.imm_ptl.core.ducks.IEServerPlayerEntity;
 import qouteall.imm_ptl.core.ducks.IETrackedEntity;
 import qouteall.imm_ptl.core.mc_utils.ServerTaskList;
+import qouteall.imm_ptl.core.mob_ai.CrossPortalMobAI;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.platform_specific.O_O;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -202,7 +203,7 @@ public class ServerTeleportationManager {
                 LOGGER.info("{} is teleporting frequently", player);
             }
             
-            notifyChasersForPlayer(player, portal);
+            CrossPortalMobAI.onPlayerGoingThroughPortal(player, portal);
             
             ResourceKey<Level> dimensionTo = portal.getDestDim();
             Vec3 newEyePos = portal.transformPoint(eyePosBeforeTeleportation);
@@ -218,7 +219,7 @@ public class ServerTeleportationManager {
                 Vec3 sourceTarget = portal.inverseTransformPoint(newEyePos).subtract(McHelper.getEyeOffset(player));
                 McHelper.sendToTrackers(player, McRemoteProcedureCall.createPacketToSendToClient(
                     "qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff.RemoteCallables.prepareCrossDimensionEntityTeleport",
-                    player.level().dimension(), dimensionTo, player.getId(), portal.getId(), portal.getUUID(), sourceTarget
+                    player.level().dimension(), dimensionTo, player.getId(), portal.getId(), portal.getUUID(), sourceTarget, speedBeforeTeleport
                 ));
             }
             boolean teleportsWithinSameDimension = dimensionTo == player.level().dimension();
@@ -232,6 +233,9 @@ public class ServerTeleportationManager {
             portal.onEntityTeleportedOnServer(player);
             
             ScaleUtils.onServerEntityTeleported(player, portal);
+            
+            // The portal views must be current before mobs check despawning.
+            ImmPtlChunkTracking.immediatelyUpdateForPlayer(player);
             
             if (portal.getTeleportChangesGravity()) {
                 Direction oldGravityDir = GravityChangerInterface.invoker.getGravityDirection(player);
@@ -635,9 +639,11 @@ public class ServerTeleportationManager {
             Vec3 sourceTarget = portal.inverseTransformPoint(newEyePos).subtract(McHelper.getEyeOffset(entity));
             McHelper.sendToTrackers(entity, McRemoteProcedureCall.createPacketToSendToClient(
                 "qouteall.imm_ptl.core.teleportation.ClientEntityPortalHandoff.RemoteCallables.prepareCrossDimensionEntityTeleport",
-                entity.level().dimension(), portal.getDestDim(), entity.getId(), portal.getId(), portal.getUUID(), sourceTarget
+                entity.level().dimension(), portal.getDestDim(), entity.getId(), portal.getId(), portal.getUUID(), sourceTarget, speedBeforeTeleport
             ));
         }
+        
+        CrossPortalMobAI.Combat combat = CrossPortalMobAI.getCombatBeforeTeleport(entity);
         
         TeleportationUtil.transformEntityVelocity(
             portal, entity, TeleportationUtil.PortalPointVelocity.ZERO, oldPos
@@ -650,9 +656,12 @@ public class ServerTeleportationManager {
             
             Entity newEntity = entity;
             
-            passengerList.stream().map(
-                e -> changeEntityDimension(e, portal.getDestDim(), newEyePos, true)
-            ).collect(Collectors.toList()).forEach(e -> {
+            passengerList.stream().map(e -> {
+                CrossPortalMobAI.Combat passengerCombat = CrossPortalMobAI.getCombatBeforeTeleport(e);
+                Entity passenger = changeEntityDimension(e, portal.getDestDim(), newEyePos, true);
+                CrossPortalMobAI.restoreCombatAfterTeleport(passenger, passengerCombat);
+                return passenger;
+            }).collect(Collectors.toList()).forEach(e -> {
                 e.startRiding(newEntity, true, true);
             });
         }
@@ -678,6 +687,8 @@ public class ServerTeleportationManager {
         portal.onEntityTeleportedOnServer(entity);
         
         ScaleUtils.onServerEntityTeleported(entity, portal);
+        
+        CrossPortalMobAI.restoreCombatAfterTeleport(entity, combat);
         
         // a new entity may be created
         this.lastTeleportGameTime.put(entity, currGameTime);
@@ -969,69 +980,6 @@ public class ServerTeleportationManager {
             targetPos.add(McHelper.getEyeOffset(entity)),
             true
         );
-    }
-    
-    // make the mobs chase the player through portal
-    // (only works in simple cases)
-    private static void notifyChasersForPlayer(
-        ServerPlayer player,
-        Portal portal
-    ) {
-        List<Mob> chasers = McHelper.findEntitiesRough(
-            Mob.class,
-            player.level(),
-            player.position(),
-            1,
-            e -> e.getTarget() == player
-        );
-        
-        for (Mob chaser : chasers) {
-            chaser.setTarget(null);
-            notifyChaser(player, portal, chaser);
-        }
-    }
-    
-    private static void notifyChaser(
-        ServerPlayer player,
-        Portal portal,
-        Mob chaser
-    ) {
-        Vec3 targetPos = player.position().add(portal.getNormal().scale(-0.1));
-        
-        UUID chaserId = chaser.getUUID();
-        ServerLevel destWorld = ((ServerLevel) portal.getDestinationWorld());
-        
-        ServerTaskList.of(player.level().getServer()).addTask(MyTaskList.withRetryNumberLimit(
-            140,
-            () -> {
-                if (chaser.isRemoved()) {
-                    // the chaser teleported
-                    Entity newChaser = destWorld.getEntity(chaserId);
-                    if (newChaser instanceof Mob) {
-                        ((Mob) newChaser).setTarget(player);
-                        return true;
-                    }
-                    else {
-                        return false;
-                    }
-                }
-                
-                if (chaser.position().distanceTo(targetPos) < 2) {
-                    chaser.getMoveControl().setWantedPosition(
-                        targetPos.x, targetPos.y, targetPos.z, 1
-                    );
-                }
-                else {
-                    @Nullable
-                    Path path = chaser.getNavigation().createPath(
-                        BlockPos.containing(targetPos), 0
-                    );
-                    chaser.getNavigation().moveTo(path, 1);
-                }
-                return false;
-            },
-            () -> {}
-        ));
     }
     
     private void evacuatePlayersFromDimension(ServerLevel world) {

@@ -181,7 +181,14 @@ public class ClientWorldLoader {
         withSwitchedWorld(newWorld, () -> {
             try {
                 newWorld.tickEntities();
-                newWorld.tick(() -> true);
+                // Rain particles and sounds are placed around the camera.
+                Runnable levelTick = () -> newWorld.tick(() -> true);
+                nearbyPortals.stream().filter(
+                    portal -> portal.getDestDim() == newWorld.dimension()
+                ).findFirst().ifPresentOrElse(
+                    portal -> withCameraThroughPortal(portal, levelTick),
+                    levelTick
+                );
                 
                 if (!CLIENT.isPaused()) {
                     tickRemoteWorldRandomTicksClient(newWorld, nearbyPortals);
@@ -198,6 +205,21 @@ public class ClientWorldLoader {
         });
     }
     
+    // Runs the action with the camera at the player's position transformed by the portal.
+    private static void withCameraThroughPortal(Portal portal, Runnable action) {
+        assert CLIENT.player != null;
+        Camera camera = CLIENT.gameRenderer.mainCamera();
+        Vec3 oldCameraPos = camera.position();
+        
+        ((IECamera) camera).portal_setPos(portal.transformPoint(CLIENT.player.position()));
+        try {
+            action.run();
+        }
+        finally {
+            ((IECamera) camera).portal_setPos(oldCameraPos);
+        }
+    }
+    
     // show nether particles through portal
     // TODO optimize it in future version?
     private static void tickRemoteWorldRandomTicksClient(
@@ -205,15 +227,8 @@ public class ClientWorldLoader {
     ) {
         nearbyPortals.stream().filter(
             portal -> portal.getDestDim() == newWorld.dimension()
-        ).findFirst().ifPresent(portal -> {
-            assert CLIENT.player != null;
-            Vec3 playerPos = CLIENT.player.position();
-            Vec3 center = portal.transformPoint(playerPos);
-            
-            Camera camera = CLIENT.gameRenderer.mainCamera();
-            Vec3 oldCameraPos = camera.position();
-            
-            ((IECamera) camera).portal_setPos(center);
+        ).findFirst().ifPresent(portal -> withCameraThroughPortal(portal, () -> {
+            Vec3 center = CLIENT.gameRenderer.mainCamera().position();
             
             if (newWorld.getGameTime() % 2 == 0) {
                 // it costs some CPU time
@@ -223,9 +238,7 @@ public class ClientWorldLoader {
             }
             
             CLIENT.particleEngine.tick();
-            
-            ((IECamera) camera).portal_setPos(oldCameraPos);
-        });
+        }));
         
         
     }
@@ -264,6 +277,32 @@ public class ClientWorldLoader {
         finally {
             ((IEMinecraftClient) CLIENT).ip_setWorldRenderer(oldRenderer);
         }
+    }
+    
+    public record WorldRenderers(LevelRenderer renderer, LevelExtractor extractor) {}
+    
+    /**
+     * Removes a secondary world without disposing it, so that it can become the main one.
+     * Returns its renderers, or null when the dimension has no world.
+     */
+    public static @Nullable WorldRenderers detachWorld(ResourceKey<Level> dimension) {
+        CLIENT_WORLD_MAP.remove(dimension);
+        LevelRenderer renderer = WORLD_RENDERER_MAP.remove(dimension);
+        LevelExtractor extractor = WORLD_EXTRACTOR_MAP.remove(dimension);
+        if (renderer == null) {
+            return null;
+        }
+        EXTRACTOR_BY_RENDERER.remove(renderer);
+        return new WorldRenderers(renderer, extractor);
+    }
+    
+    /** Adds a world that was detached, as a secondary world. */
+    public static void attachWorld(ClientLevel world, WorldRenderers renderers) {
+        initializeIfNeeded();
+        CLIENT_WORLD_MAP.put(world.dimension(), world);
+        WORLD_RENDERER_MAP.put(world.dimension(), renderers.renderer());
+        WORLD_EXTRACTOR_MAP.put(world.dimension(), renderers.extractor());
+        EXTRACTOR_BY_RENDERER.put(renderers.renderer(), renderers.extractor());
     }
     
     private static void disposeWorldRenderer(LevelRenderer worldRenderer) {
@@ -465,7 +504,7 @@ public class ClientWorldLoader {
         Profiler.get().push("create_world");
         
         
-        int chunkLoadDistance = 3; // my own chunk manager doesn't need it
+        int chunkLoadDistance = 3; // The chunks outside this window are kept in extra tiles.
         
         LevelRenderer worldRenderer = new LevelRenderer(
             CLIENT.getEntityRenderDispatcher(),

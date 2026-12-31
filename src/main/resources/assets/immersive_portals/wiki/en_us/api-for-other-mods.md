@@ -4,16 +4,16 @@ category: "Developers"
 order: 15
 description: "See through portals and teleport seamlessly."
 source: "https://qouteall.fun/immptl/wiki/API-for-Other-Mods.html"
-updated: 2024-08-17
+updated: 2026-12-29
 ---
 
-The Fabric version of Immersive Portals mod contains some API for other mods to use.
+Immersive Portals contains some API for other mods to use. The Fabric and NeoForge versions share it. The examples use the names of MC 26.x.
 
 ## API Overview
 
 Start from mod version 5.0.0 (Mc version 1.20.4), this mod becomes one mod.
 
-When the mod is only provided by jar-in-jar, the default config of "nether portal mode", "end portal mode" and "enable mirror creation" will be respectively `vanilla`, `vanill` and false. This means that if this mod is only provided by jar-in-jar, and no existing mod config file exists, it will not change any existing vanilla behavior by default.
+When the mod is only provided by jar-in-jar, the default config of "nether portal mode", "end portal mode" and "enable mirror creation" will be respectively `vanilla`, `vanilla` and `false`. This means that if this mod is only provided by jar-in-jar, and no existing mod config file exists, it will not change any existing vanilla behavior by default.
 
 The dimension API now has been moved to [DimLib](https://modrinth.com/mod/dimlib).
 
@@ -37,6 +37,19 @@ Code examples: [MiniScaled mod](https://github.com/iPortalTeam/MiniScaledMod) an
 
 Example:
 
+```java
+Portal portal = Portal.ENTITY_TYPE.create(serverWorld, EntitySpawnReason.COMMAND);
+portal.setOriginPos(new Vec3(0, 70, 0));
+portal.setDestinationDimension(Level.NETHER);
+portal.setDestination(new Vec3(100, 70, 100));
+portal.setOrientationAndSize(
+    new Vec3(1, 0, 0), // axisW
+    new Vec3(0, 1, 0), // axisH
+    4, 4 // width and height
+);
+McHelper.spawnServerEntity(portal);
+```
+
 The portal can face any rotation, be anywhere, point to any position in any dimension.
 
 It's recommended to check [Portal Attributes](wiki:portal-attributes) .
@@ -51,7 +64,7 @@ To create the reverse/flipped portal entity, use `PortalAPI.createReversePortal`
 
 #### About Rotations and Quaternions
 
-You can set the portal's rotating transformation by `setRotation()` . The rotation transformation is represented using quaternion. Minecraft uses `Quaternionf` which is mutable. iPortal uess its own `DQuaternion` which is immutable.
+You can set the portal's rotating transformation by `setRotation()` . The rotation transformation is represented using quaternion. Minecraft uses `Quaternionf` which is mutable. iPortal uses its own `DQuaternion` which is immutable.
 
 A quaternion is a rotating transformation. For example you can create a rotation along Y axis for 45 degrees by `DQuaternion.rotateByDegrees(new Vec3(0, 1, 0), 45).toMcQuaternion()` .
 
@@ -71,11 +84,31 @@ iPortal does not use Euler angle for rotation because Euler angle requires handl
 
 For example, if you want to add a subclass of `Portal`: `XPortal`
 
+```java
+public class XPortal extends Portal {
+    public XPortal(EntityType<?> entityType, Level world) {
+        super(entityType, world);
+    }
+}
+```
+
+Register an `EntityType<XPortal>` under your own id, as you would for any entity. `Portal.createPortalEntityType(XPortal::new)` builds a type with suitable settings, but it is built with the `immersive_portals:portal` key, so use `EntityType.Builder` if the key matters to you. On the client, register `PortalEntityRenderer` as its renderer.
+
 ### Chunk Loading API
 
 Vanilla has the force-load functionality but it only loads the chunk and does not synchronize the chunk to player client. This mod supports loading chunks and synchronize the chunk (blocks, entities, etc.) to the specific player.
 
 Example:
+
+```java
+ChunkLoader chunkLoader = new ChunkLoader(
+    new DimensionalChunkPos(Level.NETHER, 0, 0), 8 // radius in chunks
+);
+PortalAPI.addChunkLoaderForPlayer(player, chunkLoader);
+
+// Later
+PortalAPI.removeChunkLoaderForPlayer(player, chunkLoader);
+```
 
 After adding the chunk loader, you probably need to store the `ChunkLoader` object reference, and call `removeChunkLoaderForPlayer` when you want to stop loading (Note: in the latest version, it removes chunk loader by reference, not value).
 
@@ -133,8 +166,7 @@ For security concerns, the invoked method's class path must contain "RemoteCalla
 The supported argument types are
 
 - The types that Gson can directly serialize/deserialize, including `int`, `double`, `boolean`, `long`, `String`, `int[]`, `Map<String,String>`, Enums, Plain old java objects
-
-and:
+- `Identifier`, `ResourceKey<Level>`, `ResourceKey<Biome>`, `BlockPos`, `Vec3`, `UUID`, `Block`, `Item`, `BlockState`, `ItemStack`, `CompoundTag` and `Component`
 
 Using unsupported argument types will cause serialization/deserialization issues.
 
@@ -146,9 +178,20 @@ Immersive Portals' datapack-custom-portal system allows converting a conventiona
 
 It converts when after the player goes through portal once. The portal is not converted when lighting the portal because iPortal didn't know how to select the destination and generate the frame, until the player goes through the portal once.
 
-## Configure Dependency in Fabric
+## Configure the Dependency
 
-In your `build.gradle`:
+In your `build.gradle`, you can use the Modrinth maven. Replace `<version id>` with the id of the version on [Modrinth](https://modrinth.com/mod/immersive-portals-updated).
+
+```groovy
+repositories {
+    maven { url "https://api.modrinth.com/maven" }
+}
+
+dependencies {
+    // Use modImplementation on Fabric for MC 1.21.1 and older ofc.
+    implementation "maven.modrinth:immersive-portals-updated:<version id>"
+}
+```
 
 ## Possible Sources of Mod Incompatibility with Immersive Portals
 
@@ -166,11 +209,20 @@ The networking packets to client does not include the dimension information, so 
 
 Before mod version 5.0.0 (MC version 1.20.4), the dimension API is in `q_misc_util`. The documentation of the dimension API of old versions is [here](wiki:old-api).
 
-Not the dimension API is in [DimLib](https://github.com/iPortalTeam/DimLib).
+Now the dimension API is in [DimLib](https://github.com/iPortalTeam/DimLib).
 
 #### Dynamically Adding and Removing Dimensions
 
 Add and remove a new dimension dynamically:
+
+```java
+Identifier id = Identifier.fromNamespaceAndPath("my_mod", "my_dimension");
+DimensionAPI.addDimensionDynamically(server, id, new LevelStem(dimensionType, chunkGenerator));
+
+// Later
+ServerLevel world = server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+DimensionAPI.removeDimensionDynamically(world);
+```
 
 When creating a new `ChunkGenerator`, you can use the content from the `RegistryAccess`. The added dimension's configuration will be saved into `level.dat` file. The chunk generator need to have a working codec.
 

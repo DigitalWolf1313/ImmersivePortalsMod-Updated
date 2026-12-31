@@ -3,8 +3,52 @@ title: "Fork Changelog"
 category: "Getting Started"
 order: 2
 description: "The latest updates of this fork."
-updated: 2026-12-14
+updated: 2026-12-30
 ---
+
+## 6.5.0
+
+:::tip Highlights in this update:
+Added NeoForge support, cross-portal mob AI, Portal Memory for servers without the mod, portal opacity, and many compatibility fixes.
+:::
+
+- **Added NeoForge support** for MC 1.21 and above.
+- **Added cross-portal mob AI.** Mobs can see, chase and attack players or other entities through portals. (It's not perfect yet) See [Cross-Portal Mob AI](wiki:config-options#cross-portal-mob-ai).
+- **Added Portal Memory.** Nether portals on servers without Immersive Portals show a remembered view from your last visit. See [Portal Memory](wiki:config-options#portal-memory).
+- **Added portal view opacity and distance fading.** A portal's view can be partly see-through, and can fade out or appear as you get close. It is set with command sticks or `/portal` commands. See [Opacity and Distance Fading](wiki:portal-attributes#opacity-and-distance-fading).
+- Added icons for some command sticks.
+- Made a lot of the mod's internals much more mod friendly.
+- Made Cross Portal Entity Rendering activate based on the entity's model.
+- Fixed Temporal heavy shader packs flickering when teleporting.
+- Fixed Photon, and possibly other deferred rendered shader packs, losing block clipping.
+- Fixed Sodium's translucent sorting being wrong on the main view.
+- Fixed Sodium chunks that just loaded in a portal view disappearing after teleporting through a same-dimension portal.
+- Fixed chunks at the edge of the render distance not generating.
+- Fixed the simulation distance not applying in portals.
+- Fixed rain splashes appearing inside the nether.
+- Fixed some mobs despawning, or never spawning, in areas loaded through portals.
+- Fixed Entity Culling hiding the wrong entities in portals.
+- Added Vista 7.1.1 support (1.21.1 only).
+- Fixed Tech Reborn crashing.
+- Fixed VMP crashing.
+- Made entities in a infinite falling setup look better.
+- Fixed when a mod incompatibility had a link in it, mod incompatibility warnings would just not show up.
+- Fixed some vanilla debug renderers not fully working with portals.
+- Added Parkour Reborn compatibility (26.3 and 26.4 only).
+- Fixed a possible crash with shader packs when a portal view was rendered first.
+- Fixed fire on entities and nametags appearing wrong in portals.
+- Made entities teleporting through portals slightly more smooth.
+- Made mobs go around portals that they don't need to go through.
+- Updated the in-game wiki.
+
+## 6.4.2 (26.4.1)
+
+:::tip Highlights in this update:
+Updated to 26.4.1 and some refactors to prepare for NeoForge support.
+:::
+
+- Updated to 26.4.1.
+- Some refactors/code changes to prepare for NeoForge support (next update will have a NeoForge release).
 
 ## 6.4.1
 

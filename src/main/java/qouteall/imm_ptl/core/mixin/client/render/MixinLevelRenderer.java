@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.framegraph.FramePass;
+import qouteall.imm_ptl.core.compat.IPEntityCullingCompat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.resource.ResourceHandle;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -52,6 +53,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -74,6 +76,7 @@ import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
 import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.IPFeatureDispatcherPool;
+import qouteall.imm_ptl.core.render.EntityRenderBoundsRecorder;
 import qouteall.imm_ptl.core.render.IPSubmitNodePool;
 import qouteall.imm_ptl.core.render.ImmPtlViewArea;
 import qouteall.imm_ptl.core.render.MyGameRenderer;
@@ -768,7 +771,14 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         // The nodes that the enclosing view has submitted are drawn later, so they must stay untouched.
         IPSubmitNodePool.push(submitNodeStorage);
         try {
-            EntityRenderState state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            EntityRenderState state;
+            IPEntityCullingCompat.beginForcedVisible();
+            try {
+                state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            }
+            finally {
+                IPEntityCullingCompat.endForcedVisible();
+            }
             entityRenderDispatcher.submit(
                 state, levelRenderState.cameraRenderState,
                 state.x - cameraX, state.y - cameraY, state.z - cameraZ,
@@ -794,6 +804,37 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     @Override
     public void ip_setFeatureRenderDispatcher(FeatureRenderDispatcher dispatcher) {
         featureRenderDispatcher = dispatcher;
+    }
+    
+    @Override
+    @Nullable
+    public AABB ip_measureEntityBounds(Entity entity, float partialTick) {
+        // The entity is submitted at the origin, so the measured points stay precise far from the world origin.
+        // The nodes that the enclosing view has submitted must stay untouched, and the scratch nodes are never drawn.
+        IPSubmitNodePool.push(submitNodeStorage);
+        EntityRenderBoundsRecorder.begin();
+        try {
+            EntityRenderState state;
+            IPEntityCullingCompat.beginForcedVisible();
+            try {
+                state = entityRenderDispatcher.extractEntity(entity, partialTick);
+            }
+            finally {
+                IPEntityCullingCompat.endForcedVisible();
+            }
+            entityRenderDispatcher.submit(
+                state, levelRenderState.cameraRenderState,
+                0, 0, 0,
+                new PoseStack(), submitNodeStorage
+            );
+            
+            AABB relativeBounds = EntityRenderBoundsRecorder.end();
+            return relativeBounds == null ? null : relativeBounds.move(state.x, state.y, state.z);
+        }
+        finally {
+            EntityRenderBoundsRecorder.end();
+            IPSubmitNodePool.pop(submitNodeStorage);
+        }
     }
     
     @Override
