@@ -109,6 +109,11 @@ public class MixinFrustum implements IEFrustum {
     public boolean ip_canDetermineInvisibleWithCamCoord(
         float minX, float minY, float minZ, float maxX, float maxY, float maxZ
     ) {
+        // A frustum that was never prepared has no culler.
+        if (portal_frustumCuller == null) {
+            return false;
+        }
+        
         return portal_frustumCuller.canDetermineInvisibleWithCameraCoord(
             minX, minY, minZ, maxX, maxY, maxZ
         );
