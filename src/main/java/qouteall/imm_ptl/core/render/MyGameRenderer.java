@@ -378,6 +378,9 @@ public class MyGameRenderer {
         client.getEntityRenderDispatcher()
             .prepare(oldCamera, client.crosshairPickEntity);
         
+        // The portal view wrote its own light directions into the buffer that the outer view shares.
+        resetDiffuseLighting();
+        
         CHelper.checkGlError();
         
         client.smartCull = oldSmartCull;
