@@ -32,6 +32,8 @@
     "iris.MixinIrisSodiumShader",
     "iris.MixinIrisTransformPatcher",
     "iris.MixinIrisShaderSynthesizer",
+    "sampphysics.MixinSampPhysicsAudience",
+    "sampphysics.MixinSampPhysicsPodSync",
     "sodium.IESodiumWorldRenderer",
     "sodium.IESodiumUniformBufferManager",
     "sodium.MixinSodiumDefaultShaderInterface",
@@ -47,6 +49,10 @@
     "sodium.MixinSodiumWorldRenderer"
   ],
   "client": [
+    "createfly.MixinCreateFlyCompilation",
+    "createfly.MixinCreateFlyEngine",
+    "createfly.MixinCreateFlyGlProgram",
+    "createfly.MixinCreateFlyVisualizationManager",
     "xaero.MixinXaeroMapProcessor",
     "punchymods.MixinPunchyMovement",
     "punchymods.MixinPunchyPendulum",

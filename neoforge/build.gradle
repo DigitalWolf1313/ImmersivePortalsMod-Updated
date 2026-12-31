@@ -34,6 +34,13 @@ repositories {
             includeGroup "maven.modrinth"
         }
     }
+    maven {
+        name = "CurseMaven"
+        url = "https://cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
 }
 
 sourceSets {
@@ -76,6 +83,8 @@ dependencies {
 
     // The NeoForge jar nests Sodium's classes in an inner jar. The Fabric jar has the same classes.
     compileOnly "${project.sodium_path}"
+
+    compileOnly "${project.samp_physics_path}"
 
     // The NeoForge build of Sodium is loaded in the dev run.
     // Compilation keeps using the Fabric jar above.

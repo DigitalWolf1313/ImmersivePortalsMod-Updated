@@ -75,7 +75,35 @@ public class IPCompatMixinPlugin implements IMixinConfigPlugin {
             return platform.isModLoaded("xaeroworldmap");
         }
         
+        if (mixinClassName.contains("CreateFly")) {
+            return isVersionInRange("create", "6.0.9-2", "6.0.9-5");
+        }
+        
+        if (mixinClassName.contains("SampPhysics")) {
+            return isSampPhysicsSupported();
+        }
+        
         return false;
+    }
+    
+    public static boolean isSampPhysicsSupported() {
+        return isVersionInRange("sampphysics", "1.3.0", "2.0.0");
+    }
+    
+    private static boolean isVersionInRange(String modId, String minVersion, String maxVersionExclusive) {
+        Platform platform = Platform.get();
+        String version = platform.getModVersion(modId);
+        if (version == null) {
+            return false;
+        }
+        
+        try {
+            return platform.compareVersions(version, minVersion) >= 0
+                && platform.compareVersions(version, maxVersionExclusive) < 0;
+        }
+        catch (IllegalArgumentException e) {
+            return false;
+        }
     }
     
     @Override
