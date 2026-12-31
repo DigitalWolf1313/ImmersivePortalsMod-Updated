@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
+import qouteall.imm_ptl.core.compat.SampPhysicsInterface;
 import qouteall.imm_ptl.core.ducks.IEEntityTrackerEntry;
 import qouteall.imm_ptl.core.ducks.IETrackedEntity;
 import qouteall.imm_ptl.core.network.PacketRedirection;
@@ -109,6 +110,10 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
         ResourceKey<Level> dimension = entity.level().dimension();
         ChunkPos chunkPos = entity.chunkPosition();
         
+        if (SampPhysicsInterface.invoker.isPodChunk(entity.level(), chunkPos)) {
+            return true;
+        }
+        
         // Portals stay tracked in the corners of the view, where vanilla's circular range ends,
         // because a large portal can be visible while its center is out of range.
         if (entity instanceof Portal) {
@@ -142,9 +147,13 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
         if (watchRecords != null) {
             players.addAll(watchRecords.keySet());
         }
+        if (SampPhysicsInterface.invoker.isPodChunk(entity.level(), entity.chunkPosition())) {
+            players.addAll(((ServerLevel) entity.level()).getChunkSource().chunkMap
+                .getPlayers(entity.chunkPosition(), false));
+        }
         for (ServerPlayerConnection connection : seenBy) {
             ServerPlayer player = connection.getPlayer();
-            if (watchRecords == null || !watchRecords.containsKey(player)) {
+            if (!players.contains(player)) {
                 players.add(player);
             }
         }
