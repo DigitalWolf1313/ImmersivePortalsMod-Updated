@@ -15,7 +15,7 @@ public abstract class MixinCreateFlyGlProgram {
     @Shadow
     public abstract void setVec4(String name, float x, float y, float z, float w);
     
-    @Inject(method = "bind", at = @At("TAIL"))
+    @Inject(method = "bind", require = 0, at = @At("TAIL"))
     private void iPortals$setClipPlane(CallbackInfo ci) {
         Vector4f plane = CreateFlyPortalCompat.clipPlane;
         setVec4(CreateFlyPortalCompat.CLIP_UNIFORM, plane.x, plane.y, plane.z, plane.w);

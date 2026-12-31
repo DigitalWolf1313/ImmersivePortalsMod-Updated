@@ -20,7 +20,7 @@ public class MixinCreateFlyEngine {
     @Shadow
     private BlockPos renderOrigin;
     
-    @Inject(method = "updateRenderOrigin", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "updateRenderOrigin", require = 0, at = @At("HEAD"), cancellable = true)
     private void iPortals$keepOriginOfOuterView(CameraRenderState camera, CallbackInfoReturnable<Boolean> cir) {
         if (PortalRendering.isRendering()
             && renderOrigin.closerToCenterThan(camera.pos, iPortals$MAX_PORTAL_VIEW_DISTANCE)

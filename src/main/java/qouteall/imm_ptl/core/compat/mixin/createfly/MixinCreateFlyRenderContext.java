@@ -29,12 +29,12 @@ public abstract class MixinCreateFlyRenderContext implements CreateFlyPortalComp
     @Shadow
     public abstract void afterSolid();
     
-    @Inject(method = "update", at = @At("HEAD"))
+    @Inject(method = "update", require = 0, at = @At("HEAD"))
     private void iPortals$useCurrentRenderState(ClientLevel level, float partialTick, CallbackInfo ci) {
         levelRenderState = ((IEWorldRenderer) Minecraft.getInstance().levelRenderer).ip_getLevelRenderState();
     }
     
-    @Inject(method = "afterSolid", at = @At("HEAD"))
+    @Inject(method = "afterSolid", require = 0, at = @At("HEAD"))
     private void iPortals$onDraw(CallbackInfo ci) {
         CreateFlyPortalCompat.onDraw(
             new CreateFlyPortalCompat.View(this, levelRenderState, new Matrix4f(projection))
