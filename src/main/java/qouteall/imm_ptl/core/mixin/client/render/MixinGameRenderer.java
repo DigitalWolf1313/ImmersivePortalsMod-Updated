@@ -424,6 +424,9 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
             minecraft.levelRenderer.extractLevel(deltaTracker, mainCamera, worldPartialTicks);
         }
         
+        // Vanilla only writes the diffuse light directions when the client changes level.
+        MyGameRenderer.resetDiffuseLighting();
+        
         ((GameRenderer) (Object) this).renderLevel(deltaTracker);
     }
     
