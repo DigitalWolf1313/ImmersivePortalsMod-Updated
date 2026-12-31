@@ -626,7 +626,7 @@ public class PortalCommand {
         );
         
         builder.then(Commands.literal("change_view_opacity")
-            .then(Commands.argument("steps", IntegerArgumentType.integer())
+            .then(Commands.argument("steps", IntegerArgument.integer())
                 .executes(context -> processPortalTargetedCommand(
                     context, portal -> {
                         int steps = IntegerArgumentType.getInteger(context, "steps");
@@ -640,7 +640,7 @@ public class PortalCommand {
         );
         
         builder.then(Commands.literal("change_view_fade_distance")
-            .then(Commands.argument("blocks", DoubleArgumentType.doubleArg())
+            .then(Commands.argument("blocks", DoubleArgument.doubleArg())
                 .executes(context -> processPortalTargetedCommand(
                     context, portal -> {
                         double blocks = DoubleArgumentType.getDouble(context, "blocks");
