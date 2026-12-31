@@ -131,6 +131,13 @@ public abstract class MixinClientLevel implements IEClientWorld {
         ImmPtlViewArea.onClientChunkUnloaded(chunk);
     }
     
+    // Vanilla only animates deaths within simulation distance of the player,
+    // which excludes entities that are seen through portals leading far away.
+    @Inject(method = "shouldTickDeath", at = @At("HEAD"), cancellable = true)
+    private void onShouldTickDeath(Entity entity, CallbackInfoReturnable<Boolean> cir) {
+        cir.setReturnValue(true);
+    }
+    
     // for debug
     @Inject(method = "Lnet/minecraft/client/multiplayer/ClientLevel;toString()Ljava/lang/String;", at = @At("HEAD"), cancellable = true)
     private void onToString(CallbackInfoReturnable<String> cir) {
