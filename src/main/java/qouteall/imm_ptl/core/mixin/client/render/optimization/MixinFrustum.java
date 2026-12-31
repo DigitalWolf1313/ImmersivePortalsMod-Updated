@@ -40,19 +40,17 @@ public class MixinFrustum implements IEFrustum {
     
     private FrustumCuller portal_frustumCuller;
     
-    // copy the extra fields when copying frustum
+    // The copy constructor calls set(), and Camera calls it directly to fill the render state's frustum.
     @Inject(
-        method = "<init>(Lnet/minecraft/client/renderer/culling/Frustum;)V",
+        method = "set(Lnet/minecraft/client/renderer/culling/Frustum;)V",
         at = @At("RETURN")
     )
-    private void onFrustumCopy(Frustum other, CallbackInfo ci) {
-        if (other instanceof IEFrustum) {
-            MixinFrustum otherFrustum = (MixinFrustum) (Object) other;
-            portal_camX = otherFrustum.portal_camX;
-            portal_camY = otherFrustum.portal_camY;
-            portal_camZ = otherFrustum.portal_camZ;
-            portal_frustumCuller = otherFrustum.portal_frustumCuller;
-        }
+    private void onFrustumSet(Frustum other, CallbackInfo ci) {
+        MixinFrustum otherFrustum = (MixinFrustum) (Object) other;
+        portal_camX = otherFrustum.portal_camX;
+        portal_camY = otherFrustum.portal_camY;
+        portal_camZ = otherFrustum.portal_camZ;
+        portal_frustumCuller = otherFrustum.portal_frustumCuller;
     }
     
     @Inject(
@@ -110,7 +108,7 @@ public class MixinFrustum implements IEFrustum {
     public boolean ip_canDetermineInvisibleWithCamCoord(
         float minX, float minY, float minZ, float maxX, float maxY, float maxZ
     ) {
-        // A frustum that was never prepared has no culler, such as the copies that the section occlusion graph makes.
+        // A frustum that was never prepared has no culler.
         if (portal_frustumCuller == null) {
             return false;
         }
