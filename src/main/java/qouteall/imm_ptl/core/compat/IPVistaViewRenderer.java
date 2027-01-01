@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.compat;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.mehvahdjukaar.vista.api.VistaClientApi;
 import net.mehvahdjukaar.vista.api.client.IExtraViewRenderer;
 import net.mehvahdjukaar.vista.api.client.VistaPass;
 import net.minecraft.client.Camera;
@@ -27,6 +28,10 @@ import qouteall.imm_ptl.core.render.renderer.RendererUsingStencil;
 public class IPVistaViewRenderer implements IExtraViewRenderer {
     
     private boolean renderingIrisFeed = false;
+    
+    static void register() {
+        VistaClientApi.registerExtraViewRenderer(new IPVistaViewRenderer());
+    }
     
     // Vista then skips its main view occlusion tests and does not cache the sky and fog colors.
     @Override
