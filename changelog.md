@@ -8,7 +8,7 @@
 - Made Cross Portal Entity Rendering activate based on the entity's model
 - Fixed Temporal heavy shader packs flickering when teleporting
 - Fixed Photon, and possibly other deferred rendered shader packs, losing block clipping
-- Fixed Sodium's translucent sorting being wrong on the main view
+- Fixed Sodium's translucent sorting being wrong on the main view (26.x only)
 - Fixed Sodium chunks that just loaded in a portal view disappearing after a same-dimension teleport
 - Fixed chunks at the edge of the render distance not generating
 - Fixed the simulation distance not applying in portals
@@ -27,4 +27,10 @@
 - Made entities teleporting through portals slightly more smooth
 - Made mobs go around portals that they don't need to go through
 - Fixed mobs sometimes falling off cliffs instead of going into a portal
+- Added SampPhysics compatibility
+- Fixed Create Fly rendering not being clipped by portals
+- Fixed slightly wrong lighting in the overworld when the camera is in the nether (26.x bug only)
+- Fixed particles not rendering near the dest side of portals... again (1.21.1 only)
+- Fixed entities dying in far away portals not having their death animation
+- Fixed some possible crashes
 - Updated the in-game wiki
