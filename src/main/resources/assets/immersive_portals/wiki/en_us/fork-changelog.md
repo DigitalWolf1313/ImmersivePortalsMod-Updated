@@ -3,7 +3,7 @@ title: "Fork Changelog"
 category: "Getting Started"
 order: 2
 description: "The latest updates of this fork."
-updated: 2026-12-30
+updated: 2027-01-01
 ---
 
 ## 6.5.0
@@ -21,7 +21,7 @@ Added NeoForge support, cross-portal mob AI, Portal Memory for servers without t
 - Made Cross Portal Entity Rendering activate based on the entity's model.
 - Fixed Temporal heavy shader packs flickering when teleporting.
 - Fixed Photon, and possibly other deferred rendered shader packs, losing block clipping.
-- Fixed Sodium's translucent sorting being wrong on the main view.
+- Fixed Sodium's translucent sorting being wrong on the main view (26.x bug only)
 - Fixed Sodium chunks that just loaded in a portal view disappearing after teleporting through a same-dimension portal.
 - Fixed chunks at the edge of the render distance not generating.
 - Fixed the simulation distance not applying in portals.
@@ -39,6 +39,12 @@ Added NeoForge support, cross-portal mob AI, Portal Memory for servers without t
 - Fixed fire on entities and nametags appearing wrong in portals.
 - Made entities teleporting through portals slightly more smooth.
 - Made mobs go around portals that they don't need to go through.
+- Added SampPhysics compatibility.
+- Fixed Create Fly rendering not being clipped by portals.
+- Fixed slightly wrong lighting in the overworld when the camera is in the nether (26.x bug only).
+- Fixed particles not rendering near the dest side of portals... again (1.21.1 only).
+- Fixed entities dying in far away portals not having their death animation.
+- Fixed some possible crashes.
 - Updated the in-game wiki.
 
 ## 6.4.2 (26.4.1)
