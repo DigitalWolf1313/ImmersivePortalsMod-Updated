@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.CrossPortalParticleRenderer;
+import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.TransformationManager;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
@@ -61,6 +62,19 @@ public class MixinParticleEngine_Fabric {
             camera.getLookVector().set(oldLook);
             camera.getUpVector().set(oldUp);
             camera.getLeftVector().set(oldLeft);
+        }
+    }
+    
+    @WrapMethod(method = "render")
+    private void ip_clipParticles(
+        LightTexture lightTexture, Camera camera, float partialTick, Operation<Void> original
+    ) {
+        FrontClipping.beginParticleClipping();
+        try {
+            original.call(lightTexture, camera, partialTick);
+        }
+        finally {
+            FrontClipping.endParticleClipping();
         }
     }
     

@@ -17,6 +17,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Unique;
 import qouteall.imm_ptl.core.render.CrossPortalParticleRenderer;
+import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.TransformationManager;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
@@ -72,6 +73,20 @@ public class MixinParticleEngine_NeoForge {
             camera.getLookVector().set(oldLook);
             camera.getUpVector().set(oldUp);
             camera.getLeftVector().set(oldLeft);
+        }
+    }
+    
+    @WrapMethod(method = RENDER_WITH_FRUSTUM)
+    private void ip_clipParticles(
+        LightTexture lightTexture, Camera camera, float partialTick,
+        Frustum frustum, Predicate<ParticleRenderType> renderTypePredicate, Operation<Void> original
+    ) {
+        FrontClipping.beginParticleClipping();
+        try {
+            original.call(lightTexture, camera, partialTick, frustum, renderTypePredicate);
+        }
+        finally {
+            FrontClipping.endParticleClipping();
         }
     }
     

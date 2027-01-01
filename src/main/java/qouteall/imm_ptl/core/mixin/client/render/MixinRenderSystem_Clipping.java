@@ -27,7 +27,7 @@ public class MixinRenderSystem_Clipping {
             ) {
                 FrontClipping.updateClippingEquationUniformForCurrentShader(true);
             }
-            else if (RenderStates.isRenderingPortalWeather) {
+            else if (RenderStates.isRenderingPortalWeather || RenderStates.isRenderingPortalParticles) {
                 FrontClipping.updateClippingEquationUniformForCurrentShader(false);
             }
             else {

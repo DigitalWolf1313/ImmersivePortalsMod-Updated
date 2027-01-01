@@ -13,9 +13,11 @@ import org.lwjgl.opengl.GL11;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.ducks.IEShader;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
+import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.q_misc_util.my_util.Plane;
 
 public class FrontClipping {
@@ -83,6 +85,28 @@ public class FrontClipping {
                 GL11.glEnable(GL11.GL_CLIP_PLANE0);
                 isClippingEnabled = true;
             }
+        }
+    }
+    
+    /**
+     * Clips particles at the portal plane, so particles close to the plane can be drawn.
+     * Shaderpack particle shaders do not write the clip distance, so clipping stays off for them.
+     */
+    public static void beginParticleClipping() {
+        if (!PortalRendering.isRendering() || IrisInterface.invoker.isShaders()) {
+            return;
+        }
+        
+        setupInnerClipping(
+            PortalRendering.getActiveClippingPlane(), RenderSystem.getModelViewMatrix(), 0
+        );
+        RenderStates.isRenderingPortalParticles = true;
+    }
+    
+    public static void endParticleClipping() {
+        if (RenderStates.isRenderingPortalParticles) {
+            RenderStates.isRenderingPortalParticles = false;
+            disableClipping();
         }
     }
     

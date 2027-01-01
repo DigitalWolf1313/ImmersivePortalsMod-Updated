@@ -87,6 +87,8 @@ public class RenderStates {
     
     public static boolean isRenderingPortalWeather = false;
     
+    public static boolean isRenderingPortalParticles = false;
+    
     public static void updatePreRenderInfo(
         float newPartialTick
     ) {
